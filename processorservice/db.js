@@ -15,7 +15,11 @@ const pool = new Pool({
   max: 5,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
-  query_timeout: 30_000,
+  // Server-side cancel aborts the transaction, so a slow write can't land
+  // after we've already recorded the transfer as failed.
+  statement_timeout: 30_000,
+  // Last resort for a dead connection; processor.js rolls back the batch.
+  query_timeout: 60_000,
   keepAlive: true,
 })
 
