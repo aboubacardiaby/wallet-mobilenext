@@ -30,6 +30,7 @@ const DELIVERY_AGENT  = 'agent_pickup'
 // ─────────────────────────────────────────────────────────────────────────────
 async function processPendingTransactions() {
   const client = await getClient()
+  let batchErr
 
   try {
     await client.query('BEGIN')
@@ -92,11 +93,12 @@ async function processPendingTransactions() {
     return { processed, failed }
 
   } catch (err) {
-    await client.query('ROLLBACK')
+    batchErr = err
+    await client.query('ROLLBACK').catch(() => {})
     console.error('[processor] Batch-level error, rolled back:', err.message)
     throw err
   } finally {
-    client.release()
+    client.release(batchErr)
   }
 }
 
