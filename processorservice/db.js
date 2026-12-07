@@ -15,6 +15,20 @@ const pool = new Pool({
   max: 5,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
+  // Server-side cancel aborts the transaction, so a slow write can't land
+  // after we've already recorded the transfer as failed.
+  statement_timeout: 30_000,
+  // Last resort for a dead connection; processor.js rolls back the batch.
+  query_timeout: 60_000,
+  keepAlive: true,
+})
+
+// A checked-out client has no error listener, so a dropped connection would
+// otherwise crash the process; the in-flight query still rejects normally.
+pool.on('connect', (client) => {
+  client.on('error', (err) => {
+    console.error('[db] Client connection error:', err.message)
+  })
 })
 
 pool.on('error', (err) => {
