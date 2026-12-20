@@ -13,16 +13,17 @@ import { paymentError } from '../utils/payments'
 
 const money = item => `${Number(item.amount).toLocaleString()} ${item.currency}`
 
-// For agents: confirm cash-outs with the customer's code, then hand over the cash.
+// For agents. Cash-out: confirm with the customer's code, then hand over the cash.
+// Deposit: take the cash, then confirm with the code. The agent's float changes by the same amount.
 export default function AgentScreen() {
   const navigation = useNavigation()
   const insets = useSafeAreaInsets()
   const [agent, setAgent] = useState(null)
   const [waiting, setWaiting] = useState([])
   const [loading, setLoading] = useState(false)
-  const [codes, setCodes] = useState({})       // what was typed, per cash-out
-  const [saving, setSaving] = useState(null)   // the cash-out being confirmed
-  const [paid, setPaid] = useState(null)       // the last one confirmed: hand over this amount
+  const [codes, setCodes] = useState({})       // what was typed, per request
+  const [saving, setSaving] = useState(null)   // the request being confirmed
+  const [done, setDone] = useState(null)       // the last one confirmed
 
   const [unclear, setUnclear] = useState(null) // no answer came: it may be confirmed already
 
@@ -32,11 +33,12 @@ export default function AgentScreen() {
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true)
     try {
-      const [me, list] = await Promise.all([api.get('/agents/me'), api.get('/agents/cash-outs')])
+      const [me, outs, ins] = await Promise.all([
+        api.get('/agents/me'), api.get('/agents/cash-outs'), api.get('/agents/cash-ins')])
       setAgent(me.data.agent)
-      setWaiting(list.data.cash_outs)
+      setWaiting([...ins.data.cash_ins.map(i => ({ ...i, isDeposit: true })), ...outs.data.cash_outs])
     } catch (err) {
-      if (!quiet) Toast.show({ type: 'error', text1: paymentError(err, 'Could not load cash-outs') })
+      if (!quiet) Toast.show({ type: 'error', text1: paymentError(err, 'Could not load the waiting customers') })
     } finally { if (!quiet) setLoading(false) }
   }, [])
 
@@ -49,11 +51,11 @@ export default function AgentScreen() {
   const confirm = async item => {
     setSaving(item.id)
     try {
-      await api.post(`/agents/cash-outs/${item.id}/confirm`, { code: codes[item.id] })
-      setPaid(item)
+      await api.post(`/agents/${item.isDeposit ? 'cash-ins' : 'cash-outs'}/${item.id}/confirm`, { code: codes[item.id] })
+      setDone(item)
     } catch (err) {
-      setPaid(null)
-      const text2 = err.response ? undefined : 'Press Confirm again before you hand over cash.'
+      setDone(null)
+      const text2 = err.response ? undefined : 'Press Confirm again. It counts only once.'
       Toast.show({ type: 'error', text1: err.response ? paymentError(err, 'Not confirmed') : 'No answer from the server', text2 })
       if (!err.response) return setUnclear(item)   // confirming again is safe
     } finally { setSaving(null) }
@@ -80,28 +82,39 @@ export default function AgentScreen() {
           {agent && (
             <View style={s.card}>
               <Text style={s.name}>{agent.business_name}</Text>
+              <Text style={s.small}>
+                {agent.float ? `Your float: ${money({ amount: agent.float.balance, currency: agent.float.currency })}`
+                  : 'You have no float yet, so you cannot take deposits.'}
+              </Text>
               <Text style={s.small}>Agent ID, for customers to enter:</Text>
               <Text style={s.id} selectable>{agent.id}</Text>
             </View>
           )}
 
-          {paid && (
+          {done && (
             <View style={[s.card, s.paid]}>
               <CheckCircle size={28} color="#16A34A" />
-              <Text style={s.paidText}>Give {money(paid)} to {paid.customer_name || paid.customer_phone}</Text>
-              <TouchableOpacity onPress={() => setPaid(null)}><Text style={s.link}>Done</Text></TouchableOpacity>
+              <Text style={s.paidText}>
+                {done.isDeposit
+                  ? `Deposit of ${money(done)} confirmed. Keep the cash.`
+                  : `Give ${money(done)} to ${done.customer_name || done.customer_phone}`}
+              </Text>
+              <TouchableOpacity onPress={() => setDone(null)}><Text style={s.link}>Done</Text></TouchableOpacity>
             </View>
           )}
 
-          <Text style={s.section}>Waiting cash-outs</Text>
+          <Text style={s.section}>Waiting customers</Text>
           {shown.length === 0 && !loading && <Text style={s.small}>No customer is waiting.</Text>}
           {shown.map(item => {
             const ready = /^\d{6}$/.test(codes[item.id] || '')
             return (
               <View key={item.id} style={s.card}>
+                <Text style={[s.kind, item.isDeposit && s.deposit]}>
+                  {item.isDeposit ? 'Deposit: take this amount first' : 'Cash-out: pay after confirming'}
+                </Text>
                 <Text style={s.name}>{money(item)}</Text>
                 <Text style={s.small}>{[item.customer_name, item.customer_phone].filter(Boolean).join(' · ')}</Text>
-                {unclear?.id === item.id && <Text style={s.unclear}>No answer yet. Press Confirm again before you hand over cash.</Text>}
+                {unclear?.id === item.id && <Text style={s.unclear}>No answer yet. Press Confirm again before {item.isDeposit ? 'the customer leaves' : 'you hand over cash'}.</Text>}
                 <TextInput
                   style={s.input} placeholder="Customer's code" placeholderTextColor="#9CA3AF"
                   accessibilityLabel="Customer's code" keyboardType="number-pad" maxLength={6} autoComplete="off"
@@ -113,7 +126,7 @@ export default function AgentScreen() {
               </View>
             )
           })}
-          <Text style={s.small}>Hand over the cash only after the code is confirmed here.</Text>
+          <Text style={s.small}>Cash-out: hand over the cash only after the code is confirmed here. Deposit: if the code is refused, give the cash back.</Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -134,6 +147,8 @@ const s = StyleSheet.create({
   name:      { fontSize: 18, fontWeight: '700', color: '#111827' },
   small:     { fontSize: 13, color: '#6B7280' },
   unclear:   { fontSize: 13, fontWeight: '600', color: '#B45309' },
+  kind:      { fontSize: 13, fontWeight: '700', color: '#EA580C' },
+  deposit:   { color: '#16A34A' },
   id:        { fontSize: 13, fontFamily: 'monospace', color: '#111827' },
   input:     { borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, paddingVertical: 12, fontSize: 20, letterSpacing: 4, textAlign: 'center', color: '#111827' },
   btn:       { backgroundColor: '#EA580C', borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
