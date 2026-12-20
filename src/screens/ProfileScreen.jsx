@@ -8,7 +8,7 @@ import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import {
   User, LogOut, Shield, Phone, Mail, Users,
-  ShieldCheck, ShieldX, Clock, ChevronRight, CreditCard, Smartphone,
+  ShieldCheck, ShieldX, Clock, ChevronRight, CreditCard, Smartphone, Banknote,
 } from 'lucide-react-native'
 import api from '../api/client'
 import { confirmAction } from '../utils/payments'
@@ -28,11 +28,13 @@ export default function ProfileScreen() {
   const { user, logout, refreshProfile } = useAuth()
   const [profile, setProfile] = useState(user)
   const [loading, setLoading] = useState(false)
+  const [isAgent, setIsAgent] = useState(false)
   const [editMode, setEditMode] = useState(false)
   const [fullName, setFullName] = useState(user?.full_name || '')
   const [email, setEmail] = useState(user?.email || '')
 
   useEffect(() => {
+    api.get('/agents/me').then(({ data }) => setIsAgent(!!data.agent)).catch(() => {})
     refreshProfile().then(p => {
       if (p) { setProfile(p); setFullName(p.full_name || ''); setEmail(p.email || '') }
     })
@@ -133,6 +135,12 @@ export default function ProfileScreen() {
         <NavRow icon={KycIcon} iconBg={kyc.bg} iconColor={kyc.color} title="Identity Verification" sub={`KYC status: ${kyc.label}`} onPress={() => navigation.navigate('KYC')} />
         <View style={s.divider} />
         <NavRow icon={Users} iconBg="#EEF2FF" iconColor="#4F46E5" title="Recipients" sub="Saved contacts" onPress={() => navigation.navigate('Recipients')} />
+        {isAgent && (
+          <>
+            <View style={s.divider} />
+            <NavRow icon={Banknote} iconBg="#FFF7ED" iconColor="#EA580C" title="Agent" sub="Confirm customers' cash-outs" onPress={() => navigation.navigate('Agent')} />
+          </>
+        )}
         {profile?.user_type === 'sender' && (
           <>
             <View style={s.divider} />

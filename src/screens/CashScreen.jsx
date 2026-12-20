@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowDownToLine, Banknote } from 'lucide-react-native'
 import api from '../api/client'
 import { parseAmount, paymentError, usePaymentKey } from '../utils/payments'
 import Spinner from '../components/Spinner'
+import CashOutCode from '../components/CashOutCode'
 import { usePinPrompt, withPin } from '../components/PinPrompt'
 
 export default function CashScreen() {
@@ -24,10 +25,13 @@ export default function CashScreen() {
   const [currency, setCurrency] = useState('')
   const paymentKey = usePaymentKey()
   const { askPin, pinPrompt } = usePinPrompt()
+  const [cashOut, setCashOut] = useState(null)   // waiting for the agent
 
   useEffect(() => {
     api.get('/wallet/balance').then(({ data }) => setCurrency(data.currency)).catch(() => {})
-  }, [])
+    // Someone who left this screen must be able to see their code again.
+    if (!isCashIn) api.get('/cash/out/waiting').then(({ data }) => setCashOut(data.cash_out)).catch(() => {})
+  }, [isCashIn])
 
   const submit = async () => {
     if (!agentId) return Toast.show({ type: 'error', text1: 'Enter Agent ID' })
@@ -38,9 +42,10 @@ export default function CashScreen() {
     setLoading(true)
     try {
       const endpoint = isCashIn ? '/cash/in' : '/cash/out'
-      await api.post(endpoint, { agent_id: agentId.trim(), amount: parseAmount(amount) }, isCashIn ? key : withPin(pin, key))
+      const { data } = await api.post(endpoint, { agent_id: agentId.trim(), amount: parseAmount(amount) }, isCashIn ? key : withPin(pin, key))
       paymentKey.answered()
-      Toast.show({ type: 'success', text1: isCashIn ? 'Cash added to wallet!' : 'Cash withdrawn!' })
+      if (!isCashIn) return setCashOut(data)
+      Toast.show({ type: 'success', text1: 'Cash added to wallet!' })
       navigation.navigate('Main')
     } catch (err) {
       paymentKey.answered(err)
@@ -63,7 +68,9 @@ export default function CashScreen() {
           <View style={{ width: 36 }} />
         </View>
 
-        <View style={s.content}>
+        {cashOut ? (
+          <View style={s.content}><CashOutCode key={cashOut.id} cashOut={cashOut} onDone={() => navigation.navigate('Main')} /></View>
+        ) : <View style={s.content}>
           <View style={[s.iconBox, { backgroundColor: iconBg }]}>
             {isCashIn
               ? <ArrowDownToLine size={26} color={iconColor} />
@@ -94,10 +101,10 @@ export default function CashScreen() {
           <TouchableOpacity style={[s.btn, { backgroundColor: btnColor }, loading && s.btnDisabled]} onPress={submit} disabled={loading}>
             {loading
               ? <Spinner size="sm" color="#fff" />
-              : <Text style={s.btnText}>{isCashIn ? 'Deposit Cash' : 'Withdraw Cash'}</Text>
+              : <Text style={s.btnText}>{isCashIn ? 'Deposit Cash' : 'Get code for the agent'}</Text>
             }
           </TouchableOpacity>
-        </View>
+        </View>}
       </ScrollView>
       {pinPrompt}
     </KeyboardAvoidingView>
