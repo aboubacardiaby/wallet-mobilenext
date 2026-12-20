@@ -33,9 +33,10 @@ export function usePaymentKey() {
       }
       return { headers: { 'Idempotency-Key': current.current.key } }
     },
-    // Call after each answer. Without one, or after a server error, the payment may have gone through.
+    // Call after each answer. Without one, or after a server error, the payment may have gone
+    // through. A refused sign-in, PIN or "too many requests" says nothing about an earlier try.
     answered(err) {
-      const unknown = err && (!err.response || err.response.status >= 500)
+      const unknown = err && (!err.response || err.response.status >= 500 || [401, 403, 429].includes(err.response.status))
       if (!unknown) current.current = null
     },
   }

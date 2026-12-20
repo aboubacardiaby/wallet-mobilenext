@@ -8,8 +8,9 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ArrowLeft, ArrowDownToLine, Banknote } from 'lucide-react-native'
 import api from '../api/client'
-import { parseAmount } from '../utils/payments'
+import { parseAmount, paymentError, usePaymentKey } from '../utils/payments'
 import Spinner from '../components/Spinner'
+import { usePinPrompt, withPin } from '../components/PinPrompt'
 
 export default function CashScreen() {
   const navigation = useNavigation()
@@ -21,6 +22,8 @@ export default function CashScreen() {
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
   const [currency, setCurrency] = useState('')
+  const paymentKey = usePaymentKey()
+  const { askPin, pinPrompt } = usePinPrompt()
 
   useEffect(() => {
     api.get('/wallet/balance').then(({ data }) => setCurrency(data.currency)).catch(() => {})
@@ -29,14 +32,19 @@ export default function CashScreen() {
   const submit = async () => {
     if (!agentId) return Toast.show({ type: 'error', text1: 'Enter Agent ID' })
     if (!parseAmount(amount)) return Toast.show({ type: 'error', text1: 'Enter a valid amount' })
+    const pin = isCashIn ? null : await askPin(`Withdraw ${parseAmount(amount)} ${currency}`.trim())
+    if (!isCashIn && !pin) return
+    const key = paymentKey.headersFor(isCashIn ? 'in' : 'out', agentId.trim(), parseAmount(amount))
     setLoading(true)
     try {
       const endpoint = isCashIn ? '/cash/in' : '/cash/out'
-      await api.post(endpoint, { agent_id: agentId.trim(), amount: parseAmount(amount) })
+      await api.post(endpoint, { agent_id: agentId.trim(), amount: parseAmount(amount) }, isCashIn ? key : withPin(pin, key))
+      paymentKey.answered()
       Toast.show({ type: 'success', text1: isCashIn ? 'Cash added to wallet!' : 'Cash withdrawn!' })
       navigation.navigate('Main')
     } catch (err) {
-      Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Operation failed' })
+      paymentKey.answered(err)
+      Toast.show({ type: 'error', text1: paymentError(err, 'Operation failed') })
     } finally { setLoading(false) }
   }
 
@@ -91,6 +99,7 @@ export default function CashScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+      {pinPrompt}
     </KeyboardAvoidingView>
   )
 }

@@ -14,6 +14,7 @@ import api from '../api/client'
 import { parseAmount, paymentError, toInternational, usePaymentKey } from '../utils/payments'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
+import { usePinPrompt, withPin } from '../components/PinPrompt'
 
 const DEST_COUNTRIES = [
   { name: 'Senegal',       flag: '🇸🇳', currency: 'XOF', dial: '+221' },
@@ -137,6 +138,7 @@ export default function SendMoneyScreen() {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
   const paymentKey = usePaymentKey()
+  const { askPin, pinPrompt } = usePinPrompt()
 
   const savedCards = paymentMethods.filter(m => m.type === 'card')
   const savedACH   = paymentMethods.filter(m => m.type === 'ach' || m.type === 'bank_transfer')
@@ -227,7 +229,9 @@ export default function SendMoneyScreen() {
     // Before anything is charged: is there an account to send to?
     if (notFound) return Toast.show({ type: 'error', text1: 'No Kalipeh account. Choose cash pickup or Wave.' })
     if (!current) return Toast.show({ type: 'error', text1: 'Still checking the recipient. Try again in a moment.' })
-    const key = paymentKey.headersFor('send', phone, sendAmt)
+    const pin = await askPin(`Send ${fmt(sendAmt, senderCcy)}`)
+    if (!pin) return
+    const key = withPin(pin, paymentKey.headersFor('send', phone, sendAmt))
     setLoading(true)
     try {
       if (paymentType !== 'wallet') {
@@ -249,6 +253,7 @@ if (!pmId && paymentType === 'ach') {
           setSelectedPmId(pmId)
         }
         if (!pmId) { Toast.show({ type: 'error', text1: 'Choose a payment method' }); return }
+        await api.post('/user/verify-pin', { pin })   // before the card or bank is charged
         await api.post(`/payment-methods/${pmId}/top-up`, { amount: sendAmt })
         // The money is in the wallet now: if sending fails, trying again must not charge twice.
         setPaymentType('wallet')
@@ -466,11 +471,11 @@ if (!pmId && paymentType === 'ach') {
               {waveCheck?.has_wave ? (
                 <>
                   <WaveSection key={phone} toPhone={phone} sendCcy={senderCcy} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} quoteId={current?.quote_id} onRefused={refreshQuoteAfter} defaultOpen onSuccess={r => setResult(r)} />
-                  <CashPickupSection toPhone={phone} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} quoteId={current?.quote_id} onRefused={refreshQuoteAfter} onSuccess={r => setResult(r)} />
+                  <CashPickupSection toPhone={phone} sendCcy={senderCcy} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} quoteId={current?.quote_id} onRefused={refreshQuoteAfter} onSuccess={r => setResult(r)} />
                 </>
               ) : (
                 <>
-                  <CashPickupSection toPhone={phone} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} quoteId={current?.quote_id} onRefused={refreshQuoteAfter} onSuccess={r => setResult(r)} />
+                  <CashPickupSection toPhone={phone} sendCcy={senderCcy} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} quoteId={current?.quote_id} onRefused={refreshQuoteAfter} onSuccess={r => setResult(r)} />
                   <WaveSection key={phone} toPhone={phone} sendCcy={senderCcy} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} quoteId={current?.quote_id} onRefused={refreshQuoteAfter} onSuccess={r => setResult(r)} />
                 </>
               )}
@@ -569,6 +574,7 @@ if (!pmId && paymentType === 'ach') {
           </TouchableOpacity>
         </View>
       </ScrollView>
+      {pinPrompt}
     </KeyboardAvoidingView>
   )
 }
@@ -591,8 +597,9 @@ function SummaryRow({ label, value, bold }) {
   )
 }
 
-function CashPickupSection({ toPhone, amount, destCountry, receivedAmt, quoteId, onRefused, onSuccess }) {
+function CashPickupSection({ toPhone, amount, sendCcy, destCountry, receivedAmt, quoteId, onRefused, onSuccess }) {
   const paymentKey = usePaymentKey()
+  const { askPin, pinPrompt } = usePinPrompt()
   const [open, setOpen] = useState(false)
   const [recipientName, setRecipientName] = useState('')
   const [agents, setAgents] = useState([])
@@ -612,12 +619,14 @@ function CashPickupSection({ toPhone, amount, destCountry, receivedAmt, quoteId,
   const submit = async () => {
     if (!recipientName.trim()) return Toast.show({ type: 'error', text1: 'Enter recipient name' })
     if (!selectedAgent) return Toast.show({ type: 'error', text1: 'Select a pickup location' })
+    const pin = await askPin(`Send ${amount} ${sendCcy} for pickup`)
+    if (!pin) return
     setSaving(true)
     try {
       const { data } = await api.post('/transfer/cash-pickup', {
         to_phone: toPhone, recipient_name: recipientName,
         amount, recv_currency: destCountry.currency, agent_id: selectedAgent.id, quote_id: quoteId,
-      }, paymentKey.headersFor('pickup', toPhone, amount, destCountry.currency, selectedAgent.id, recipientName))
+      }, withPin(pin, paymentKey.headersFor('pickup', toPhone, amount, destCountry.currency, selectedAgent.id, recipientName)))
       paymentKey.answered()
       notifySender(data)
       notifyRecipient(data, toPhone)
@@ -645,6 +654,7 @@ function CashPickupSection({ toPhone, amount, destCountry, receivedAmt, quoteId,
 
   return (
     <View style={cp.expanded}>
+      {pinPrompt}
       <View style={cp.header}>
         <MapPin size={16} color="#fff" />
         <Text style={cp.headerTitle}>Cash Pickup</Text>
@@ -683,18 +693,21 @@ function CashPickupSection({ toPhone, amount, destCountry, receivedAmt, quoteId,
 
 function WaveSection({ toPhone, amount, sendCcy, destCountry, receivedAmt, quoteId, onRefused, defaultOpen = false, onSuccess }) {
   const paymentKey = usePaymentKey()
+  const { askPin, pinPrompt } = usePinPrompt()
   const [open, setOpen] = useState(defaultOpen)
   const [wavePhone, setWavePhone] = useState(toPhone)
   const [saving, setSaving] = useState(false)
 
   const submit = async () => {
     if (!wavePhone.trim()) return Toast.show({ type: 'error', text1: 'Enter Wave phone number' })
+    const to = toInternational(wavePhone, destCountry.dial)
+    const pin = await askPin(`Send ${amount} ${sendCcy} to ${to}`)
+    if (!pin) return
     setSaving(true)
     try {
-      const to = toInternational(wavePhone, destCountry.dial)
       const { data } = await api.post('/transfer/wave', {
         to_phone: to, amount, recv_currency: destCountry.currency, quote_id: quoteId,
-      }, paymentKey.headersFor('wave', to, amount, destCountry.currency))
+      }, withPin(pin, paymentKey.headersFor('wave', to, amount, destCountry.currency)))
       paymentKey.answered()
       // While Wave has not answered, the API returns only the reference and the status.
       const sent = {
@@ -728,6 +741,7 @@ function WaveSection({ toPhone, amount, sendCcy, destCountry, receivedAmt, quote
 
   return (
     <View style={wp.expanded}>
+      {pinPrompt}
       <View style={wp.header}>
         <Zap size={16} color="#fff" />
         <Text style={wp.headerTitle}>Wave Mobile Money</Text>
