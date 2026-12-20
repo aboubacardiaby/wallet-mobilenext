@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useCallback } from 'react'
 import {
   View, Text, TouchableOpacity, StyleSheet,
   FlatList, ActivityIndicator,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useFocusEffect } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { BellOff } from 'lucide-react-native'
 import api from '../api/client'
@@ -19,13 +20,19 @@ export default function NotificationsScreen() {
   const insets = useSafeAreaInsets()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
 
-  useEffect(() => {
-    api.get('/notifications')
-      .then(({ data }) => setItems(data.notifications))
-      .catch(() => Toast.show({ type: 'error', text1: 'Failed to load' }))
-      .finally(() => setLoading(false))
+  const load = useCallback(async () => {
+    try {
+      const { data } = await api.get('/notifications')
+      setItems(data.notifications)
+    } catch { Toast.show({ type: 'error', text1: 'Failed to load' }) }
+    finally { setLoading(false) }
   }, [])
+
+  useFocusEffect(useCallback(() => { load() }, [load]))   // on every visit
+
+  const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false) }
 
   const markRead = async (id) => {
     try {
@@ -66,17 +73,20 @@ export default function NotificationsScreen() {
 
       {loading ? (
         <View style={s.center}><ActivityIndicator size="large" color="#4F46E5" /></View>
-      ) : items.length === 0 ? (
-        <View style={s.center}>
-          <BellOff size={40} color="#D1D5DB" />
-          <Text style={s.emptyText}>No notifications</Text>
-        </View>
       ) : (
         <FlatList
           data={items}
           keyExtractor={n => String(n.id)}
           renderItem={renderItem}
-          contentContainerStyle={s.list}
+          contentContainerStyle={[s.list, !items.length && { flex: 1 }]}
+          refreshing={refreshing}
+          onRefresh={refresh}
+          ListEmptyComponent={(
+            <View style={s.center}>
+              <BellOff size={40} color="#D1D5DB" />
+              <Text style={s.emptyText}>No notifications</Text>
+            </View>
+          )}
         />
       )}
     </View>
@@ -96,7 +106,7 @@ const s = StyleSheet.create({
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#4F46E5' },
   notifTitle:{ fontSize: 14, fontWeight: '700', color: '#1F2937' },
   notifMsg:  { fontSize: 13, color: '#6B7280', marginTop: 3 },
-  notifDate: { fontSize: 11, color: '#D1D5DB', marginTop: 8 },
+  notifDate: { fontSize: 11, color: '#9CA3AF', marginTop: 8 },
   center:    { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
   emptyText: { fontSize: 16, fontWeight: '500', color: '#9CA3AF' },
 })

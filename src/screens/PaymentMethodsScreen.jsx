@@ -37,6 +37,7 @@ export default function PaymentMethodsScreen() {
   const isUSUser = user?.home_currency === 'USD'
   const FORM_TABS = isUSUser ? BASE_FORM_TABS : BASE_FORM_TABS.filter(t => t.id !== 'ach')
   const [methods, setMethods] = useState([])
+  const [canFund, setCanFund] = useState(true)
   const [loading, setLoading] = useState(true)
   const [showAdd, setShowAdd] = useState(false)
   const [activeTab, setActiveTab] = useState('bank_transfer')
@@ -45,6 +46,7 @@ export default function PaymentMethodsScreen() {
     try {
       const { data } = await api.get('/payment-methods')
       setMethods(data.payment_methods || [])
+      setCanFund(data.can_fund !== false)
     } catch { Toast.show({ type: 'error', text1: 'Failed to load payment methods' }) }
     finally { setLoading(false) }
   }
@@ -85,6 +87,7 @@ export default function PaymentMethodsScreen() {
         contentContainerStyle={s.list}
         ListHeaderComponent={(
           <View>
+            {!canFund && <Text style={{ fontSize: 13, color: '#B45309', marginBottom: 12 }}>Paying from a saved method is not available yet. You can send money from your wallet balance.</Text>}
             {!showAdd ? (
               <TouchableOpacity style={s.addBtn} onPress={() => setShowAdd(true)}>
                 <Plus size={16} color="#4F46E5" />

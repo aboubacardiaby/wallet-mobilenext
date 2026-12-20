@@ -9,6 +9,7 @@ import Toast from 'react-native-toast-message'
 import { Wallet } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { fullNumber } from '../utils/numbers'
 import Spinner from '../components/Spinner'
 
 export default function LoginScreen() {
@@ -21,13 +22,15 @@ export default function LoginScreen() {
 
   const submit = async () => {
     if (!phone || !pin) return Toast.show({ type: 'error', text1: 'Fill in all fields' })
+    const number = fullNumber(phone)
+    if (!number) return Toast.show({ type: 'error', text1: 'Enter the full number with its country code, like +221' })
     setLoading(true)
     try {
-      const { data } = await api.post('/auth/login', { phone_number: phone, pin })
+      const { data } = await api.post('/auth/login', { phone_number: number, pin })
       await saveSession(data.token, data.user, data.refresh_token)
       Toast.show({ type: 'success', text1: 'Welcome back!' })
     } catch (err) {
-      Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Login failed' })
+      Toast.show({ type: 'error', text1: err.response ? err.response.data?.detail || 'Login failed' : 'No answer from the server. Check your connection.' })
     } finally {
       setLoading(false)
     }
@@ -69,7 +72,8 @@ export default function LoginScreen() {
             placeholderTextColor="#9CA3AF"
             secureTextEntry
             keyboardType="number-pad"
-            maxLength={4}
+            maxLength={6}
+            onSubmitEditing={submit}
             value={pin}
             onChangeText={setPin}
           />

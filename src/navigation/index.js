@@ -4,6 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { ActivityIndicator, View } from 'react-native'
 import { Home, ArrowLeftRight, TrendingUp, Bell, User } from 'lucide-react-native'
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAuth } from '../context/AuthContext'
 
 // Auth screens
@@ -29,6 +30,7 @@ import RecipientsScreen   from '../screens/RecipientsScreen'
 import KYCScreen          from '../screens/KYCScreen'
 import PaymentMethodsScreen from '../screens/PaymentMethodsScreen'
 import DeviceManagerScreen  from '../screens/DeviceManagerScreen'
+import TransactionDetailScreen from '../screens/TransactionDetailScreen'
 
 const Stack = createNativeStackNavigator()
 const Tab   = createBottomTabNavigator()
@@ -37,6 +39,7 @@ const INDIGO = '#4F46E5'
 const GRAY   = '#9CA3AF'
 
 function MainTabs() {
+  const { bottom } = useSafeAreaInsets()   // room for the phone's own bar at the bottom
   return (
     <Tab.Navigator
       screenOptions={{
@@ -46,8 +49,8 @@ function MainTabs() {
         tabBarStyle: {
           backgroundColor: '#fff',
           borderTopColor: '#F3F4F6',
-          paddingBottom: 4,
-          height: 60,
+          paddingBottom: bottom + 4,
+          height: 60 + bottom,
         },
         tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
       }}
@@ -67,7 +70,7 @@ function MainTabs() {
 }
 
 export default function RootNavigator() {
-  const { isAuthenticated, loading } = useAuth()
+  const { isAuthenticated, user, loading } = useAuth()
 
   if (loading) {
     return (
@@ -85,8 +88,9 @@ export default function RootNavigator() {
             <Stack.Screen name="Login"     component={LoginScreen} />
             <Stack.Screen name="Register"  component={RegisterScreen} />
             <Stack.Screen name="VerifyOTP" component={VerifyOTPScreen} />
-            <Stack.Screen name="SetPIN"    component={SetPINScreen} />
           </>
+        ) : user?.has_pin === false ? (
+          <Stack.Screen name="FirstPIN" component={SetPINScreen} />
         ) : (
           <>
             <Stack.Screen name="Main"           component={MainTabs} />
@@ -100,6 +104,8 @@ export default function RootNavigator() {
             <Stack.Screen name="KYC"            component={KYCScreen} />
             <Stack.Screen name="PaymentMethods" component={PaymentMethodsScreen} />
             <Stack.Screen name="DeviceManager"  component={DeviceManagerScreen} />
+            <Stack.Screen name="TransactionDetail" component={TransactionDetailScreen} />
+            <Stack.Screen name="ChangePIN"      component={SetPINScreen} />
           </>
         )}
       </Stack.Navigator>

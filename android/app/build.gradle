@@ -124,15 +124,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // Your own key, for the store. Put these four in ~/.gradle/gradle.properties, never in Git.
+        if (project.hasProperty('KALIPEH_STORE_FILE')) {
+            release {
+                storeFile file(KALIPEH_STORE_FILE)
+                storePassword KALIPEH_STORE_PASSWORD
+                keyAlias KALIPEH_KEY_ALIAS
+                keyPassword KALIPEH_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Without your own key it is signed for testing only; stores refuse that. See README.md.
+            signingConfig signingConfigs.findByName('release') ?: signingConfigs.debug
             shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: false)
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"

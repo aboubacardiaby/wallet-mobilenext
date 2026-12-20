@@ -1,24 +1,7 @@
 import { useRef } from 'react'
 import { Alert, Platform } from 'react-native'
 
-// "12,50" and "12.50" are both 12.5. Anything unclear, such as "1,000", gives 0 (invalid).
-export function parseAmount(text) {
-  const t = String(text ?? '').replace(/\s/g, '')
-  return /^\d+([.,]\d{1,2})?$/.test(t) ? parseFloat(t.replace(',', '.')) : 0
-}
-
-// In these countries the leading 0 is part of the number, even from abroad.
-const KEEPS_ZERO = ['+225', '+229', '+39']
-
-// The API only finds accounts by full international number.
-export function toInternational(phone, dial) {
-  const p = String(phone ?? '').replace(/[\s\-().]/g, '')
-  if (!p || p.startsWith('+')) return p
-  if (p.startsWith('00')) return '+' + p.slice(2)
-  const code = dial.slice(1)
-  if (p.startsWith(code) && p.length >= code.length + 8) return '+' + p
-  return dial + (KEEPS_ZERO.includes(dial) ? p : p.replace(/^0+/, ''))
-}
+export { parseAmount, toInternational } from './numbers'
 
 // One Idempotency-Key per payment. If the answer gets lost, pressing the button again sends
 // the same key, so the API returns the first payment instead of paying twice.

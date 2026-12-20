@@ -12,6 +12,7 @@ import {
 } from 'lucide-react-native'
 import api from '../api/client'
 import { parseAmount, paymentError, toInternational, usePaymentKey } from '../utils/payments'
+import { countryOf } from '../utils/numbers'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 import { usePinPrompt, withPin } from '../components/PinPrompt'
@@ -116,7 +117,10 @@ export default function SendMoneyScreen() {
   const [toPhone, setToPhone] = useState(route.params?.to_phone || '')
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
-  const [destCountry, setDestCountry] = useState(DEST_COUNTRIES[0])
+  // The number someone was chosen with says which country it goes to.
+  const [destCountry, setDestCountry] = useState(() => countryOf(route.params?.to_phone, DEST_COUNTRIES) ?? DEST_COUNTRIES[0])
+  const request = route.params?.request   // paying someone who asked for money
+  const [canFund, setCanFund] = useState(false)   // whether the API can charge a saved method
   const [showCountryPicker, setShowCountryPicker] = useState(false)
   const [recipients, setRecipients] = useState([])
   const [paymentMethods, setPaymentMethods] = useState([])
@@ -182,9 +186,13 @@ export default function SendMoneyScreen() {
   }, [senderCcy, destCcy])
 
   useEffect(() => {
-    api.get('/wallet/balance').then(({ data }) => setWallet(data)).catch(() => {})
+    api.get('/wallet/balance').then(({ data }) => {
+      setWallet(data)
+      if (request?.currency === data.currency) setAmount(String(request.amount))
+    }).catch(() => {})
     api.get('/user/recipients').then(({ data }) => setRecipients(data.recipients || [])).catch(() => {})
     api.get('/payment-methods').then(({ data }) => {
+      setCanFund(!!data.can_fund)
       setPaymentMethods(data.payment_methods || [])
       const def = (data.payment_methods || []).find(m => m.is_default)
       if (def) setSelectedPmId(def.id)
@@ -236,7 +244,7 @@ export default function SendMoneyScreen() {
     try {
       if (paymentType !== 'wallet') {
         let pmId = selectedPmId
-if (!pmId && paymentType === 'ach') {
+        if (!pmId && paymentType === 'ach') {
           if (achRouting.length !== 9) { Toast.show({ type: 'error', text1: 'Routing number must be 9 digits' }); setLoading(false); return }
           if (!achBank.trim()) { Toast.show({ type: 'error', text1: 'Enter the bank name' }); setLoading(false); return }
           if (!achAccount) { Toast.show({ type: 'error', text1: 'Enter account number' }); setLoading(false); return }
@@ -266,6 +274,7 @@ if (!pmId && paymentType === 'ach') {
       paymentKey.answered()
       notifySender(data)
       notifyRecipient(data, phone)
+      if (request && phone === request.other_phone) api.post(`/transfer/request/${request.id}/close`, { paid: true }).catch(() => {})
       setResult(data)
       Toast.show({ type: 'success', text1: 'Transfer sent!' })
     } catch (err) {
@@ -329,7 +338,7 @@ if (!pmId && paymentType === 'ach') {
           <SummaryRow label="Ref" value={(result.transaction_ref || '').slice(0, 16) + '…'} />
         </View>
 
-        <TouchableOpacity style={s.btn} onPress={() => navigation.navigate('Main')}>
+        <TouchableOpacity style={[s.btn, { alignSelf: 'stretch' }]} onPress={() => navigation.navigate('Main')}>
           <Text style={s.btnText}>Back to Home</Text>
         </TouchableOpacity>
       </View>
@@ -357,6 +366,13 @@ if (!pmId && paymentType === 'ach') {
             </View>
           )}
 
+          {request && (
+            <Text style={[s.inputLabel, { marginBottom: 16 }]}>
+              {request.other_name || request.other_phone} asks for {Number(request.amount).toLocaleString()} {request.currency}
+              {request.description ? `: ${request.description}` : ''}
+            </Text>
+          )}
+
           {/* Recent recipients */}
           {recipients.length > 0 && (
             <View>
@@ -376,7 +392,7 @@ if (!pmId && paymentType === 'ach') {
                     <TouchableOpacity key={r.id} style={[s.recipientChip, toPhone === r.phone_number && s.recipientChipActive]} onPress={() => {
                       setToPhone(r.phone_number)
                       // Auto-select destination country from recipient's saved country
-                      const match = DEST_COUNTRIES.find(c => c.name === r.country_name)
+                      const match = DEST_COUNTRIES.find(c => c.name === r.country_name) ?? countryOf(r.phone_number, DEST_COUNTRIES)
                       if (match) setDestCountry(match)
                     }}>
                       <View style={[s.recipientAvatar, { backgroundColor: r.avatar_color || '#4F46E5' }]}>
@@ -487,7 +503,7 @@ if (!pmId && paymentType === 'ach') {
           <TextInput style={s.input} placeholder="Rent, groceries…" placeholderTextColor="#9CA3AF" value={description} onChangeText={setDescription} />
 
           {/* Payment method selector */}
-          {(
+          {canFund && (
             <View style={{ marginTop: 16 }}>
               <Text style={s.inputLabel}>Fund transfer with</Text>
               <View style={s.pmRow}>

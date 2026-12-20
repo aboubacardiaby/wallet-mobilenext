@@ -86,8 +86,7 @@ export default function AgentScreen() {
                 {agent.float ? `Your float: ${money({ amount: agent.float.balance, currency: agent.float.currency })}`
                   : 'You have no float yet, so you cannot take deposits.'}
               </Text>
-              <Text style={s.small}>Agent ID, for customers to enter:</Text>
-              <Text style={s.id} selectable>{agent.id}</Text>
+              <Text style={s.small}>Customers find you in the app by this name.</Text>
             </View>
           )}
 
@@ -149,7 +148,6 @@ const s = StyleSheet.create({
   unclear:   { fontSize: 13, fontWeight: '600', color: '#B45309' },
   kind:      { fontSize: 13, fontWeight: '700', color: '#EA580C' },
   deposit:   { color: '#16A34A' },
-  id:        { fontSize: 13, fontFamily: 'monospace', color: '#111827' },
   input:     { borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, paddingVertical: 12, fontSize: 20, letterSpacing: 4, textAlign: 'center', color: '#111827' },
   btn:       { backgroundColor: '#EA580C', borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
   btnText:   { color: '#fff', fontSize: 16, fontWeight: '700' },

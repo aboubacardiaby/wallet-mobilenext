@@ -20,7 +20,11 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#4F46E5"
       },
-      "package": "com.kalipeh.wallet"
+      "package": "com.kalipeh.wallet",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -30,7 +34,17 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow Kalipeh to access your photos for KYC verification.",
-          "cameraPermission": "Allow Kalipeh to use your camera for document photos."
+          "cameraPermission": "Allow Kalipeh to use your camera for document photos and QR codes.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Kalipeh to use your camera for document photos and QR codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ]
     ]

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  ScrollView, TextInput, FlatList, ActivityIndicator,
+  ScrollView, TextInput, ActivityIndicator,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
@@ -56,7 +56,7 @@ export default function ExchangeScreen() {
   const [fromCcy, setFromCcy] = useState('XOF')
   const [toCcy, setToCcy] = useState('EUR')
   const [fromAmt, setFromAmt] = useState('10000')
-  const [toAmt, setToAmt] = useState('')
+  const [result, setResult] = useState(null)   // a number, or null when there is none
   const [converting, setConverting] = useState(false)
 
   const loadRates = useCallback(async (silent = false) => {
@@ -75,25 +75,26 @@ export default function ExchangeScreen() {
 
   useEffect(() => { loadRates() }, [loadRates])
 
-  const convert = useCallback(async (amount, from, to) => {
-    if (!amount || isNaN(parseFloat(amount))) { setToAmt(''); return }
-    setConverting(true)
-    try {
-      const { data } = await api.get(`/exchange/convert?from=${from}&to=${to}&amount=${parseFloat(amount)}`)
-      setToAmt(fmt(data.result))
-    } catch { setToAmt('error') }
-    finally { setConverting(false) }
-  }, [])
+  const amount = Number(fromAmt.replace(/\s/g, '').replace(',', '.')) || 0
 
   useEffect(() => {
-    const t = setTimeout(() => convert(fromAmt, fromCcy, toCcy), 400)
-    return () => clearTimeout(t)
-  }, [fromAmt, fromCcy, toCcy, convert])
+    setResult(null)
+    if (!(amount > 0)) { setConverting(false); return }
+    let stale = false   // a slow answer for older input must not replace a newer one
+    setConverting(true)
+    const t = setTimeout(() => {
+      api.get('/exchange/convert', { params: { from: fromCcy, to: toCcy, amount } })
+        .then(({ data }) => { if (!stale) setResult(data.result) })
+        .catch(() => { if (!stale) Toast.show({ type: 'error', text1: 'Could not convert' }) })
+        .finally(() => { if (!stale) setConverting(false) })
+    }, 400)
+    return () => { stale = true; clearTimeout(t) }
+  }, [amount, fromCcy, toCcy])
 
   const swap = () => {
     setFromCcy(toCcy)
     setToCcy(fromCcy)
-    setFromAmt(toAmt.replace(/,/g, ''))
+    if (result) setFromAmt(String(Number(result.toFixed(2)) || result))
   }
 
   const filtered = TABLE_CURRENCIES.filter(c =>
@@ -127,7 +128,7 @@ export default function ExchangeScreen() {
             style={[s.input, { flex: 1, textAlign: 'right', fontFamily: 'monospace' }]}
             value={fromAmt}
             onChangeText={setFromAmt}
-            keyboardType="numeric"
+            keyboardType="decimal-pad"
             placeholder="Amount"
             placeholderTextColor="#9CA3AF"
           />
@@ -143,12 +144,12 @@ export default function ExchangeScreen() {
         <View style={s.converterRow}>
           <CurrencyPicker value={toCcy} onChange={setToCcy} exclude={fromCcy} />
           <View style={[s.input, s.resultBox, { flex: 1 }]}>
-            {converting ? <Spinner size="sm" /> : <Text style={s.resultText}>{toAmt || '—'}</Text>}
+            {converting ? <Spinner size="sm" /> : <Text style={s.resultText}>{fmt(result)}</Text>}
           </View>
         </View>
 
-        {!converting && toAmt && fromAmt ? (
-          <Text style={s.rateHint}>1 {fromCcy} = {fmt(parseFloat(toAmt) / parseFloat(fromAmt.replace(/,/g, '') || 1))} {toCcy}</Text>
+        {result ? (
+          <Text style={s.rateHint}>1 {fromCcy} = {fmt(result / amount)} {toCcy}</Text>
         ) : null}
       </View>
 
@@ -207,20 +208,18 @@ function CurrencyPicker({ value, onChange, exclude }) {
   if (open) {
     return (
       <View style={cp.modal}>
-        <FlatList
-          data={options}
-          keyExtractor={c => c.code}
-          style={{ maxHeight: 200 }}
-          renderItem={({ item: c }) => (
+        <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled>
+          {options.map(c => (
             <TouchableOpacity
+              key={c.code}
               style={[cp.option, c.code === value && cp.optionActive]}
               onPress={() => { onChange(c.code); setOpen(false) }}
             >
               <Text style={cp.optionFlag}>{c.flag}</Text>
               <Text style={cp.optionCode}>{c.code}</Text>
             </TouchableOpacity>
-          )}
-        />
+          ))}
+        </ScrollView>
       </View>
     )
   }

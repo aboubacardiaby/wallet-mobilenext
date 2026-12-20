@@ -25,4 +25,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: npm test
       - run: npx expo export --platform web

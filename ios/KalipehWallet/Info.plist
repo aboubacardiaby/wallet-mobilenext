@@ -43,9 +43,7 @@
       <true/>
     </dict>
     <key>NSCameraUsageDescription</key>
-    <string>Allow Kalipeh to use your camera for document photos.</string>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>Allow $(PRODUCT_NAME) to access your microphone</string>
+    <string>Allow Kalipeh to use your camera for document photos and QR codes.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Allow Kalipeh to access your photos for KYC verification.</string>
     <key>UILaunchStoryboardName</key>

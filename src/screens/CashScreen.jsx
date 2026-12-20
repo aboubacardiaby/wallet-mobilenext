@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowDownToLine, Banknote } from 'lucide-react-native'
 import api from '../api/client'
 import { parseAmount, paymentError, usePaymentKey } from '../utils/payments'
 import Spinner from '../components/Spinner'
+import AgentPicker from '../components/AgentPicker'
 import CashCode from '../components/CashCode'
 import { usePinPrompt, withPin } from '../components/PinPrompt'
 
@@ -19,7 +20,7 @@ export default function CashScreen() {
   const insets = useSafeAreaInsets()
   const isCashIn = route.params?.type === 'in'
 
-  const [agentId, setAgentId] = useState('')
+  const [agent, setAgent] = useState(null)
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
   const [currency, setCurrency] = useState('')
@@ -35,15 +36,15 @@ export default function CashScreen() {
   }, [isCashIn])
 
   const submit = async () => {
-    if (!agentId) return Toast.show({ type: 'error', text1: 'Enter Agent ID' })
+    if (!agent) return Toast.show({ type: 'error', text1: 'Choose an agent' })
     if (!parseAmount(amount)) return Toast.show({ type: 'error', text1: 'Enter a valid amount' })
     const pin = isCashIn ? null : await askPin(`Withdraw ${parseAmount(amount)} ${currency}`.trim())
     if (!isCashIn && !pin) return
-    const key = paymentKey.headersFor(isCashIn ? 'in' : 'out', agentId.trim(), parseAmount(amount))
+    const key = paymentKey.headersFor(isCashIn ? 'in' : 'out', agent.id, parseAmount(amount))
     setLoading(true)
     try {
       const endpoint = isCashIn ? '/cash/in' : '/cash/out'
-      const { data } = await api.post(endpoint, { agent_id: agentId.trim(), amount: parseAmount(amount) }, isCashIn ? key : withPin(pin, key))
+      const { data } = await api.post(endpoint, { agent_id: agent.id, amount: parseAmount(amount) }, isCashIn ? key : withPin(pin, key))
       paymentKey.answered()
       setWaiting(data)
     } catch (err) {
@@ -77,15 +78,8 @@ export default function CashScreen() {
             }
           </View>
 
-          <Text style={s.label}>Agent ID</Text>
-          <TextInput
-            style={[s.input, { fontFamily: 'monospace', fontSize: 13 }]}
-            placeholder="Agent UUID"
-            placeholderTextColor="#9CA3AF"
-            value={agentId}
-            onChangeText={setAgentId}
-            autoCapitalize="none"
-          />
+          <Text style={s.label}>Agent</Text>
+          <AgentPicker value={agent} onChange={setAgent} forDeposit={isCashIn} />
 
           <Text style={[s.label, { marginTop: 16 }]}>Amount{currency ? ` (${currency})` : ''}</Text>
           <TextInput

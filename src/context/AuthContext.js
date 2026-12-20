@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react'
-import AsyncStorage from '@react-native-async-storage/async-storage'
-import api, { SESSION_KEYS, setSessionEndHandler } from '../api/client'
+import api, { setSessionEndHandler } from '../api/client'
+import { clearSession, read, removeOldCopies, saveTokens, saveUser } from '../utils/session'
 
 const AuthContext = createContext(null)
 
@@ -15,40 +15,40 @@ export function AuthProvider({ children }) {
     setSessionEndHandler(clear)
     const restore = async () => {
       try {
-        const [storedToken, storedUser] = await AsyncStorage.multiGet(['token', 'user'])
-        if (storedToken[1]) setToken(storedToken[1])
-        if (storedUser[1]) setUser(JSON.parse(storedUser[1]))
+        await removeOldCopies()
+        const [storedToken, storedUser] = await Promise.all([read('token'), read('user')])
+        if (storedUser) setUser(JSON.parse(storedUser))
+        if (storedToken) setToken(storedToken)
       } catch { /* ignore */ }
       finally { setLoading(false) }
     }
     restore()
   }, [clear])
 
-  const saveSession = useCallback(async (newToken, newUser, refreshToken) => {
-    await AsyncStorage.multiSet([
-      ['token', newToken],
-      ['refresh_token', refreshToken || ''],
-      ['user', JSON.stringify(newUser)],
-    ])
-    setToken(newToken)
-    setUser(newUser)
+  const updateUser = useCallback(async (next) => {
+    await saveUser(next)
+    setUser(next)
   }, [])
 
+  const saveSession = useCallback(async (newToken, newUser, refreshToken) => {
+    await saveTokens(newToken, refreshToken)
+    await updateUser(newUser)
+    setToken(newToken)
+  }, [updateUser])
+
   const logout = useCallback(async () => {
-    await AsyncStorage.multiRemove(SESSION_KEYS)
+    await clearSession()
     clear()
   }, [clear])
 
   const refreshProfile = useCallback(async () => {
     try {
       const { data } = await api.get('/user/profile')
-      if (!(await AsyncStorage.getItem('token'))) return   // signed out meanwhile
-      const updated = data.user
-      await AsyncStorage.setItem('user', JSON.stringify(updated))
-      setUser(updated)
-      return updated
+      if (!(await read('token'))) return   // signed out meanwhile
+      await updateUser(data.user)
+      return data.user
     } catch { /* ignore */ }
-  }, [])
+  }, [updateUser])
 
   // Login returns only part of the profile: no user_type, country or currency.
   useEffect(() => { if (token) refreshProfile() }, [token, refreshProfile])

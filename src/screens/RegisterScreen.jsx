@@ -82,6 +82,7 @@ export default function RegisterScreen() {
       Toast.show({ type: 'success', text1: 'OTP sent!' })
       navigation.navigate('VerifyOTP', {
         phone_number: phone,
+        country_code: selectedCountry.dial,
         otp: data.debug_otp,   // only sent by a development API
         full_name: fullName,
         user_type: userType,
@@ -89,7 +90,7 @@ export default function RegisterScreen() {
         home_country: selectedCountry.name,
       })
     } catch (err) {
-      Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Registration failed' })
+      Toast.show({ type: 'error', text1: err.response ? err.response.data?.detail || 'Registration failed' : 'No answer from the server. Check your connection.' })
     } finally {
       setLoading(false)
     }
@@ -241,7 +242,7 @@ export default function RegisterScreen() {
               onChangeText={setPhoneNumber}
             />
           </View>
-          <Text style={s.hint}>Full: {selectedCountry?.dial}{phoneNumber}</Text>
+          <Text style={s.hint}>Full: {toInternational(phoneNumber, selectedCountry.dial) || selectedCountry.dial}</Text>
 
           <TouchableOpacity style={[s.btn, loading && s.btnDisabled]} onPress={submit} disabled={loading}>
             {loading

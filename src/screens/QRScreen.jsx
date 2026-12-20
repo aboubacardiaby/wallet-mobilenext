@@ -12,6 +12,7 @@ import api from '../api/client'
 import { parseAmount } from '../utils/payments'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
+import QRScanner from '../components/QRScanner'
 
 export default function QRScreen() {
   const navigation = useNavigation()
@@ -23,6 +24,7 @@ export default function QRScreen() {
   const [scanData, setScanData] = useState('')
   const [scanResult, setScanResult] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [scanning, setScanning] = useState(false)
 
   const generate = async () => {
     if (amount && !parseAmount(amount)) return Toast.show({ type: 'error', text1: 'Enter a valid amount' })
@@ -34,13 +36,17 @@ export default function QRScreen() {
     finally { setLoading(false) }
   }
 
-  const scan = async () => {
-    if (!scanData.trim()) return Toast.show({ type: 'error', text1: 'Paste QR data first' })
+  const scan = async (text) => {
+    if (!text.trim()) return Toast.show({ type: 'error', text1: 'Paste QR data first' })
+    setScanning(false)
     setLoading(true)
     try {
-      const { data } = await api.post('/qr/scan', { qr_data: scanData })
+      const { data } = await api.post('/qr/scan', { qr_data: text })
       setScanResult(data)
-    } catch { Toast.show({ type: 'error', text1: 'Invalid QR data' }) }
+    } catch (err) {
+      setScanResult(null)
+      Toast.show({ type: 'error', text1: err.response?.status === 404 ? 'No Kalipeh account for this code' : err.response ? 'This is not a Kalipeh code' : 'No answer from the server' })
+    }
     finally { setLoading(false) }
   }
 
@@ -106,18 +112,32 @@ export default function QRScreen() {
 
           {tab === 'pay' && (
             <View style={s.card}>
-              <Text style={s.cardSub}>Paste QR payload from another user</Text>
-              <TextInput
-                style={[s.input, { height: 100, textAlignVertical: 'top', fontFamily: 'monospace', fontSize: 12 }]}
-                multiline
-                placeholder='{"phone_number": "+221...", "amount": 0}'
-                placeholderTextColor="#9CA3AF"
-                value={scanData}
-                onChangeText={setScanData}
-              />
-              <TouchableOpacity style={s.btn} onPress={scan} disabled={loading}>
-                {loading ? <Spinner size="sm" color="#fff" /> : <Text style={s.btnText}>Parse QR</Text>}
-              </TouchableOpacity>
+              {Platform.OS === 'web' ? (
+                <>
+                  <Text style={s.cardSub}>Paste the text of a Kalipeh code</Text>
+                  <TextInput
+                    style={[s.input, { height: 100, textAlignVertical: 'top', fontFamily: 'monospace', fontSize: 12 }]}
+                    multiline
+                    placeholder='{"phone_number": "+221...", "amount": 0}'
+                    placeholderTextColor="#9CA3AF"
+                    value={scanData}
+                    onChangeText={setScanData}
+                  />
+                  <TouchableOpacity style={s.btn} onPress={() => scan(scanData)} disabled={loading}>
+                    {loading ? <Spinner size="sm" color="#fff" /> : <Text style={s.btnText}>Read code</Text>}
+                  </TouchableOpacity>
+                </>
+              ) : scanning ? (
+                <>
+                  <Text style={s.cardSub}>Point the camera at the other person's code</Text>
+                  <QRScanner onScan={scan} />
+                  <TouchableOpacity onPress={() => setScanning(false)}><Text style={s.tabTextActive}>Cancel</Text></TouchableOpacity>
+                </>
+              ) : (
+                <TouchableOpacity style={s.btn} onPress={() => { setScanResult(null); setScanning(true) }} disabled={loading}>
+                  {loading ? <Spinner size="sm" color="#fff" /> : <Text style={s.btnText}>{scanResult ? 'Scan another code' : 'Scan a code'}</Text>}
+                </TouchableOpacity>
+              )}
 
               {scanResult && (
                 <View style={s.scanResult}>

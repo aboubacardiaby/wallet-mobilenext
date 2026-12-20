@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, ActivityIndicator,
+  ScrollView, ActivityIndicator, Image,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react-native'
 import api from '../api/client'
 import COUNTRIES from '../data/countries'
+import { isDate } from '../utils/numbers'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 
@@ -64,19 +65,30 @@ export default function KYCScreen() {
   const submit = async () => {
     setSubmitting(true)
     try {
-      await api.post('/kyc/submit', form)
+      // A passport has no back; a photo chosen before changing the document type is left out.
+      // Three photos can take minutes on a slow connection.
+      await api.post('/kyc/submit', { ...form, id_back_url: form.id_type === 'passport' ? '' : form.id_back_url }, { timeout: 180000 })
       Toast.show({ type: 'success', text1: "KYC submitted! We'll review it shortly." })
       await refreshProfile()
       navigation.goBack()
     } catch (err) {
-      Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Submission failed' })
+      Toast.show({ type: 'error', text1: err.response ? err.response.data?.detail || 'Submission failed' : 'No answer from the server. Open this page again to see whether it arrived.' })
     } finally { setSubmitting(false) }
+  }
+
+  const next = () => {
+    const dates = step === 0 ? ['date_of_birth'] : step === 1 ? ['id_expiry'] : []
+    if (dates.some(k => !isDate(form[k]))) return Toast.show({ type: 'error', text1: 'Write the date like 1990-05-31' })
+    const today = new Date().toISOString().slice(0, 10)
+    if (step === 0 && form.date_of_birth >= today) return Toast.show({ type: 'error', text1: 'The date of birth must be in the past' })
+    if (step === 1 && form.id_expiry < today) return Toast.show({ type: 'error', text1: 'This document has expired' })
+    setStep(n => n + 1)
   }
 
   const canNext = () => {
     if (step === 0) return form.full_name && form.date_of_birth && form.nationality && form.address && form.city && form.country
     if (step === 1) return form.id_type && form.id_number && form.id_expiry
-    if (step === 2) return form.id_front_url && form.id_back_url && form.selfie_url
+    if (step === 2) return form.id_front_url && (form.id_back_url || form.id_type === 'passport') && form.selfie_url
     return true
   }
 
@@ -130,7 +142,7 @@ export default function KYCScreen() {
           </TouchableOpacity>
         )}
         {step < 3 ? (
-          <TouchableOpacity style={[s.nextBtn, !canNext() && s.nextBtnDisabled, step === 0 && { flex: 1 }]} onPress={() => setStep(s => s + 1)} disabled={!canNext()}>
+          <TouchableOpacity style={[s.nextBtn, !canNext() && s.nextBtnDisabled, step === 0 && { flex: 1 }]} onPress={next} disabled={!canNext()}>
             <Text style={s.nextBtnText}>Next</Text>
             <ChevronRight size={16} color="#fff" />
           </TouchableOpacity>
@@ -202,7 +214,9 @@ function StepPhotos({ form, set }) {
     <View style={{ gap: 12 }}>
       <Text style={{ fontSize: 13, color: '#9CA3AF' }}>Take clear, well-lit photos. All 4 corners must be visible.</Text>
       <PhotoUploader label="Front of document *" value={form.id_front_url} onChange={v => set('id_front_url', v)} hint="Place document on a dark surface" />
-      <PhotoUploader label="Back of document *" value={form.id_back_url} onChange={v => set('id_back_url', v)} hint="Required for ID cards and licences" />
+      {form.id_type !== 'passport' && (
+        <PhotoUploader label="Back of document *" value={form.id_back_url} onChange={v => set('id_back_url', v)} />
+      )}
       <PhotoUploader label="Selfie holding document *" value={form.selfie_url} onChange={v => set('selfie_url', v)} hint="Hold document next to your face" selfie />
     </View>
   )
@@ -224,7 +238,7 @@ function StepReview({ form }) {
         <ReviewRow label="Expiry" value={form.id_expiry} />
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {[{ url: form.id_front_url, label: 'Front' }, { url: form.id_back_url, label: 'Back' }, { url: form.selfie_url, label: 'Selfie' }].map(({ url, label }) => (
+        {[{ url: form.id_front_url, label: 'Front' }, ...(form.id_type === 'passport' ? [] : [{ url: form.id_back_url, label: 'Back' }]), { url: form.selfie_url, label: 'Selfie' }].map(({ url, label }) => (
           <View key={label} style={sF.thumb}>
             <View style={[sF.thumbInner, url && { backgroundColor: '#E5E7EB' }]}>
               {url ? <CheckCircle size={20} color="#16A34A" /> : <Upload size={20} color="#D1D5DB" />}
@@ -238,41 +252,49 @@ function StepReview({ form }) {
   )
 }
 
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024   // the API's limit
+
 function PhotoUploader({ label, value, onChange, hint, selfie }) {
-  const pick = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync()
-    if (status !== 'granted') {
-      Toast.show({ type: 'error', text1: 'Camera roll permission required' })
-      return
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 0.8,
-      base64: true,
-    })
-    if (!result.canceled && result.assets[0]) {
-      onChange('data:image/jpeg;base64,' + result.assets[0].base64)
-    }
+  const pick = async (camera) => {
+    try {
+      const { granted } = camera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync()
+      if (!granted) return Toast.show({ type: 'error', text1: `Allow ${camera ? 'the camera' : 'photos'} for Kalipeh in your phone's settings` })
+      const options = { mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.5, base64: true }
+      const result = camera
+        ? await ImagePicker.launchCameraAsync({ ...options, cameraType: selfie ? ImagePicker.CameraType.front : ImagePicker.CameraType.back })
+        : await ImagePicker.launchImageLibraryAsync(options)
+      const photo = result.canceled ? null : result.assets[0]
+      if (!photo) return
+      if (photo.base64.length * 0.75 > MAX_PHOTO_BYTES) return Toast.show({ type: 'error', text1: 'This photo is larger than 5 MB. Take a new one.' })
+      const type = PHOTO_TYPES.includes(photo.mimeType) ? photo.mimeType : 'image/jpeg'
+      onChange(`data:${type};base64,${photo.base64}`)
+    } catch { Toast.show({ type: 'error', text1: camera ? 'Could not open the camera' : 'Could not open the photo' }) }
   }
 
   return (
     <View>
       <Text style={sF.photoLabel}>{label}</Text>
-      <TouchableOpacity style={[sF.uploadBtn, value && sF.uploadBtnDone]} onPress={value ? () => onChange('') : pick}>
-        {value ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <CheckCircle size={18} color="#16A34A" />
-            <Text style={{ fontSize: 14, color: '#16A34A', fontWeight: '600' }}>Photo added — tap to remove</Text>
+      {value ? (
+        <TouchableOpacity style={[sF.uploadBtn, sF.uploadBtnDone]} onPress={() => onChange('')}>
+          <Image source={{ uri: value }} style={sF.preview} resizeMode="contain" />
+          <Text style={{ fontSize: 14, color: '#16A34A', fontWeight: '600' }}>Tap to remove</Text>
+        </TouchableOpacity>
+      ) : (
+        <View style={sF.uploadBtn}>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <TouchableOpacity style={sF.photoBtn} onPress={() => pick(true)}>
+              <Camera size={18} color="#4F46E5" /><Text style={sF.photoBtnText}>Take photo</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={sF.photoBtn} onPress={() => pick(false)}>
+              <Upload size={18} color="#4F46E5" /><Text style={sF.photoBtnText}>Choose photo</Text>
+            </TouchableOpacity>
           </View>
-        ) : (
-          <View style={{ alignItems: 'center', gap: 6 }}>
-            <Upload size={22} color="#9CA3AF" />
-            <Text style={{ fontSize: 13, fontWeight: '500', color: '#6B7280' }}>Tap to upload or take photo</Text>
-            {hint && <Text style={{ fontSize: 11, color: '#D1D5DB' }}>{hint}</Text>}
-          </View>
-        )}
-      </TouchableOpacity>
+          {hint && <Text style={{ fontSize: 12, color: '#9CA3AF', marginTop: 10 }}>{hint}</Text>}
+        </View>
+      )}
     </View>
   )
 }
@@ -368,5 +390,8 @@ const sF = StyleSheet.create({
   thumbLabel:{ fontSize: 11, color: '#6B7280' },
   photoLabel:{ fontSize: 12, fontWeight: '500', color: '#6B7280', marginBottom: 6 },
   uploadBtn: { borderWidth: 2, borderColor: '#E5E7EB', borderStyle: 'dashed', borderRadius: 14, padding: 20, alignItems: 'center' },
+  preview:   { width: '100%', height: 160, marginBottom: 10 },
+  photoBtn:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EEF2FF', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  photoBtnText:{ fontSize: 13, fontWeight: '600', color: '#4F46E5' },
   uploadBtnDone:{ borderColor: '#86EFAC', backgroundColor: '#F0FDF4', borderStyle: 'solid' },
 })

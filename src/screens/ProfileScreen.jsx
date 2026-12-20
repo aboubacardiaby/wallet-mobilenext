@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useCallback } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   ScrollView,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useNavigation } from '@react-navigation/native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import {
   User, LogOut, Shield, Phone, Mail, Users,
@@ -26,27 +26,26 @@ export default function ProfileScreen() {
   const navigation = useNavigation()
   const insets = useSafeAreaInsets()
   const { user, logout, refreshProfile } = useAuth()
-  const [profile, setProfile] = useState(user)
   const [loading, setLoading] = useState(false)
   const [isAgent, setIsAgent] = useState(false)
   const [editMode, setEditMode] = useState(false)
   const [fullName, setFullName] = useState(user?.full_name || '')
   const [email, setEmail] = useState(user?.email || '')
 
-  useEffect(() => {
+  // On every visit: the identity check may have been approved meanwhile.
+  useFocusEffect(useCallback(() => {
     api.get('/agents/me').then(({ data }) => setIsAgent(!!data.agent)).catch(() => {})
-    refreshProfile().then(p => {
-      if (p) { setProfile(p); setFullName(p.full_name || ''); setEmail(p.email || '') }
-    })
-  }, [])
+    refreshProfile()
+  }, [refreshProfile]))
+
+  const startEdit = () => { setFullName(user?.full_name || ''); setEmail(user?.email || ''); setEditMode(true) }
 
   const save = async () => {
     setLoading(true)
     try {
       await api.put('/user/profile', { full_name: fullName, email })
       Toast.show({ type: 'success', text1: 'Profile updated!' })
-      const p = await refreshProfile()
-      if (p) setProfile(p)
+      await refreshProfile()
       setEditMode(false)
     } catch (err) { Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Update failed' }) }
     finally { setLoading(false) }
@@ -56,7 +55,7 @@ export default function ProfileScreen() {
     confirmAction('Sign Out', 'Are you sure you want to sign out?', 'Sign Out', logout)
   }
 
-  const kycKey = profile?.kyc_status || 'pending'
+  const kycKey = user?.kyc_status || 'pending'
   const kyc = KYC_CONFIG[kycKey] || KYC_CONFIG.pending
   const KycIcon = kyc.Icon
 
@@ -73,8 +72,8 @@ export default function ProfileScreen() {
             <User size={28} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={s.profileName}>{profile?.full_name || 'Set your name'}</Text>
-            <Text style={s.profilePhone}>{profile?.phone_number}</Text>
+            <Text style={s.profileName}>{user?.full_name || 'Set your name'}</Text>
+            <Text style={s.profilePhone}>{user?.phone_number}</Text>
             <TouchableOpacity onPress={() => navigation.navigate('KYC')}>
               <View style={[s.kycBadge, { backgroundColor: kyc.bg }]}>
                 <KycIcon size={11} color={kyc.color} />
@@ -110,22 +109,22 @@ export default function ProfileScreen() {
         <View style={s.cardHeader}>
           <Text style={s.cardTitle}>Personal Info</Text>
           {!editMode
-            ? <TouchableOpacity onPress={() => setEditMode(true)}><Text style={s.editLink}>Edit</Text></TouchableOpacity>
+            ? <TouchableOpacity onPress={startEdit}><Text style={s.editLink}>Edit</Text></TouchableOpacity>
             : <TouchableOpacity onPress={() => setEditMode(false)}><Text style={s.cancelLink}>Cancel</Text></TouchableOpacity>
           }
         </View>
         {editMode ? (
           <View style={{ gap: 10 }}>
             <TextInput style={s.input} placeholder="Full Name" value={fullName} onChangeText={setFullName} placeholderTextColor="#9CA3AF" />
-            <TextInput style={s.input} placeholder="Email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholderTextColor="#9CA3AF" />
+            <TextInput style={s.input} placeholder="Email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} placeholderTextColor="#9CA3AF" />
             <TouchableOpacity style={[s.btn, loading && s.btnDisabled]} onPress={save} disabled={loading}>
               {loading ? <Spinner size="sm" color="#fff" /> : <Text style={s.btnText}>Save Changes</Text>}
             </TouchableOpacity>
           </View>
         ) : (
           <View style={{ gap: 12 }}>
-            <InfoRow icon={Phone} label="Phone" value={profile?.phone_number} />
-            <InfoRow icon={Mail}  label="Email" value={profile?.email || '—'} />
+            <InfoRow icon={Phone} label="Phone" value={user?.phone_number} />
+            <InfoRow icon={Mail}  label="Email" value={user?.email || '—'} />
           </View>
         )}
       </View>
@@ -138,17 +137,17 @@ export default function ProfileScreen() {
         {isAgent && (
           <>
             <View style={s.divider} />
-            <NavRow icon={Banknote} iconBg="#FFF7ED" iconColor="#EA580C" title="Agent" sub="Confirm customers' cash-outs" onPress={() => navigation.navigate('Agent')} />
+            <NavRow icon={Banknote} iconBg="#FFF7ED" iconColor="#EA580C" title="Agent" sub="Confirm customers' deposits and cash-outs" onPress={() => navigation.navigate('Agent')} />
           </>
         )}
-        {profile?.user_type === 'sender' && (
+        {user?.user_type === 'sender' && (
           <>
             <View style={s.divider} />
             <NavRow icon={CreditCard} iconBg="#F0FDF4" iconColor="#16A34A" title="Payment Methods" sub="Cards, bank & digital wallets" onPress={() => navigation.navigate('PaymentMethods')} />
           </>
         )}
         <View style={s.divider} />
-        <NavRow icon={Shield} iconBg="#EEF2FF" iconColor="#4F46E5" title="Security" sub="PIN & biometrics" />
+        <NavRow icon={Shield} iconBg="#EEF2FF" iconColor="#4F46E5" title="Security" sub="Change your PIN" onPress={() => navigation.navigate('ChangePIN')} />
         <View style={s.divider} />
         <NavRow icon={Smartphone} iconBg="#EFF6FF" iconColor="#2563EB" title="Device Manager" sub="The device you are using" onPress={() => navigation.navigate('DeviceManager')} />
       </View>

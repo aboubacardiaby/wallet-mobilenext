@@ -1,12 +1,17 @@
 import axios from 'axios'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { Platform } from 'react-native'
+import { clearSession, read, saveTokens } from '../utils/session'
 
 // Set EXPO_PUBLIC_API_URL in .env. It is written into the app at build time.
 const baseURL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080/api/v1'
 
-const api = axios.create({ baseURL, headers: { 'Content-Type': 'application/json' } })
+// Phones refuse plain http in a release build, so every request would fail without a clear reason.
+if (!__DEV__ && Platform.OS !== 'web' && !baseURL.startsWith('https://')) {
+  throw new Error('Set EXPO_PUBLIC_API_URL to the https address of the API before making a release build.')
+}
 
-export const SESSION_KEYS = ['token', 'refresh_token', 'user']
+// Without a limit, a weak connection would leave a screen loading forever.
+const api = axios.create({ baseURL, timeout: 30000, headers: { 'Content-Type': 'application/json' } })
 
 let onSessionEnd = () => {}
 export const setSessionEndHandler = (fn) => { onSessionEnd = fn }
@@ -15,13 +20,13 @@ export const setSessionEndHandler = (fn) => { onSessionEnd = fn }
 let refreshing = null
 
 async function refreshSession() {
-  const refreshToken = await AsyncStorage.getItem('refresh_token')
+  const refreshToken = await read('refresh_token')
   if (!refreshToken) return null
   try {
     const { data } = await axios.post(`${baseURL}/auth/refresh`, null, {
-      headers: { 'X-Refresh-Token': refreshToken },
+      headers: { 'X-Refresh-Token': refreshToken }, timeout: 30000,
     })
-    await AsyncStorage.multiSet([['token', data.token], ['refresh_token', data.refresh_token]])
+    await saveTokens(data.token, data.refresh_token)
     return data.token
   } catch (err) {
     if ([401, 403].includes(err.response?.status)) return null
@@ -31,7 +36,7 @@ async function refreshSession() {
 
 api.interceptors.request.use(async (config) => {
   if (!config.headers.Authorization) {
-    const token = await AsyncStorage.getItem('token')
+    const token = await read('token')
     if (token) config.headers.Authorization = `Bearer ${token}`
   }
   return config
@@ -63,7 +68,7 @@ api.interceptors.response.use(
           return api(config)
         }
       }
-      await AsyncStorage.multiRemove(SESSION_KEYS)
+      await clearSession()
       onSessionEnd()
     }
     return Promise.reject(err)
