@@ -14,7 +14,7 @@ import Spinner from '../components/Spinner'
 export default function SetPINScreen() {
   const insets = useSafeAreaInsets()
   const route = useRoute()
-  const { token, user } = route.params || {}
+  const { token, refresh_token, user } = route.params || {}
   const { saveSession } = useAuth()
   const [pin, setPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
@@ -30,7 +30,7 @@ export default function SetPINScreen() {
       })
       Toast.show({ type: 'success', text1: 'PIN set successfully!' })
       // saveSession flips isAuthenticated → navigator switches to authenticated stack
-      await saveSession(token, user)
+      await saveSession(token, user, refresh_token)
     } catch (err) {
       Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Failed to set PIN' })
     } finally {

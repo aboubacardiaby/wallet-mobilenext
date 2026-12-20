@@ -19,12 +19,12 @@ When you register, the SMS code appears in the API log unless Twilio is configur
 
 ### API address
 
-The address is fixed in `src/api/client.js` as `http://localhost:8080/api/v1`. On a phone or emulator, `localhost` means the device itself:
+Set `EXPO_PUBLIC_API_URL` in `.env` (run `cp .env.example .env`). Without it the app uses `http://localhost:8080/api/v1`. The address is written into the app at build time, so restart Expo after changing it. On a phone or emulator, `localhost` means the device itself:
 
 - **Android emulator or USB device:** run `adb reverse tcp:8080 tcp:8080`.
 - **iOS simulator:** works as it is.
-- **iPhone or iPad:** change `baseURL` to an address the device can reach. The Compose setup only accepts connections from your own computer, so its API port must also be opened to your network.
-- **Release builds:** change `baseURL` to the production HTTPS address first.
+- **iPhone or iPad:** set an address the device can reach. The Compose setup only accepts connections from your own computer, so its API port must also be opened to your network.
+- **Release builds:** set the production HTTPS address first.
 
 ### Web version in Docker
 
@@ -45,6 +45,7 @@ App.js              Entry point
 src/screens/        One file per screen
 src/navigation/     Signed-in and signed-out navigation
 src/context/        Login state
+src/utils/          Amounts, phone numbers, payment retry keys
 src/api/client.js   API client and address
 src/data/           Country list
 android/, ios/      Native projects
@@ -53,6 +54,8 @@ processorservice/   Background transaction processor
 
 ## Known problems
 
-- **Two calls have no matching API route** and fail with a 405: `POST /payment-methods/ach` (adding a bank by ACH) and `POST /notifications` (after sending money).
+- **New cards cannot be added.** The API only accepts cards tokenized by Stripe's SDK, which this app does not include yet. Never send card numbers to the API instead.
+- **Paying from a saved bank account only works in development,** where the API simulates it. In production the API refuses it.
+- **The Device Manager shows only this device,** because the API does not list signed-in devices.
 - **Login tokens are kept in AsyncStorage,** which is not encrypted. Use the device's secure storage before release.
 - **There are no automated tests.**

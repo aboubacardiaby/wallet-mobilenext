@@ -1,18 +1,13 @@
-import { useState, useEffect } from 'react'
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  FlatList, Alert, Platform,
+  FlatList, Platform,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
-import Toast from 'react-native-toast-message'
 import {
   ArrowLeft, Smartphone, Laptop, Monitor, Tablet,
-  Trash2, ShieldCheck, ShieldOff, Wifi, WifiOff, Globe,
+  ShieldCheck, Wifi, WifiOff, Globe,
 } from 'lucide-react-native'
-import AsyncStorage from '@react-native-async-storage/async-storage'
-
-const STORAGE_KEY = 'device_manager_list'
 
 function detectCurrentDevice() {
   const os = Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : 'Unknown'
@@ -24,12 +19,6 @@ function detectCurrentDevice() {
     lastSeen: new Date().toISOString(),
   }
 }
-
-const MOCK_DEVICES = [
-  { id: 'd1', name: 'MacBook Pro',        os: 'macOS 14',    browser: 'Chrome', type: 'desktop', trusted: true,  current: false, lastSeen: new Date(Date.now() - 2 * 3600000).toISOString(), ip: '192.168.1.5', location: 'New York, US' },
-  { id: 'd2', name: 'Samsung Galaxy S23', os: 'Android 14',  browser: 'Chrome', type: 'mobile',  trusted: false, current: false, lastSeen: new Date(Date.now() - 2 * 86400000).toISOString(), ip: '10.0.0.5', location: 'Paris, FR' },
-  { id: 'd3', name: 'iPad Pro',           os: 'iPadOS 17',   browser: 'Safari', type: 'tablet',  trusted: false, current: false, lastSeen: new Date(Date.now() - 7 * 86400000).toISOString(), ip: '172.16.0.3', location: 'London, UK' },
-]
 
 function formatLastSeen(iso) {
   const diff = Date.now() - new Date(iso).getTime()
@@ -49,43 +38,9 @@ export default function DeviceManagerScreen() {
   const navigation = useNavigation()
   const insets = useSafeAreaInsets()
   const currentDevice = detectCurrentDevice()
-  const [devices, setDevices] = useState([currentDevice, ...MOCK_DEVICES])
+  // Only this device: the API does not keep a list of signed-in devices yet.
+  const devices = [currentDevice]
 
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then(saved => {
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        setDevices([currentDevice, ...parsed.filter(d => d.id !== 'current')])
-      }
-    }).catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    const others = devices.filter(d => d.id !== 'current')
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(others)).catch(() => {})
-  }, [devices])
-
-  const remove = (id) => {
-    Alert.alert('Remove Device', 'Remove this device?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => {
-        setDevices(prev => prev.filter(d => d.id !== id))
-        Toast.show({ type: 'success', text1: 'Device removed' })
-      }},
-    ])
-  }
-
-  const toggleTrust = (id) => {
-    setDevices(prev => prev.map(d => {
-      if (d.id !== id) return d
-      const next = { ...d, trusted: !d.trusted }
-      Toast.show({ type: 'success', text1: next.trusted ? 'Device trusted' : 'Device untrusted' })
-      return next
-    }))
-  }
-
-  const trusted   = devices.filter(d => d.trusted)
-  const untrusted = devices.filter(d => !d.trusted)
 
   const DeviceIcon = ({ type, color }) => {
     const props = { size: 22, color }
@@ -126,18 +81,6 @@ export default function DeviceManagerScreen() {
           </View>
         )}
 
-        {!d.current && (
-          <View style={s.actionsRow}>
-            <TouchableOpacity style={[s.actionBtn, { backgroundColor: d.trusted ? '#FEF2F2' : '#F0FDF4' }]} onPress={() => toggleTrust(d.id)}>
-              {d.trusted ? <ShieldOff size={12} color="#DC2626" /> : <ShieldCheck size={12} color="#16A34A" />}
-              <Text style={[s.actionText, { color: d.trusted ? '#DC2626' : '#16A34A' }]}>{d.trusted ? 'Untrust' : 'Trust'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[s.actionBtn, { backgroundColor: '#F3F4F6' }]} onPress={() => remove(d.id)}>
-              <Trash2 size={12} color="#6B7280" />
-              <Text style={[s.actionText, { color: '#6B7280' }]}>Remove</Text>
-            </TouchableOpacity>
-          </View>
-        )}
       </View>
     )
   }
@@ -153,37 +96,12 @@ export default function DeviceManagerScreen() {
       </View>
 
       <FlatList
-        data={[...trusted, ...untrusted]}
+        data={devices}
         keyExtractor={d => d.id}
         contentContainerStyle={s.list}
-        ListHeaderComponent={() => (
-          <View style={s.statsRow}>
-            <StatCard label="Total"     value={devices.length}    color="#4F46E5" bg="#EEF2FF" />
-            <StatCard label="Trusted"   value={trusted.length}    color="#16A34A" bg="#F0FDF4" />
-            <StatCard label="Untrusted" value={untrusted.length}  color="#EA580C" bg="#FFF7ED" />
-          </View>
-        )}
         renderItem={renderDevice}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-        ListFooterComponent={() => devices.filter(d => !d.current).length > 0 ? (
-          <TouchableOpacity style={s.removeAllBtn} onPress={() => {
-            setDevices(prev => prev.filter(d => d.current))
-            Toast.show({ type: 'success', text1: 'All other devices removed' })
-          }}>
-            <Trash2 size={15} color="#EF4444" />
-            <Text style={s.removeAllText}>Remove all other devices</Text>
-          </TouchableOpacity>
-        ) : null}
       />
-    </View>
-  )
-}
-
-function StatCard({ label, value, color, bg }) {
-  return (
-    <View style={[s.statCard, { backgroundColor: bg }]}>
-      <Text style={[s.statValue, { color }]}>{value}</Text>
-      <Text style={s.statLabel}>{label}</Text>
     </View>
   )
 }

@@ -24,7 +24,7 @@ export default function LoginScreen() {
     setLoading(true)
     try {
       const { data } = await api.post('/auth/login', { phone_number: phone, pin })
-      await saveSession(data.token, data.user)
+      await saveSession(data.token, data.user, data.refresh_token)
       Toast.show({ type: 'success', text1: 'Welcome back!' })
     } catch (err) {
       Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Login failed' })

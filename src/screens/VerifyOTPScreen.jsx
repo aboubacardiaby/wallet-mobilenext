@@ -58,6 +58,7 @@ export default function VerifyOTPScreen() {
       Toast.show({ type: 'success', text1: 'Account created! Set your PIN.' })
       navigation.navigate('SetPIN', {
         token: data.token,
+        refresh_token: data.refresh_token,
         user: {
           id: data.user_id,
           phone_number: params.phone_number,

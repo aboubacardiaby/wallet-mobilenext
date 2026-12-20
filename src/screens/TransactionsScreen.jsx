@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useCallback } from 'react'
 import {
   View, Text, FlatList, TouchableOpacity,
   StyleSheet, ActivityIndicator,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useFocusEffect } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
@@ -28,10 +29,10 @@ export default function TransactionsScreen() {
     finally { setLoading(false); setLoadingMore(false) }
   }
 
-  useEffect(() => { load(1) }, [])
+  useFocusEffect(useCallback(() => { setPage(1); load(1) }, []))
 
   const loadMore = () => {
-    if (!hasMore || loadingMore) return
+    if (!hasMore || loading || loadingMore) return
     const next = page + 1
     setPage(next)
     load(next, false)

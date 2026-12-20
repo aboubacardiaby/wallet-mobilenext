@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  FlatList, Alert, ActivityIndicator, Modal, ScrollView,
+  FlatList, ActivityIndicator, Modal, ScrollView,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ArrowLeft, UserPlus, Trash2, Send, X, Search, ChevronDown } from 'lucide-react-native'
 import api from '../api/client'
+import { confirmAction, toInternational } from '../utils/payments'
 import COUNTRIES from '../data/countries'
 import Spinner from '../components/Spinner'
 
@@ -43,8 +44,7 @@ export default function RecipientsScreen() {
     if (!phone || !fullName) return Toast.show({ type: 'error', text1: 'Phone and name are required' })
     setSaving(true)
     try {
-      let p = phone.replace(/[\s\-().]/g, '')
-      if (!p.startsWith('+')) p = country.dial + p.replace(/^0+/, '')
+      const p = toInternational(phone, country.dial)
       await api.post('/user/recipients', {
         phone_number: p, full_name: fullName, nickname,
         country_code: country.code, country_name: country.name,
@@ -59,16 +59,13 @@ export default function RecipientsScreen() {
   }
 
   const remove = (id, name) => {
-    Alert.alert('Remove Recipient', `Remove ${name}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: async () => {
-        try {
-          await api.delete(`/user/recipients/${id}`)
-          Toast.show({ type: 'success', text1: 'Removed' })
-          setRecipients(r => r.filter(x => x.id !== id))
-        } catch { Toast.show({ type: 'error', text1: 'Failed to remove' }) }
-      }},
-    ])
+    confirmAction('Remove Recipient', `Remove ${name}?`, 'Remove', async () => {
+      try {
+        await api.delete(`/user/recipients/${id}`)
+        Toast.show({ type: 'success', text1: 'Removed' })
+        setRecipients(r => r.filter(x => x.id !== id))
+      } catch { Toast.show({ type: 'error', text1: 'Failed to remove' }) }
+    })
   }
 
   const filteredCountries = countrySearch.trim()
@@ -90,7 +87,7 @@ export default function RecipientsScreen() {
         data={recipients}
         keyExtractor={r => String(r.id)}
         contentContainerStyle={s.list}
-        ListHeaderComponent={() => (
+        ListHeaderComponent={(
           <View>
             {!showForm ? (
               <TouchableOpacity style={s.addBtn} onPress={() => setShowForm(true)}>

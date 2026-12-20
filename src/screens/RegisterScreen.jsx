@@ -8,6 +8,7 @@ import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ArrowLeft, ArrowRight, Globe, CheckCircle } from 'lucide-react-native'
 import api from '../api/client'
+import { toInternational } from '../utils/payments'
 import Spinner from '../components/Spinner'
 
 const SENDER_COUNTRIES = [
@@ -72,7 +73,7 @@ export default function RegisterScreen() {
     if (!phoneNumber.trim()) return Toast.show({ type: 'error', text1: 'Enter your phone number' })
     setLoading(true)
     try {
-      const phone = (selectedCountry.dial + phoneNumber).replace(/\s/g, '')
+      const phone = toInternational(phoneNumber, selectedCountry.dial)
       const { data } = await api.post('/auth/register', {
         phone_number: phone,
         country_code: selectedCountry.dial,
@@ -81,7 +82,7 @@ export default function RegisterScreen() {
       Toast.show({ type: 'success', text1: 'OTP sent!' })
       navigation.navigate('VerifyOTP', {
         phone_number: phone,
-        otp: data.otp,
+        otp: data.debug_otp,   // only sent by a development API
         full_name: fullName,
         user_type: userType,
         home_currency: selectedCountry.currency,

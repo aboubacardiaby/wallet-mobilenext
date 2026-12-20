@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  FlatList, Alert, ActivityIndicator, Switch,
+  FlatList, ActivityIndicator, Switch,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ArrowLeft, CreditCard, Building2, Star, Trash2, Plus, X, Smartphone } from 'lucide-react-native'
 import api from '../api/client'
+import { confirmAction } from '../utils/payments'
 import Spinner from '../components/Spinner'
 import { useAuth } from '../context/AuthContext'
 
@@ -20,7 +21,8 @@ const BRAND_LOGO = {
 }
 
 const BASE_FORM_TABS = [
-  { id: 'card',          label: 'Card',      icon: '💳' },
+  // No card form: the API only accepts cards already tokenized by Stripe's SDK, which this app
+  // does not have yet. Card numbers must never be sent to our own API.
   { id: 'bank_transfer', label: 'Bank',      icon: '🏦' },
   { id: 'ach',           label: 'ACH',       icon: '🏛️' },
   { id: 'paypal',        label: 'PayPal',    icon: '🅿️' },
@@ -28,36 +30,16 @@ const BASE_FORM_TABS = [
   { id: 'google_pay',    label: 'Google Pay',icon: '🇬' },
 ]
 
-function detectBrand(n) {
-  const d = n.replace(/\s/g, '')
-  if (d.startsWith('4')) return 'visa'
-  if (/^3[47]/.test(d)) return 'amex'
-  if (/^6(011|5)/.test(d)) return 'discover'
-  const p = parseInt(d.slice(0, 2), 10)
-  if (p >= 51 && p <= 55) return 'mastercard'
-  const p4 = parseInt(d.slice(0, 4), 10)
-  if (p4 >= 2221 && p4 <= 2720) return 'mastercard'
-  return 'unknown'
-}
-
-function formatCardNumber(raw) {
-  return raw.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim()
-}
-function formatExpiry(raw) {
-  const d = raw.replace(/\D/g, '').slice(0, 4)
-  return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d
-}
-
 export default function PaymentMethodsScreen() {
   const navigation = useNavigation()
   const insets = useSafeAreaInsets()
   const { user } = useAuth()
-  const isUSUser = user?.home_country === 'United States'
+  const isUSUser = user?.home_currency === 'USD'
   const FORM_TABS = isUSUser ? BASE_FORM_TABS : BASE_FORM_TABS.filter(t => t.id !== 'ach')
   const [methods, setMethods] = useState([])
   const [loading, setLoading] = useState(true)
   const [showAdd, setShowAdd] = useState(false)
-  const [activeTab, setActiveTab] = useState('card')
+  const [activeTab, setActiveTab] = useState('bank_transfer')
 
   const load = async () => {
     try {
@@ -70,16 +52,13 @@ export default function PaymentMethodsScreen() {
   useEffect(() => { load() }, [])
 
   const remove = (id, label) => {
-    Alert.alert('Remove Method', `Remove "${label}"?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: async () => {
-        try {
-          await api.delete(`/payment-methods/${id}`)
-          Toast.show({ type: 'success', text1: 'Removed' })
-          setMethods(m => m.filter(x => x.id !== id))
-        } catch { Toast.show({ type: 'error', text1: 'Failed to remove' }) }
-      }},
-    ])
+    confirmAction('Remove Method', `Remove "${label}"?`, 'Remove', async () => {
+      try {
+        await api.delete(`/payment-methods/${id}`)
+        Toast.show({ type: 'success', text1: 'Removed' })
+        setMethods(m => m.filter(x => x.id !== id))
+      } catch { Toast.show({ type: 'error', text1: 'Failed to remove' }) }
+    })
   }
 
   const setDefault = async (id) => {
@@ -104,7 +83,7 @@ export default function PaymentMethodsScreen() {
         data={methods}
         keyExtractor={m => String(m.id)}
         contentContainerStyle={s.list}
-        ListHeaderComponent={() => (
+        ListHeaderComponent={(
           <View>
             {!showAdd ? (
               <TouchableOpacity style={s.addBtn} onPress={() => setShowAdd(true)}>
@@ -125,7 +104,6 @@ export default function PaymentMethodsScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
-                {activeTab === 'card' && <AddCardForm onDone={() => { setShowAdd(false); load() }} />}
                 {activeTab === 'bank_transfer' && <AddBankForm onDone={() => { setShowAdd(false); load() }} />}
                 {activeTab === 'ach' && <AddACHForm onDone={() => { setShowAdd(false); load() }} />}
                 {activeTab === 'paypal' && <AddPayPalForm onDone={() => { setShowAdd(false); load() }} />}
@@ -138,7 +116,7 @@ export default function PaymentMethodsScreen() {
           <View style={s.empty}>
             <CreditCard size={40} color="#E5E7EB" />
             <Text style={s.emptyText}>No payment methods saved yet</Text>
-            <Text style={s.emptySub}>Add a card or bank account to fund your transfers</Text>
+            <Text style={s.emptySub}>Add a bank account to fund your transfers</Text>
           </View>
         ) : null}
         renderItem={({ item: m }) => {
@@ -180,56 +158,6 @@ export default function PaymentMethodsScreen() {
   )
 }
 
-function AddCardForm({ onDone }) {
-  const [number, setNumber] = useState('')
-  const [expiry, setExpiry] = useState('')
-  const [cvv, setCvv] = useState('')
-  const [name, setName] = useState('')
-  const [isDefault, setIsDefault] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const brand = BRAND_LOGO[detectBrand(number)] || BRAND_LOGO.unknown
-
-  const submit = async () => {
-    const [mm, yy] = expiry.split('/')
-    if (!mm || !yy) return Toast.show({ type: 'error', text1: 'Invalid expiry date' })
-    setSaving(true)
-    try {
-      await api.post('/payment-methods/card', {
-        card_number: number.replace(/\s/g, ''),
-        expiry_month: parseInt(mm, 10),
-        expiry_year: parseInt('20' + yy, 10),
-        holder_name: name,
-        set_default: isDefault,
-      })
-      Toast.show({ type: 'success', text1: 'Card added!' })
-      onDone()
-    } catch (err) {
-      Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Failed to add card' })
-    } finally { setSaving(false) }
-  }
-
-  return (
-    <View style={{ gap: 10 }}>
-      <View style={{ position: 'relative' }}>
-        <TextInput style={sF.input} placeholder="1234 5678 9012 3456" placeholderTextColor="#9CA3AF" keyboardType="number-pad" maxLength={19} value={number} onChangeText={v => setNumber(formatCardNumber(v))} />
-        <View style={[sF.brandTag, { backgroundColor: brand.bg }]}><Text style={[sF.brandTagText, { color: brand.fg }]}>{brand.text}</Text></View>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <TextInput style={[sF.input, { flex: 1 }]} placeholder="MM/YY" placeholderTextColor="#9CA3AF" keyboardType="number-pad" maxLength={5} value={expiry} onChangeText={v => setExpiry(formatExpiry(v))} />
-        <TextInput style={[sF.input, { flex: 1 }]} placeholder="CVV" placeholderTextColor="#9CA3AF" keyboardType="number-pad" maxLength={4} secureTextEntry value={cvv} onChangeText={v => setCvv(v.replace(/\D/g, '').slice(0, 4))} />
-      </View>
-      <TextInput style={sF.input} placeholder="Cardholder name" placeholderTextColor="#9CA3AF" value={name} onChangeText={setName} />
-      <View style={sF.switchRow}>
-        <Text style={sF.switchLabel}>Set as default</Text>
-        <Switch value={isDefault} onValueChange={setIsDefault} trackColor={{ true: '#4F46E5' }} />
-      </View>
-      <TouchableOpacity style={[sF.btn, saving && sF.btnDisabled]} onPress={submit} disabled={saving}>
-        {saving ? <Spinner size="sm" color="#fff" /> : <Text style={sF.btnText}>Add Card</Text>}
-      </TouchableOpacity>
-    </View>
-  )
-}
-
 function AddBankForm({ onDone }) {
   const [bankName, setBankName] = useState('')
   const [account, setAccount] = useState('')
@@ -262,6 +190,7 @@ function AddBankForm({ onDone }) {
 }
 
 function AddACHForm({ onDone }) {
+  const [bankName, setBankName] = useState('')
   const [holderName, setHolderName] = useState('')
   const [routingNumber, setRoutingNumber] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
@@ -271,10 +200,12 @@ function AddACHForm({ onDone }) {
 
   const submit = async () => {
     if (routingNumber.length !== 9) return Toast.show({ type: 'error', text1: 'Routing number must be 9 digits' })
+    if (!bankName.trim()) return Toast.show({ type: 'error', text1: 'Enter the bank name' })
     if (!accountNumber) return Toast.show({ type: 'error', text1: 'Account number is required' })
     setSaving(true)
     try {
-      await api.post('/payment-methods/ach', {
+      await api.post('/payment-methods/bank', {
+        bank_name: bankName.trim(),
         holder_name: holderName,
         routing_number: routingNumber,
         account_number: accountNumber,
@@ -294,6 +225,7 @@ function AddACHForm({ onDone }) {
         <Text style={{ fontSize: 20 }}>🏛️</Text>
         <Text style={sF.infoText}>Link your US bank account via ACH for direct bank transfers.</Text>
       </View>
+      <TextInput style={sF.input} placeholder="Bank name (e.g. Chase)" placeholderTextColor="#9CA3AF" value={bankName} onChangeText={setBankName} />
       <TextInput style={sF.input} placeholder="Account holder name" placeholderTextColor="#9CA3AF" value={holderName} onChangeText={setHolderName} />
       <TextInput style={sF.input} placeholder="Routing number (9 digits)" placeholderTextColor="#9CA3AF" keyboardType="number-pad" maxLength={9} value={routingNumber} onChangeText={v => setRoutingNumber(v.replace(/\D/g, '').slice(0, 9))} />
       <TextInput style={sF.input} placeholder="Account number" placeholderTextColor="#9CA3AF" keyboardType="number-pad" value={accountNumber} onChangeText={v => setAccountNumber(v.replace(/\D/g, ''))} />

@@ -9,6 +9,7 @@ import Toast from 'react-native-toast-message'
 import QRCode from 'react-native-qrcode-svg'
 import { ArrowLeft } from 'lucide-react-native'
 import api from '../api/client'
+import { parseAmount } from '../utils/payments'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 
@@ -24,9 +25,10 @@ export default function QRScreen() {
   const [loading, setLoading] = useState(false)
 
   const generate = async () => {
+    if (amount && !parseAmount(amount)) return Toast.show({ type: 'error', text1: 'Enter a valid amount' })
     setLoading(true)
     try {
-      const { data } = await api.post('/qr/generate', { amount: parseFloat(amount) || 0 })
+      const { data } = await api.post('/qr/generate', { amount: parseAmount(amount) })
       setQrPayload(data.payload)
     } catch { Toast.show({ type: 'error', text1: 'Failed to generate QR' }) }
     finally { setLoading(false) }
@@ -75,7 +77,7 @@ export default function QRScreen() {
                     <QRCode value={JSON.stringify(qrPayload)} size={200} />
                   </View>
                   <Text style={s.phoneText}>{user?.phone_number}</Text>
-                  {amount ? <Text style={s.amountText}>{Number(amount).toLocaleString()} XOF</Text> : null}
+                  {qrPayload.amount > 0 && <Text style={s.amountText}>{qrPayload.amount.toLocaleString()}</Text>}
                 </View>
               ) : (
                 <View style={{ alignItems: 'center', gap: 16 }}>
@@ -122,8 +124,12 @@ export default function QRScreen() {
                   <Text style={s.scanResultName}>{scanResult.recipient?.full_name || 'Unknown'}</Text>
                   <Text style={s.scanResultPhone}>{scanResult.recipient?.phone_number}</Text>
                   {scanResult.amount > 0 && (
-                    <Text style={s.scanResultAmount}>{Number(scanResult.amount).toLocaleString()} XOF</Text>
+                    <Text style={s.scanResultAmount}>Amount asked: {Number(scanResult.amount).toLocaleString()}</Text>
                   )}
+                  {/* The code has no currency, so the payer types the amount. */}
+                  <TouchableOpacity style={[s.btn, { marginTop: 8 }]} onPress={() => navigation.navigate('SendMoney', { to_phone: scanResult.recipient.phone_number })}>
+                    <Text style={s.btnText}>Send Money</Text>
+                  </TouchableOpacity>
                 </View>
               )}
             </View>

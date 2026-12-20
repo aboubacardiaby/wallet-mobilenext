@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, Alert,
+  ScrollView,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
@@ -11,6 +11,7 @@ import {
   ShieldCheck, ShieldX, Clock, ChevronRight, CreditCard, Smartphone,
 } from 'lucide-react-native'
 import api from '../api/client'
+import { confirmAction } from '../utils/payments'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 
@@ -45,15 +46,12 @@ export default function ProfileScreen() {
       const p = await refreshProfile()
       if (p) setProfile(p)
       setEditMode(false)
-    } catch { Toast.show({ type: 'error', text1: 'Update failed' }) }
+    } catch (err) { Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Update failed' }) }
     finally { setLoading(false) }
   }
 
   const handleLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: logout },
-    ])
+    confirmAction('Sign Out', 'Are you sure you want to sign out?', 'Sign Out', logout)
   }
 
   const kycKey = profile?.kyc_status || 'pending'
@@ -144,7 +142,7 @@ export default function ProfileScreen() {
         <View style={s.divider} />
         <NavRow icon={Shield} iconBg="#EEF2FF" iconColor="#4F46E5" title="Security" sub="PIN & biometrics" />
         <View style={s.divider} />
-        <NavRow icon={Smartphone} iconBg="#EFF6FF" iconColor="#2563EB" title="Device Manager" sub="Manage trusted devices" onPress={() => navigation.navigate('DeviceManager')} />
+        <NavRow icon={Smartphone} iconBg="#EFF6FF" iconColor="#2563EB" title="Device Manager" sub="The device you are using" onPress={() => navigation.navigate('DeviceManager')} />
       </View>
 
       {/* Logout */}

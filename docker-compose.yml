@@ -27,8 +27,11 @@ x-processor: &processor
 services:
   mobile-web:
     <<: *hardening
-    # The API address is fixed in src/api/client.js as http://localhost:8080
-    build: .
+    build:
+      context: .
+      args:
+        # Built into the JavaScript and called by the browser. Changing it needs --build.
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-http://localhost:8080/api/v1}
     image: kalipeh-mobile-web:local
     ports:
       - "127.0.0.1:${MOBILE_WEB_HOST_PORT:-8082}:8080"

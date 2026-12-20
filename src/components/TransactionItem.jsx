@@ -6,11 +6,22 @@ const TYPE_CONFIG = {
   receive:  { icon: ArrowDownLeft,   color: '#22C55E', bg: '#F0FDF4', sign: '+', label: 'Received' },
   cash_in:  { icon: ArrowDownToLine, color: '#3B82F6', bg: '#EFF6FF', sign: '+', label: 'Cash In' },
   cash_out: { icon: Banknote,        color: '#F97316', bg: '#FFF7ED', sign: '-', label: 'Cash Out' },
+  cash_pickup: { icon: Banknote,     color: '#D97706', bg: '#FFFBEB', sign: '-', label: 'Cash Pickup' },
+  wave_pickup: { icon: ArrowUpRight, color: '#2563EB', bg: '#EFF6FF', sign: '-', label: 'Wave' },
+  top_up:   { icon: ArrowDownToLine, color: '#3B82F6', bg: '#EFF6FF', sign: '+', label: 'Top-up' },
+  ach_debit:  { icon: ArrowDownToLine, color: '#3B82F6', bg: '#EFF6FF', sign: '+', label: 'From Bank' },
+  ach_credit: { icon: ArrowUpRight,  color: '#EF4444', bg: '#FEF2F2', sign: '-', label: 'To Bank' },
 }
 
 export default function TransactionItem({ tx, userId }) {
-  const isDebit = tx.from_user_id === userId || tx.type === 'send' || tx.type === 'cash_out'
-  const cfg = TYPE_CONFIG[tx.type] ?? TYPE_CONFIG.receive
+  const isDebit = tx.from_user_id === userId
+  // 'send' and 'remittance' are the same row for both people: sent for one, received for the other.
+  const cfg = (tx.type !== 'send' && TYPE_CONFIG[tx.type]) || (isDebit ? TYPE_CONFIG.send : TYPE_CONFIG.receive)
+  // The receiver sees what arrived, in their own currency.
+  const extra = tx.extra_data ?? {}
+  const received = !isDebit && extra.received_amount != null
+  const amount = received ? extra.received_amount : tx.amount
+  const currency = (received && extra.recv_currency) || tx.currency
   const Icon = cfg.icon
   const sign = isDebit ? '-' : '+'
   const amountColor = isDebit ? '#DC2626' : '#16A34A'
@@ -30,8 +41,8 @@ export default function TransactionItem({ tx, userId }) {
       </View>
       <View style={s.right}>
         <Text style={[s.amount, { color: amountColor }]}>
-          {sign}{Number(tx.amount).toLocaleString()}{' '}
-          <Text style={s.currency}>{tx.currency}</Text>
+          {sign}{Number(amount).toLocaleString()}{' '}
+          <Text style={s.currency}>{currency}</Text>
         </Text>
         <View style={[s.badge, tx.status === 'completed' ? s.badgeGreen : s.badgeYellow]}>
           <Text style={[s.badgeText, tx.status === 'completed' ? s.badgeTextGreen : s.badgeTextYellow]}>

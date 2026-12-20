@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, KeyboardAvoidingView, Platform,
@@ -8,6 +8,7 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ArrowLeft, ArrowDownToLine, Banknote } from 'lucide-react-native'
 import api from '../api/client'
+import { parseAmount } from '../utils/payments'
 import Spinner from '../components/Spinner'
 
 export default function CashScreen() {
@@ -19,14 +20,19 @@ export default function CashScreen() {
   const [agentId, setAgentId] = useState('')
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
+  const [currency, setCurrency] = useState('')
+
+  useEffect(() => {
+    api.get('/wallet/balance').then(({ data }) => setCurrency(data.currency)).catch(() => {})
+  }, [])
 
   const submit = async () => {
     if (!agentId) return Toast.show({ type: 'error', text1: 'Enter Agent ID' })
-    if (!amount) return Toast.show({ type: 'error', text1: 'Enter an amount' })
+    if (!parseAmount(amount)) return Toast.show({ type: 'error', text1: 'Enter a valid amount' })
     setLoading(true)
     try {
       const endpoint = isCashIn ? '/cash/in' : '/cash/out'
-      await api.post(endpoint, { agent_id: agentId, amount: parseFloat(amount) })
+      await api.post(endpoint, { agent_id: agentId.trim(), amount: parseAmount(amount) })
       Toast.show({ type: 'success', text1: isCashIn ? 'Cash added to wallet!' : 'Cash withdrawn!' })
       navigation.navigate('Main')
     } catch (err) {
@@ -67,7 +73,7 @@ export default function CashScreen() {
             autoCapitalize="none"
           />
 
-          <Text style={[s.label, { marginTop: 16 }]}>Amount (XOF)</Text>
+          <Text style={[s.label, { marginTop: 16 }]}>Amount{currency ? ` (${currency})` : ''}</Text>
           <TextInput
             style={s.input}
             placeholder="50 000"

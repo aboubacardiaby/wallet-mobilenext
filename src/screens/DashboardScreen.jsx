@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useCallback } from 'react'
 import {
   View, Text, TouchableOpacity, StyleSheet,
   ScrollView, RefreshControl, Dimensions,
@@ -6,7 +6,7 @@ import {
 
 const { width: SCREEN_W } = Dimensions.get('window')
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useNavigation } from '@react-navigation/native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import {
   Send, Download, ArrowDownToLine, Banknote,
@@ -68,7 +68,8 @@ export default function DashboardScreen() {
     setRefreshing(false)
   }
 
-  useEffect(() => { fetchWallet(); fetchTxs(); fetchTicker() }, [])
+  // On every visit, so the balance is right after sending money.
+  useFocusEffect(useCallback(() => { fetchWallet(); fetchTxs(); fetchTicker() }, []))
 
   return (
     <ScrollView

@@ -8,6 +8,7 @@ import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ArrowLeft } from 'lucide-react-native'
 import api from '../api/client'
+import { parseAmount } from '../utils/payments'
 import Spinner from '../components/Spinner'
 
 export default function RequestMoneyScreen() {
@@ -20,11 +21,12 @@ export default function RequestMoneyScreen() {
 
   const submit = async () => {
     if (!fromPhone) return Toast.show({ type: 'error', text1: 'Enter phone number' })
-    if (!amount) return Toast.show({ type: 'error', text1: 'Enter an amount' })
+    if (!/^\s*(\+|00)/.test(fromPhone)) return Toast.show({ type: 'error', text1: 'Start the number with its country code, like +221' })
+    if (!parseAmount(amount)) return Toast.show({ type: 'error', text1: 'Enter a valid amount' })
     setLoading(true)
     try {
       await api.post('/transfer/request', {
-        from_phone: fromPhone, amount: parseFloat(amount), description,
+        from_phone: fromPhone.trim().replace(/^00/, '+'), amount: parseAmount(amount), description,
       })
       Toast.show({ type: 'success', text1: 'Request sent!' })
       navigation.navigate('Main')
@@ -48,7 +50,7 @@ export default function RequestMoneyScreen() {
           <Text style={s.label}>Request From</Text>
           <TextInput style={s.input} placeholder="+221 77 000 00 00" placeholderTextColor="#9CA3AF" keyboardType="phone-pad" value={fromPhone} onChangeText={setFromPhone} />
 
-          <Text style={[s.label, { marginTop: 16 }]}>Amount (XOF)</Text>
+          <Text style={[s.label, { marginTop: 16 }]}>Amount</Text>
           <TextInput style={s.input} placeholder="10 000" placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
 
           <Text style={[s.label, { marginTop: 16 }]}>Reason (optional)</Text>

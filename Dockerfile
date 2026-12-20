@@ -11,6 +11,11 @@ COPY package*.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
 COPY . .
+
+# Written into the JavaScript at build time; changing it needs a rebuild.
+ARG EXPO_PUBLIC_API_URL=http://localhost:8080/api/v1
+ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL
+
 RUN npx expo export --platform web
 
 

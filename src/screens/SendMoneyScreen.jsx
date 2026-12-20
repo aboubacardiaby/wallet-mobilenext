@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, KeyboardAvoidingView, Platform, Alert,
+  ScrollView, KeyboardAvoidingView, Platform,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute } from '@react-navigation/native'
@@ -11,6 +11,7 @@ import {
   CheckCircle, MapPin, Zap, RefreshCw, CreditCard, Wallet, Building2,
 } from 'lucide-react-native'
 import api from '../api/client'
+import { parseAmount, paymentError, toInternational, usePaymentKey } from '../utils/payments'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 
@@ -45,22 +46,14 @@ const CURRENCY_FLAGS = {
   XOF: '🌍', XAF: '🌍', NGN: '🇳🇬', GHS: '🇬🇭', KES: '🇰🇪',
   MAD: '🇲🇦', ZAR: '🇿🇦', EGP: '🇪🇬', GNF: '🇬🇳', ETB: '🇪🇹', GMD: '🇬🇲',
 }
-const FEE_RATE = 0.015
-
-function formatCardNumber(raw) {
-  return raw.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim()
-}
-function formatExpiry(raw) {
-  const d = raw.replace(/\D/g, '').slice(0, 4)
-  return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d
-}
+const FEE_RATE = 0.015   // only for the estimate shown before the API's quote arrives
 
 // ── Notification helpers ──────────────────────────────────────────────────────
 // All fire-and-forget: notification failure must never block the transfer UX.
 
 // 1. Sender receipt — email + in-app notification for the person who sent money
 async function notifySender(transferData) {
-  const type = transferData.pickup_code ? 'cash_pickup' : transferData.wave_ref ? 'wave' : 'wallet'
+  const type = transferData.pickup_code ? 'cash_pickup' : transferData.delivery === 'wave' ? 'wave' : 'wallet'
   try {
     await Promise.all([
       // Email receipt to sender
@@ -80,7 +73,7 @@ async function notifySender(transferData) {
       // In-app notification for sender
       api.post('/notifications', {
         type:    'transaction',
-        title:   'Transfer sent ✓',
+        title:   transferData.status === 'pending' ? 'Transfer being processed' : 'Transfer sent ✓',
         message: `${transferData.send_amount} ${transferData.send_currency} sent to ${transferData.recipient_name || 'recipient'}. Ref: ${(transferData.transaction_ref || '').slice(0, 12)}…`,
       }),
     ])
@@ -89,7 +82,7 @@ async function notifySender(transferData) {
 
 // 2. Recipient notification — SMS/email + PIN for cash pickup
 async function notifyRecipient(transferData, toPhone) {
-  const type = transferData.pickup_code ? 'cash_pickup' : transferData.wave_ref ? 'wave' : 'wallet'
+  const type = transferData.pickup_code ? 'cash_pickup' : transferData.delivery === 'wave' ? 'wave' : 'wallet'
   try {
     await api.post('/notifications/recipient-notify', {
       to_phone:        toPhone,
@@ -100,7 +93,7 @@ async function notifyRecipient(transferData, toPhone) {
       sender_name:     transferData.sender_name || null,
       // PIN sent to recipient only for cash pickup
       pickup_code:     transferData.pickup_code || null,
-      wave_ref:        transferData.wave_ref    || null,
+      wave_ref:        transferData.wave_payout_id || null,
     })
   } catch { /* silent */ }
 }
@@ -128,12 +121,8 @@ export default function SendMoneyScreen() {
   const [paymentMethods, setPaymentMethods] = useState([])
   const [paymentType, setPaymentType] = useState('wallet') // 'wallet' | 'card' | 'ach'
   const [selectedPmId, setSelectedPmId] = useState(null) // id of a saved PM, or null for inline entry
-  // Inline card fields
-  const [cardNumber, setCardNumber] = useState('')
-  const [cardExpiry, setCardExpiry] = useState('')
-  const [cardCvv, setCardCvv] = useState('')
-  const [cardName, setCardName] = useState('')
   // Inline ACH fields
+  const [achBank, setAchBank] = useState('')
   const [achRouting, setAchRouting] = useState('')
   const [achAccount, setAchAccount] = useState('')
   const [achHolder, setAchHolder] = useState('')
@@ -146,6 +135,7 @@ export default function SendMoneyScreen() {
   const [waveCheckLoading, setWaveCheckLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
+  const paymentKey = usePaymentKey()
 
   const savedCards = paymentMethods.filter(m => m.type === 'card')
   const savedACH   = paymentMethods.filter(m => m.type === 'ach' || m.type === 'bank_transfer')
@@ -165,11 +155,18 @@ export default function SendMoneyScreen() {
 
   const senderCcy = wallet?.currency || (isSender ? 'USD' : 'XOF')
   const destCcy = destCountry.currency
-  const sendAmt = parseFloat(amount) || 0
-  const fee = parseFloat((sendAmt * FEE_RATE).toFixed(2))
-  const netAmt = parseFloat((sendAmt - fee).toFixed(2))
-  const effectiveRate = (quote?.recipient_found ? quote.exchange_rate : liveRate) ?? liveRate
-  const receivedAmt = effectiveRate && netAmt > 0 ? parseFloat((netAmt * effectiveRate).toFixed(2)) : null
+  const sendAmt = parseAmount(amount)
+  const phone = toInternational(toPhone, destCountry.dial)
+  // A quote counts only for what is on the screen now, not for what was typed before.
+  const quoteKey = `${phone}|${sendAmt}|${destCcy}`
+  const current = quote?.key === quoteKey ? quote : null
+  const notFound = quote?.phone === phone && !quote.recipient_found
+  const fee = current ? current.fee : parseFloat((sendAmt * FEE_RATE).toFixed(2))
+  const netAmt = current ? current.net_send_amount : parseFloat((sendAmt - fee).toFixed(2))
+  const recvCcy = current?.recv_currency ?? destCcy   // the recipient's wallet decides
+  const effectiveRate = current?.exchange_rate ?? liveRate
+  const receivedAmt = current ? current.received_amount
+    : effectiveRate && netAmt > 0 ? parseFloat((netAmt * effectiveRate).toFixed(2)) : null
 
   useEffect(() => {
     if (!senderCcy || !destCcy) return
@@ -191,94 +188,94 @@ export default function SendMoneyScreen() {
     }).catch(() => {})
   }, [])
 
-  const fetchQuote = useCallback(async (phone, amt, recvCcy) => {
-    if (!phone || !amt || parseFloat(amt) <= 0) { setQuote(null); return }
-    setQuoteLoading(true)
-    try {
-      const { data } = await api.get(`/transfer/quote?to_phone=${encodeURIComponent(phone)}&amount=${amt}&recv_currency=${recvCcy}`)
-      setQuote(data)
-      // If recipient has a different wallet currency, update live rate accordingly
-      if (data.recipient_found && data.recv_currency !== destCcy) {
-        setLiveRate(data.exchange_rate)
-      }
-    } catch { setQuote(null) }
-    finally { setQuoteLoading(false) }
-  }, [destCcy])
-
   useEffect(() => {
-    const t = setTimeout(() => fetchQuote(toPhone, amount, destCcy), 600)
-    return () => clearTimeout(t)
-  }, [toPhone, amount, destCcy, fetchQuote])
+    if (phone.length < 8 || !sendAmt) { setQuote(null); setQuoteLoading(false); return }
+    let stale = false   // a slow answer for an older phone or amount must not replace a newer one
+    const t = setTimeout(async () => {
+      setQuoteLoading(true)
+      try {
+        const { data } = await api.get('/transfer/quote', {
+          params: { to_phone: phone, amount: sendAmt, recv_currency: destCcy },
+        })
+        if (!stale) setQuote({ ...data, key: quoteKey, phone })
+      } catch { if (!stale) setQuote(null) }
+      finally { if (!stale) setQuoteLoading(false) }
+    }, 600)
+    return () => { stale = true; clearTimeout(t) }
+  }, [phone, sendAmt, destCcy, quoteKey])
 
   // Wave check — runs when quote confirms no account found
   useEffect(() => {
-    if (!quote || quote.recipient_found || toPhone.length <= 5) {
-      setWaveCheck(null)
-      return
-    }
+    setWaveCheck(null)
+    if (!notFound) { setWaveCheckLoading(false); return }
+    let stale = false
     setWaveCheckLoading(true)
-    api.get(`/transfer/wave/check?phone=${encodeURIComponent(toPhone)}&country=${encodeURIComponent(destCountry.name)}`)
-      .then(({ data }) => setWaveCheck(data))
-      .catch(() => setWaveCheck({ has_wave: false }))
-      .finally(() => setWaveCheckLoading(false))
-  }, [quote, toPhone, destCountry.name])
+    api.get('/transfer/wave/check', { params: { phone, country: destCountry.name } })
+      .then(({ data }) => { if (!stale) setWaveCheck(data) })
+      .catch(() => { if (!stale) setWaveCheck({ has_wave: false, failed: true }) })
+      .finally(() => { if (!stale) setWaveCheckLoading(false) })
+    return () => { stale = true }
+  }, [notFound, phone, destCountry.name])
 
   const submit = async () => {
     if (!toPhone) return Toast.show({ type: 'error', text1: 'Enter recipient phone' })
-    if (!amount || sendAmt <= 0) return Toast.show({ type: 'error', text1: 'Enter an amount' })
+    if (!sendAmt) return Toast.show({ type: 'error', text1: 'Enter a valid amount' })
+    // Before anything is charged: is there an account to send to?
+    if (notFound) return Toast.show({ type: 'error', text1: 'No Kalipeh account. Choose cash pickup or Wave.' })
+    if (!current) return Toast.show({ type: 'error', text1: 'Still checking the recipient. Try again in a moment.' })
+    const key = paymentKey.headersFor('send', phone, sendAmt)
     setLoading(true)
     try {
       if (paymentType !== 'wallet') {
         let pmId = selectedPmId
-        if (!pmId && paymentType === 'card') {
-          const [mm, yy] = cardExpiry.split('/')
-          if (!mm || !yy) { Toast.show({ type: 'error', text1: 'Invalid card expiry' }); setLoading(false); return }
-          if (!cardName) { Toast.show({ type: 'error', text1: 'Enter cardholder name' }); setLoading(false); return }
-          const { data: pm } = await api.post('/payment-methods/card', {
-            card_number: cardNumber.replace(/\s/g, ''),
-            expiry_month: parseInt(mm, 10),
-            expiry_year: parseInt('20' + yy, 10),
-            holder_name: cardName,
-            set_default: false,
-          })
-          pmId = pm.id
-        } else if (!pmId && paymentType === 'ach') {
+if (!pmId && paymentType === 'ach') {
           if (achRouting.length !== 9) { Toast.show({ type: 'error', text1: 'Routing number must be 9 digits' }); setLoading(false); return }
+          if (!achBank.trim()) { Toast.show({ type: 'error', text1: 'Enter the bank name' }); setLoading(false); return }
           if (!achAccount) { Toast.show({ type: 'error', text1: 'Enter account number' }); setLoading(false); return }
-          const { data: pm } = await api.post('/payment-methods/ach', {
+          const { data: added } = await api.post('/payment-methods/bank', {
+            bank_name: achBank.trim(),
             holder_name: achHolder,
             routing_number: achRouting,
             account_number: achAccount,
             account_type: achType,
             set_default: false,
           })
-          pmId = pm.id
+          pmId = added.payment_method.id
+          setPaymentMethods(list => [...list, added.payment_method])
+          setSelectedPmId(pmId)
         }
+        if (!pmId) { Toast.show({ type: 'error', text1: 'Choose a payment method' }); return }
         await api.post(`/payment-methods/${pmId}/top-up`, { amount: sendAmt })
+        // The money is in the wallet now: if sending fails, trying again must not charge twice.
+        setPaymentType('wallet')
+        api.get('/wallet/balance').then(({ data }) => setWallet(data)).catch(() => {})
         Toast.show({ type: 'success', text1: 'Wallet funded!' })
       }
       const { data } = await api.post('/transfer/send', {
-        to_phone: toPhone, amount: sendAmt, description,
-      })
+        to_phone: phone, amount: sendAmt, description,
+      }, key)
+      paymentKey.answered()
       notifySender(data)
-      notifyRecipient(data, toPhone)
+      notifyRecipient(data, phone)
       setResult(data)
       Toast.show({ type: 'success', text1: 'Transfer sent!' })
     } catch (err) {
-      Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Transfer failed' })
+      paymentKey.answered(err)
+      Toast.show({ type: 'error', text1: paymentError(err, 'Transfer failed') })
     } finally { setLoading(false) }
   }
 
   if (result) {
     const isPickup = !!result.pickup_code
-    const isWave   = !!result.wave_ref
+    const isWave   = result.delivery === 'wave'
+    const isWaiting = isWave && result.status === 'pending'
     return (
       <View style={[s.successContainer, { paddingTop: insets.top + 16 }]}>
         <View style={[s.successIcon, { backgroundColor: isPickup ? '#FEF3C7' : isWave ? '#DBEAFE' : '#DCFCE7' }]}>
           {isPickup ? <MapPin size={36} color="#D97706" /> : isWave ? <Zap size={36} color="#2563EB" /> : <CheckCircle size={36} color="#16A34A" />}
         </View>
-        <Text style={s.successTitle}>{isPickup ? 'Cash Pickup Ready!' : isWave ? 'Wave Transfer Sent!' : 'Transfer Successful!'}</Text>
-        <Text style={s.successSub}>{isPickup ? 'Share the pickup code with the recipient' : isWave ? "Funds sent to recipient's Wave account" : 'Your money is on its way'}</Text>
+        <Text style={s.successTitle}>{isPickup ? 'Cash Pickup Ready!' : isWaiting ? 'Wave Transfer Processing' : isWave ? 'Wave Transfer Sent!' : 'Transfer Successful!'}</Text>
+        <Text style={s.successSub}>{isPickup ? 'Share the pickup code with the recipient' : isWaiting ? 'Wave has not confirmed it yet. Follow it in your history; if it fails, you get the money back.' : isWave ? "Funds sent to recipient's Wave account" : 'Your money is on its way'}</Text>
 
         {isPickup && (
           <View style={s.pickupBox}>
@@ -286,10 +283,10 @@ export default function SendMoneyScreen() {
             <Text style={s.pickupCode}>{result.pickup_code}</Text>
           </View>
         )}
-        {isWave && (
+        {isWave && result.wave_payout_id && (
           <View style={[s.pickupBox, { backgroundColor: '#2563EB' }]}>
             <Text style={s.pickupLabel}>WAVE REFERENCE</Text>
-            <Text style={s.pickupCode}>{result.wave_ref}</Text>
+            <Text style={[s.pickupCode, { fontSize: 14 }]}>{result.wave_payout_id}</Text>
           </View>
         )}
 
@@ -315,7 +312,7 @@ export default function SendMoneyScreen() {
         <View style={s.summaryCard}>
           <SummaryRow label="To"          value={result.recipient_name || toPhone} />
           <SummaryRow label="You sent"    value={fmt(result.send_amount, result.send_currency)} bold />
-          <SummaryRow label="Fee (1.5%)"  value={fmt(result.fee, result.send_currency)} />
+          <SummaryRow label="Fee"         value={fmt(result.fee, result.send_currency)} />
           {result.recv_currency !== result.send_currency && (
             <SummaryRow label="Rate" value={`1 ${result.send_currency} = ${result.exchange_rate?.toFixed(4)} ${result.recv_currency}`} />
           )}
@@ -386,13 +383,16 @@ export default function SendMoneyScreen() {
           {/* To phone */}
           <Text style={s.inputLabel}>To Phone Number</Text>
           <TextInput style={s.input} placeholder="+221 77 000 00 00" placeholderTextColor="#9CA3AF" keyboardType="phone-pad" value={toPhone} onChangeText={setToPhone} />
+          {phone !== toPhone.replace(/[\s\-().]/g, '') && (
+            <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>Sending to {phone}</Text>
+          )}
 
           {/* Quote info */}
           {quoteLoading && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Spinner size="sm" /><Text style={{ fontSize: 12, color: '#9CA3AF' }}>Verifying recipient…</Text></View>}
-          {quote?.recipient_found && (
+          {current?.recipient_found && (
             <View style={s.verifiedBadge}>
               <CheckCircle size={14} color="#16A34A" />
-              <Text style={s.verifiedText}>{quote.recipient_name} — wallet found</Text>
+              <Text style={s.verifiedText}>{current.recipient_name || phone} — wallet found</Text>
             </View>
           )}
           {/* Wave check — shown when no Kalipeh account found */}
@@ -406,7 +406,7 @@ export default function SendMoneyScreen() {
             <View style={[s.verifiedBadge, { backgroundColor: waveCheck.has_wave ? '#DBEAFE' : '#FEF3C7', padding: 8, borderRadius: 10, marginTop: 6 }]}>
               {waveCheck.has_wave
                 ? <><Zap size={14} color="#2563EB" /><Text style={[s.verifiedText, { color: '#2563EB' }]}>Wave account found — will send via Wave</Text></>
-                : <><Text style={[s.verifiedText, { color: '#D97706' }]}>No Kalipeh or Wave account found</Text></>
+                : <><Text style={[s.verifiedText, { color: '#D97706' }]}>{waveCheck.failed ? 'No Kalipeh account. Wave could not be checked.' : 'No Kalipeh or Wave account found'}</Text></>
               }
             </View>
           )}
@@ -440,33 +440,33 @@ export default function SendMoneyScreen() {
           {/* Fee summary */}
           {sendAmt > 0 && (
             <View style={s.feeCard}>
-              <FeeRow label="Fee (1.5%)" value={fmt(fee, senderCcy)} />
+              <FeeRow label={current ? 'Fee' : 'Estimated fee'} value={fmt(fee, senderCcy)} />
               <FeeRow label="Net sent" value={fmt(netAmt, senderCcy)} />
               <View style={s.feeDivider} />
               <FeeRow
-                label={`Recipient gets (${destCcy})`}
-                value={rateLoading ? '…' : receivedAmt != null ? fmt(receivedAmt, destCcy) : '—'}
+                label={`Recipient gets (${recvCcy})`}
+                value={!current && rateLoading ? '…' : receivedAmt != null ? fmt(receivedAmt, recvCcy) : '—'}
                 highlight
               />
-              {effectiveRate && senderCcy !== destCcy && (
-                <Text style={s.rateHint}>Rate: 1 {senderCcy} = {effectiveRate.toFixed(4)} {destCcy}</Text>
+              {effectiveRate && senderCcy !== recvCcy && (
+                <Text style={s.rateHint}>Rate: 1 {senderCcy} = {effectiveRate.toFixed(4)} {recvCcy}</Text>
               )}
             </View>
           )}
 
           {/* Alternate delivery — shown when no Kalipeh account found */}
-          {quote && !quote.recipient_found && toPhone.length > 5 && sendAmt > 0 && (
+          {notFound && sendAmt > 0 && (
             <View style={{ marginTop: 16, gap: 10 }}>
               <Text style={[s.inputLabel, { textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: 11, color: '#9CA3AF' }]}>No account — choose delivery</Text>
               {waveCheck?.has_wave ? (
                 <>
-                  <WaveSection toPhone={toPhone} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} defaultOpen onSuccess={r => setResult(r)} />
-                  <CashPickupSection toPhone={toPhone} amount={sendAmt} sendCcy={senderCcy} destCountry={destCountry} receivedAmt={receivedAmt} fee={fee} onSuccess={r => setResult(r)} />
+                  <WaveSection key={phone} toPhone={phone} sendCcy={senderCcy} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} defaultOpen onSuccess={r => setResult(r)} />
+                  <CashPickupSection toPhone={phone} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} onSuccess={r => setResult(r)} />
                 </>
               ) : (
                 <>
-                  <CashPickupSection toPhone={toPhone} amount={sendAmt} sendCcy={senderCcy} destCountry={destCountry} receivedAmt={receivedAmt} fee={fee} onSuccess={r => setResult(r)} />
-                  <WaveSection toPhone={toPhone} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} onSuccess={r => setResult(r)} />
+                  <CashPickupSection toPhone={phone} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} onSuccess={r => setResult(r)} />
+                  <WaveSection key={phone} toPhone={phone} sendCcy={senderCcy} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} onSuccess={r => setResult(r)} />
                 </>
               )}
             </View>
@@ -488,11 +488,11 @@ export default function SendMoneyScreen() {
                   <Text style={s.pmTileSub} numberOfLines={1}>{wallet ? `${Number(wallet.balance).toLocaleString()} ${senderCcy}` : 'Balance'}</Text>
                 </TouchableOpacity>
                 {/* Credit Card tile */}
-                <TouchableOpacity style={[s.pmTile, paymentType === 'card' && s.pmTileActive]} onPress={() => switchPaymentType('card')} activeOpacity={0.8}>
+                {savedCards.length > 0 && <TouchableOpacity style={[s.pmTile, paymentType === 'card' && s.pmTileActive]} onPress={() => switchPaymentType('card')} activeOpacity={0.8}>
                   <CreditCard size={22} color={paymentType === 'card' ? '#4F46E5' : '#9CA3AF'} />
                   <Text style={[s.pmTileLabel, paymentType === 'card' && s.pmTileLabelActive]}>Credit Card</Text>
-                  <Text style={s.pmTileSub}>{savedCards.length > 0 ? `${savedCards.length} saved` : 'Enter details'}</Text>
-                </TouchableOpacity>
+                  <Text style={s.pmTileSub}>{savedCards.length} saved</Text>
+                </TouchableOpacity>}
                 {/* Bank ACH tile */}
                 <TouchableOpacity style={[s.pmTile, paymentType === 'ach' && s.pmTileActive]} onPress={() => switchPaymentType('ach')} activeOpacity={0.8}>
                   <Building2 size={22} color={paymentType === 'ach' ? '#4F46E5' : '#9CA3AF'} />
@@ -501,7 +501,7 @@ export default function SendMoneyScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* Inline Credit Card form */}
+              {/* Saved cards. New ones need Stripe's SDK; card numbers must never go to our API. */}
               {paymentType === 'card' && (
                 <View style={s.pmForm}>
                   {savedCards.length > 0 && (
@@ -513,20 +513,7 @@ export default function SendMoneyScreen() {
                           {selectedPmId === m.id && <CheckCircle size={14} color="#4F46E5" />}
                         </TouchableOpacity>
                       ))}
-                      <TouchableOpacity onPress={() => setSelectedPmId(selectedPmId ? null : (savedCards[0]?.id || null))} style={{ alignSelf: 'flex-start', marginBottom: 6 }}>
-                        <Text style={{ fontSize: 12, color: '#4F46E5', fontWeight: '600' }}>{selectedPmId ? '+ Use a different card' : '← Use saved card'}</Text>
-                      </TouchableOpacity>
                     </>
-                  )}
-                  {!selectedPmId && (
-                    <View style={{ gap: 8 }}>
-                      <TextInput style={s.pmInput} placeholder="Card number" placeholderTextColor="#9CA3AF" keyboardType="number-pad" maxLength={19} value={cardNumber} onChangeText={v => setCardNumber(formatCardNumber(v))} />
-                      <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <TextInput style={[s.pmInput, { flex: 1 }]} placeholder="MM/YY" placeholderTextColor="#9CA3AF" keyboardType="number-pad" maxLength={5} value={cardExpiry} onChangeText={v => setCardExpiry(formatExpiry(v))} />
-                        <TextInput style={[s.pmInput, { flex: 1 }]} placeholder="CVV" placeholderTextColor="#9CA3AF" keyboardType="number-pad" maxLength={4} secureTextEntry value={cardCvv} onChangeText={v => setCardCvv(v.replace(/\D/g, '').slice(0, 4))} />
-                      </View>
-                      <TextInput style={s.pmInput} placeholder="Cardholder name" placeholderTextColor="#9CA3AF" value={cardName} onChangeText={setCardName} />
-                    </View>
                   )}
                 </View>
               )}
@@ -550,6 +537,7 @@ export default function SendMoneyScreen() {
                   )}
                   {!selectedPmId && (
                     <View style={{ gap: 8 }}>
+                      <TextInput style={s.pmInput} placeholder="Bank name" placeholderTextColor="#9CA3AF" value={achBank} onChangeText={setAchBank} />
                       <TextInput style={s.pmInput} placeholder="Account holder name" placeholderTextColor="#9CA3AF" value={achHolder} onChangeText={setAchHolder} />
                       <TextInput style={s.pmInput} placeholder="Routing number (9 digits)" placeholderTextColor="#9CA3AF" keyboardType="number-pad" maxLength={9} value={achRouting} onChangeText={v => setAchRouting(v.replace(/\D/g, '').slice(0, 9))} />
                       <TextInput style={s.pmInput} placeholder="Account number" placeholderTextColor="#9CA3AF" keyboardType="number-pad" value={achAccount} onChangeText={v => setAchAccount(v.replace(/\D/g, ''))} />
@@ -598,7 +586,8 @@ function SummaryRow({ label, value, bold }) {
   )
 }
 
-function CashPickupSection({ toPhone, amount, sendCcy, destCountry, receivedAmt, fee, onSuccess }) {
+function CashPickupSection({ toPhone, amount, destCountry, receivedAmt, onSuccess }) {
+  const paymentKey = usePaymentKey()
   const [open, setOpen] = useState(false)
   const [recipientName, setRecipientName] = useState('')
   const [agents, setAgents] = useState([])
@@ -610,7 +599,7 @@ function CashPickupSection({ toPhone, amount, sendCcy, destCountry, receivedAmt,
     api.get(`/transfer/agents?country=${encodeURIComponent(destCountry.name)}`)
       .then(({ data }) => {
         setAgents(data.agents || [])
-        if (data.agents?.length > 0) setSelectedAgent(data.agents[0])
+        setSelectedAgent(data.agents?.[0] ?? null)   // never keep an agent from another country
       })
       .catch(() => {})
   }, [open, destCountry.name])
@@ -623,13 +612,15 @@ function CashPickupSection({ toPhone, amount, sendCcy, destCountry, receivedAmt,
       const { data } = await api.post('/transfer/cash-pickup', {
         to_phone: toPhone, recipient_name: recipientName,
         amount, recv_currency: destCountry.currency, agent_id: selectedAgent.id,
-      })
+      }, paymentKey.headersFor('pickup', toPhone, amount, destCountry.currency, selectedAgent.id, recipientName))
+      paymentKey.answered()
       notifySender(data)
       notifyRecipient(data, toPhone)
       Toast.show({ type: 'success', text1: 'Cash pickup created!' })
       onSuccess(data)
     } catch (err) {
-      Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Failed to create cash pickup' })
+      paymentKey.answered(err)
+      Toast.show({ type: 'error', text1: paymentError(err, 'Failed to create cash pickup') })
     } finally { setSaving(false) }
   }
 
@@ -684,7 +675,8 @@ function CashPickupSection({ toPhone, amount, sendCcy, destCountry, receivedAmt,
   )
 }
 
-function WaveSection({ toPhone, amount, destCountry, receivedAmt, defaultOpen = false, onSuccess }) {
+function WaveSection({ toPhone, amount, sendCcy, destCountry, receivedAmt, defaultOpen = false, onSuccess }) {
+  const paymentKey = usePaymentKey()
   const [open, setOpen] = useState(defaultOpen)
   const [wavePhone, setWavePhone] = useState(toPhone)
   const [saving, setSaving] = useState(false)
@@ -693,15 +685,24 @@ function WaveSection({ toPhone, amount, destCountry, receivedAmt, defaultOpen = 
     if (!wavePhone.trim()) return Toast.show({ type: 'error', text1: 'Enter Wave phone number' })
     setSaving(true)
     try {
+      const to = toInternational(wavePhone, destCountry.dial)
       const { data } = await api.post('/transfer/wave', {
-        to_phone: wavePhone, amount, recv_currency: destCountry.currency,
-      })
-      notifySender(data)
-      notifyRecipient(data, wavePhone)
-      Toast.show({ type: 'success', text1: 'Wave transfer sent!' })
-      onSuccess(data)
+        to_phone: to, amount, recv_currency: destCountry.currency,
+      }, paymentKey.headersFor('wave', to, amount, destCountry.currency))
+      paymentKey.answered()
+      // While Wave has not answered, the API returns only the reference and the status.
+      const sent = {
+        send_amount: amount, send_currency: sendCcy, recipient_name: to,
+        received_amount: receivedAmt, recv_currency: destCountry.currency,
+        ...data, delivery: 'wave',
+      }
+      notifySender(sent)
+      if (sent.status === 'completed') notifyRecipient(sent, to)
+      Toast.show({ type: 'success', text1: sent.status === 'pending' ? 'Wave is processing the transfer' : 'Wave transfer sent!' })
+      onSuccess(sent)
     } catch (err) {
-      Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Wave transfer failed' })
+      paymentKey.answered(err)
+      Toast.show({ type: 'error', text1: paymentError(err, 'Wave transfer failed') })
     } finally { setSaving(false) }
   }
 
