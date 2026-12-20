@@ -1,0 +1,56 @@
+# Web version of the mobile app, and the transaction processor.
+# Needs a running API (wallet-backend). Optional settings: cp .env.example .env
+#
+#   docker compose up --build                       mobile app as a web page
+#   docker compose --profile processor up --build   ...plus the processor
+#                                                   (read processorservice/README.md first)
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+
+x-processor: &processor
+  build: ./processorservice
+  image: kalipeh-processor:local
+  profiles: [processor]
+  environment:
+    # Must be the same database the API uses. The default is the local
+    # PostgreSQL from wallet-backend, reached through your computer's port.
+    DATABASE_URL: ${PROCESSOR_DATABASE_URL:-postgresql://postgres:postgres@host.docker.internal:5432/kalipeh}
+    WAVE_API_KEY: ${WAVE_API_KEY:-}
+    WAVE_API_BASE_URL: ${WAVE_API_BASE_URL:-https://api.wave.com/v1}
+    POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-10000}
+    BATCH_SIZE: ${BATCH_SIZE:-50}
+
+services:
+  mobile-web:
+    <<: *hardening
+    # The API address is fixed in src/api/client.js as http://localhost:8080
+    build: .
+    image: kalipeh-mobile-web:local
+    ports:
+      - "127.0.0.1:${MOBILE_WEB_HOST_PORT:-8082}:8080"
+
+  # Adds the processor's table and column, then exits. Retries for a minute
+  # because the API has to create its own tables first.
+  processor-migrate:
+    <<: *processor
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - |
+        for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+          node migrations/run.js && exit 0
+          echo "Migration attempt $$attempt failed. Is the API running? Retrying in 5s"
+          sleep 5
+        done
+        exit 1
+
+  processor:
+    <<: [*processor, *hardening]
+    depends_on:
+      processor-migrate:
+        condition: service_completed_successfully
