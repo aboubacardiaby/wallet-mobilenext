@@ -131,6 +131,7 @@ export default function SendMoneyScreen() {
   const [rateLoading, setRateLoading] = useState(false)
   const [quote, setQuote] = useState(null)
   const [quoteLoading, setQuoteLoading] = useState(false)
+  const [quoteRound, setQuoteRound] = useState(0)   // raised to ask for a fresh price
   const [waveCheck, setWaveCheck] = useState(null)
   const [waveCheckLoading, setWaveCheckLoading] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -202,7 +203,10 @@ export default function SendMoneyScreen() {
       finally { if (!stale) setQuoteLoading(false) }
     }, 600)
     return () => { stale = true; clearTimeout(t) }
-  }, [phone, sendAmt, destCcy, quoteKey])
+  }, [phone, sendAmt, destCcy, quoteKey, quoteRound])
+
+  // The API answers 409 when the price on the screen has expired or was already used.
+  const refreshQuoteAfter = err => { if (err.response?.status === 409) setQuoteRound(n => n + 1) }
 
   // Wave check — runs when quote confirms no account found
   useEffect(() => {
@@ -252,7 +256,7 @@ if (!pmId && paymentType === 'ach') {
         Toast.show({ type: 'success', text1: 'Wallet funded!' })
       }
       const { data } = await api.post('/transfer/send', {
-        to_phone: phone, amount: sendAmt, description,
+        to_phone: phone, amount: sendAmt, description, quote_id: current.quote_id,
       }, key)
       paymentKey.answered()
       notifySender(data)
@@ -261,6 +265,7 @@ if (!pmId && paymentType === 'ach') {
       Toast.show({ type: 'success', text1: 'Transfer sent!' })
     } catch (err) {
       paymentKey.answered(err)
+      refreshQuoteAfter(err)
       Toast.show({ type: 'error', text1: paymentError(err, 'Transfer failed') })
     } finally { setLoading(false) }
   }
@@ -460,13 +465,13 @@ if (!pmId && paymentType === 'ach') {
               <Text style={[s.inputLabel, { textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: 11, color: '#9CA3AF' }]}>No account — choose delivery</Text>
               {waveCheck?.has_wave ? (
                 <>
-                  <WaveSection key={phone} toPhone={phone} sendCcy={senderCcy} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} defaultOpen onSuccess={r => setResult(r)} />
-                  <CashPickupSection toPhone={phone} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} onSuccess={r => setResult(r)} />
+                  <WaveSection key={phone} toPhone={phone} sendCcy={senderCcy} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} quoteId={current?.quote_id} onRefused={refreshQuoteAfter} defaultOpen onSuccess={r => setResult(r)} />
+                  <CashPickupSection toPhone={phone} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} quoteId={current?.quote_id} onRefused={refreshQuoteAfter} onSuccess={r => setResult(r)} />
                 </>
               ) : (
                 <>
-                  <CashPickupSection toPhone={phone} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} onSuccess={r => setResult(r)} />
-                  <WaveSection key={phone} toPhone={phone} sendCcy={senderCcy} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} onSuccess={r => setResult(r)} />
+                  <CashPickupSection toPhone={phone} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} quoteId={current?.quote_id} onRefused={refreshQuoteAfter} onSuccess={r => setResult(r)} />
+                  <WaveSection key={phone} toPhone={phone} sendCcy={senderCcy} amount={sendAmt} destCountry={destCountry} receivedAmt={receivedAmt} quoteId={current?.quote_id} onRefused={refreshQuoteAfter} onSuccess={r => setResult(r)} />
                 </>
               )}
             </View>
@@ -586,7 +591,7 @@ function SummaryRow({ label, value, bold }) {
   )
 }
 
-function CashPickupSection({ toPhone, amount, destCountry, receivedAmt, onSuccess }) {
+function CashPickupSection({ toPhone, amount, destCountry, receivedAmt, quoteId, onRefused, onSuccess }) {
   const paymentKey = usePaymentKey()
   const [open, setOpen] = useState(false)
   const [recipientName, setRecipientName] = useState('')
@@ -611,7 +616,7 @@ function CashPickupSection({ toPhone, amount, destCountry, receivedAmt, onSucces
     try {
       const { data } = await api.post('/transfer/cash-pickup', {
         to_phone: toPhone, recipient_name: recipientName,
-        amount, recv_currency: destCountry.currency, agent_id: selectedAgent.id,
+        amount, recv_currency: destCountry.currency, agent_id: selectedAgent.id, quote_id: quoteId,
       }, paymentKey.headersFor('pickup', toPhone, amount, destCountry.currency, selectedAgent.id, recipientName))
       paymentKey.answered()
       notifySender(data)
@@ -620,6 +625,7 @@ function CashPickupSection({ toPhone, amount, destCountry, receivedAmt, onSucces
       onSuccess(data)
     } catch (err) {
       paymentKey.answered(err)
+      onRefused(err)
       Toast.show({ type: 'error', text1: paymentError(err, 'Failed to create cash pickup') })
     } finally { setSaving(false) }
   }
@@ -675,7 +681,7 @@ function CashPickupSection({ toPhone, amount, destCountry, receivedAmt, onSucces
   )
 }
 
-function WaveSection({ toPhone, amount, sendCcy, destCountry, receivedAmt, defaultOpen = false, onSuccess }) {
+function WaveSection({ toPhone, amount, sendCcy, destCountry, receivedAmt, quoteId, onRefused, defaultOpen = false, onSuccess }) {
   const paymentKey = usePaymentKey()
   const [open, setOpen] = useState(defaultOpen)
   const [wavePhone, setWavePhone] = useState(toPhone)
@@ -687,7 +693,7 @@ function WaveSection({ toPhone, amount, sendCcy, destCountry, receivedAmt, defau
     try {
       const to = toInternational(wavePhone, destCountry.dial)
       const { data } = await api.post('/transfer/wave', {
-        to_phone: to, amount, recv_currency: destCountry.currency,
+        to_phone: to, amount, recv_currency: destCountry.currency, quote_id: quoteId,
       }, paymentKey.headersFor('wave', to, amount, destCountry.currency))
       paymentKey.answered()
       // While Wave has not answered, the API returns only the reference and the status.
@@ -702,6 +708,7 @@ function WaveSection({ toPhone, amount, sendCcy, destCountry, receivedAmt, defau
       onSuccess(sent)
     } catch (err) {
       paymentKey.answered(err)
+      onRefused(err)
       Toast.show({ type: 'error', text1: paymentError(err, 'Wave transfer failed') })
     } finally { setSaving(false) }
   }
