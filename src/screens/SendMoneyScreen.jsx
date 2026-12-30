@@ -104,26 +104,6 @@ const TYPE_BADGE = {
   google_pay:   { text: 'G',  bg: '#4285F4', fg: '#fff' },
 }
 
-async function notifySender(transferData) {
-  // /notifications only supports GET — skip the in-app notification POST
-  // Only call transfer-email if that endpoint exists on your backend
-  try {
-    await api.post('notifications/transfer-email', {
-      recipient_type:  'sender',
-      transfer_type:   transferData.pickup_code ? 'cash_pickup' : transferData.wave_ref ? 'wave' : 'wallet',
-      transaction_ref: transferData.transaction_ref,
-      send_amount:     transferData.send_amount,
-      send_currency:   transferData.send_currency,
-      fee:             transferData.fee,
-      received_amount: transferData.received_amount,
-      recv_currency:   transferData.recv_currency,
-      recipient_name:  transferData.recipient_name,
-      exchange_rate:   transferData.exchange_rate,
-      pickup_code:     transferData.pickup_code || null,
-    })
-  } catch { /* silent */ }
-}
-
 function SendStepTracker({ step }) {
   const STEPS = ['Recipient', 'Amount', 'Delivery', 'Payment']
   return (
@@ -141,153 +121,21 @@ function SendStepTracker({ step }) {
   )
 }
 
-async function notifyRecipient(transferData, toPhone) {
+// The server writes the alert and the receipt itself from the saved transfer.
+async function notifyRecipient(transactionRef) {
   try {
-    await api.post('notifications/recipient-notify', {
-      to_phone:        toPhone,
-      transfer_type:   transferData.pickup_code ? 'cash_pickup' : transferData.wave_ref ? 'wave' : 'wallet',
-      transaction_ref: transferData.transaction_ref,
-      received_amount: transferData.received_amount,
-      recv_currency:   transferData.recv_currency,
-      sender_name:     transferData.sender_name || null,
-      pickup_code:     transferData.pickup_code || null,
-      wave_ref:        transferData.wave_ref    || null,
-    })
-  } catch { /* silent — 403 means backend route needs permission fix, see backend instructions */ }
+    await api.post('notifications/recipient-notify', { transaction_ref: transactionRef })
+  } catch { /* the transfer itself succeeded */ }
 }
 
 function generatePickupCode() {
   return Math.floor(100000 + Math.random() * 900000).toString()
 }
 
-function buildReceiptHtml(transferData, senderName) {
-  const date = new Date(transferData.sent_at || Date.now()).toLocaleString('en', {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  })
-  const ref = (transferData.transaction_ref || '').slice(0, 24)
-  const isCash = !!transferData.pickup_code
-  const displayFee = transferData.fee != null ? `${Number(transferData.fee).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${transferData.send_currency}` : null
-
-  const row = (label, value) => value != null && value !== ''
-    ? `<tr>
-        <td style="padding:12px 0;color:#6B7280;font-size:14px;border-bottom:1px solid #E5E7EB;vertical-align:top">${label}</td>
-        <td style="padding:12px 0;text-align:right;font-weight:600;color:#111827;font-size:14px;border-bottom:1px solid #E5E7EB;vertical-align:top">${value}</td>
-       </tr>`
-    : ''
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-</head>
-<body style="margin:0;padding:0;background:#F3F4F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased">
-  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,0.08)">
-    <!-- Header -->
-    <tr>
-      <td style="background:#0A1628;padding:40px 32px 32px;text-align:center">
-        <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:2.5px;color:rgba(255,255,255,0.5);text-transform:uppercase">Kalipeh Wallet</p>
-        <h1 style="margin:0;font-size:28px;font-weight:800;color:#ffffff">Transfer Receipt</h1>
-        <p style="margin:10px 0 0;font-size:13px;color:rgba(255,255,255,0.55)">${date}</p>
-      </td>
-    </tr>
-
-    <!-- Status + Amount Hero -->
-    <tr>
-      <td style="padding:32px 32px 8px;text-align:center">
-        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px">
-          <tr>
-            <td style="text-align:center">
-              <span style="display:inline-block;background:#D1FAE5;color:#059669;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;text-transform:uppercase;letter-spacing:0.5px">Completed</span>
-            </td>
-          </tr>
-        </table>
-        <p style="margin:0 0 6px;font-size:14px;color:#6B7280"><strong style="color:#111827">${senderName || 'You'}</strong> sent</p>
-        <p style="margin:0;font-size:40px;font-weight:800;color:#111827;line-height:1.1">
-          ${Number(transferData.send_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size:20px;color:#6B7280;font-weight:600">${transferData.send_currency}</span>
-        </p>
-        ${transferData.received_amount && transferData.recv_currency !== transferData.send_currency
-          ? `<p style="margin:10px 0 0;font-size:14px;color:#6B7280">
-              Recipient receives <strong style="color:#0E9E98">${Number(transferData.received_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${transferData.recv_currency}</strong>
-             </p>`
-          : ''}
-      </td>
-    </tr>
-
-    <!-- Details -->
-    <tr>
-      <td style="padding:0 32px 32px">
-        <table width="100%" cellpadding="0" cellspacing="0">
-          ${row('Recipient',     transferData.recipient_name || '—')}
-          ${row('Transfer amount', `${Number(transferData.send_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${transferData.send_currency}`)}
-          ${row('Fee',           displayFee)}
-          ${row('Exchange rate', transferData.exchange_rate && transferData.recv_currency !== transferData.send_currency
-            ? `1 ${transferData.send_currency} = ${Number(transferData.exchange_rate).toFixed(4)} ${transferData.recv_currency}` : null)}
-          ${row('Total charged', `${Number(transferData.send_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${transferData.send_currency}`)}
-          ${row('Reference',     ref || null)}
-          ${row('Delivery',      isCash ? 'Cash Pickup' : transferData.wave_ref ? 'Wave Mobile Money' : 'Mobile Wallet')}
-        </table>
-
-        ${isCash
-          ? `<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;background:#FFFBEB;border:1px solid #FCD34D;border-radius:16px">
-              <tr>
-                <td style="padding:24px;text-align:center">
-                  <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#92400E;text-transform:uppercase;letter-spacing:1px">Cash Pickup Code</p>
-                  <p style="margin:0 0 8px;font-family:'Courier New',monospace;font-size:34px;font-weight:800;color:#B45309;letter-spacing:6px">${transferData.pickup_code}</p>
-                  <p style="margin:0;font-size:13px;color:#92400E">Share this 6-digit code with the recipient so they can collect the cash.</p>
-                </td>
-              </tr>
-             </table>`
-          : ''}
-      </td>
-    </tr>
-
-    <!-- Footer -->
-    <tr>
-      <td style="background:#F9FAFB;padding:24px 32px;text-align:center">
-        <p style="margin:0 0 4px;font-size:13px;color:#6B7280;font-weight:600">Questions about this transfer?</p>
-        <p style="margin:0;font-size:12px;color:#9CA3AF">
-          This is an automated receipt from Kalipeh Wallet.<br>Please keep it for your records.
-        </p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`
-}
-
-async function sendReceipt(transferData, senderEmail, senderName) {
+async function sendReceipt(transactionRef, senderEmail) {
   if (!senderEmail) return false
-
-  const subject = `Transfer Receipt — ${transferData.send_amount} ${transferData.send_currency} sent`
-  const html    = buildReceiptHtml(transferData, senderName)
-  const text    = [
-    'Kalipeh Wallet — Transfer Receipt',
-    '',
-    `Sender: ${senderName || 'You'}`,
-    `Recipient: ${transferData.recipient_name || '—'}`,
-    `Amount sent: ${Number(transferData.send_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${transferData.send_currency}`,
-    transferData.received_amount && transferData.recv_currency !== transferData.send_currency
-      ? `Recipient gets: ${Number(transferData.received_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${transferData.recv_currency}`
-      : '',
-    `Fee: ${transferData.fee != null ? Number(transferData.fee).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'} ${transferData.send_currency}`,
-    `Reference: ${transferData.transaction_ref || '—'}`,
-    `Delivery: ${transferData.pickup_code ? 'Cash Pickup' : transferData.wave_ref ? 'Wave Mobile Money' : 'Mobile Wallet'}`,
-    transferData.pickup_code ? `Pickup code: ${transferData.pickup_code}` : '',
-    '',
-    'Keep this receipt for your records.',
-    'Kalipeh Wallet',
-  ].filter(Boolean).join('\n')
-
   try {
-    // Backend handles SMTP configuration
-    await api.post(RECEIPT_EMAIL_ENDPOINT, {
-      to:      senderEmail,
-      subject,
-      html,
-      text,
-    })
+    await api.post(RECEIPT_EMAIL_ENDPOINT, { transaction_ref: transactionRef })
     return true
   } catch (err) {
     const detail = err.response?.data?.detail || err.message || 'Unknown error'
@@ -780,9 +628,8 @@ export default function SendMoneyScreen() {
       setShowConfirm(false)
       setPin('')
       Haptics.success()
-      notifySender(enriched)
-      notifyRecipient(enriched, toPhone)
-      const receiptSent = await sendReceipt(enriched, user?.email, user?.full_name)
+      notifyRecipient(enriched.transaction_ref)
+      const receiptSent = await sendReceipt(enriched.transaction_ref, user?.email)
       setResult({ ...enriched, sent_at: new Date().toISOString(), receiptEmailSent: receiptSent })
 
     } catch (err) {
@@ -967,7 +814,7 @@ export default function SendMoneyScreen() {
                 </Text>
                 <TouchableOpacity
                   onPress={async () => {
-                    const ok = await sendReceipt(result, user.email, user?.full_name)
+                    const ok = await sendReceipt(result.transaction_ref, user.email)
                     setResult({ ...result, receiptEmailSent: ok })
                   }}
                   activeOpacity={0.75}
