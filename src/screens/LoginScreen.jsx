@@ -175,7 +175,7 @@ const s = StyleSheet.create({
   inputError:  { borderColor: '#EF4444', backgroundColor: '#FEF2F2' },
   phoneRow:    { flexDirection: 'row', gap: 8 },
   dialInput:   { width: 76, textAlign: 'center' },
-  phoneInput:  { flex: 1 },
+  phoneInput:  { flex: 1, minWidth: 0 },
   helper:      { fontSize: 12, color: '#9CA3AF', marginTop: 8 },
   errorText:   { fontSize: 12, color: '#EF4444', fontWeight: '500', marginTop: 6 },
   pinWrap:     { flexDirection: 'row', alignItems: 'center', paddingRight: 44, paddingVertical: 0 },

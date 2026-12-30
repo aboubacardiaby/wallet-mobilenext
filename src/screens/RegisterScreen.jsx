@@ -367,7 +367,7 @@ const s = StyleSheet.create({
   inputError:   { borderColor: '#EF4444', backgroundColor: '#FEF2F2' },
   errorText:    { fontSize: 12, color: '#EF4444', fontWeight: '500', marginTop: 6 },
   phoneRow:     { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  phoneInput:   { flex: 1 },
+  phoneInput:   { flex: 1, minWidth: 0 },
   dialBox:      { backgroundColor: '#F9FAFB', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', minWidth: 76 },
   dialText:     { fontSize: 14, fontWeight: '600', color: '#374151' },
   hint:         { fontSize: 12, color: '#9CA3AF', marginTop: 6 },

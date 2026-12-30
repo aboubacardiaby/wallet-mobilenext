@@ -112,6 +112,7 @@ export default function DashboardScreen() {
   const balance = Number(wallet?.balance ?? 0)
   const balanceDisplay = hideBalance
     ? '••••••'
+    : !wallet ? '—'
     : balance.toLocaleString(undefined, { maximumFractionDigits: 2 })
 
   const pendingTxs = txs.filter(t => PENDING_STATUS.has(t.status))
@@ -189,13 +190,13 @@ export default function DashboardScreen() {
                 <Text style={s.balanceAmount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
                   {balanceDisplay}
                 </Text>
-                <Text style={s.balanceCcy}>{wallet?.currency ?? 'USD'}</Text>
+                <Text style={s.balanceCcy}>{wallet?.currency ?? ''}</Text>
               </View>
           }
 
           {!loadingWallet && (
             <Text style={s.balanceSub}>
-              {user?.user_type === 'sender' ? 'Diaspora wallet' : 'Available balance'} · {wallet?.currency}
+              {user?.user_type === 'sender' ? 'Diaspora wallet' : 'Available balance'}{wallet ? ` · ${wallet.currency}` : ''}
             </Text>
           )}
 
@@ -304,7 +305,7 @@ export default function DashboardScreen() {
             {pendingTxs.map((tx, i) => (
               <View key={tx.id}>
                 {i > 0 && <View style={s.txDivider} />}
-                <TransactionItem tx={tx} userId={user?.id} />
+                <View style={s.txItem}><TransactionItem tx={tx} userId={user?.id} /></View>
               </View>
             ))}
           </View>
@@ -338,7 +339,7 @@ export default function DashboardScreen() {
               : recentTxs.map((tx, i) => (
                   <View key={tx.id}>
                     {i > 0 && <View style={s.txDivider} />}
-                    <TransactionItem tx={tx} userId={user?.id} />
+                    <View style={s.txItem}><TransactionItem tx={tx} userId={user?.id} /></View>
                   </View>
                 ))
           }
@@ -449,7 +450,7 @@ const s = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14,
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    marginBottom: 0,
+    marginTop: 12,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 3,
     borderWidth: 1, borderColor: TEAL_BORDER,
   },
@@ -468,6 +469,7 @@ const s = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12, elevation: 4,
     overflow: 'hidden',
   },
+  txItem:    { paddingHorizontal: 16 },
   txDivider: { height: 1, backgroundColor: '#F3F4F6', marginHorizontal: 16 },
 
   emptyWrap: { alignItems: 'center', paddingVertical: 36 },
