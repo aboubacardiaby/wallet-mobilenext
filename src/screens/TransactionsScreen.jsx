@@ -13,6 +13,7 @@ import ErrorState from '../components/ErrorState'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import TransactionItem from '../components/TransactionItem'
+import { transactionView } from '../utils/transactionView'
 
 const TYPE_CONFIG = {
   send:     { icon: ArrowUpRight,    color: '#EF4444', bg: '#FEF2F2', label: 'Sent' },
@@ -64,6 +65,7 @@ export default function TransactionsScreen() {
 
   const load = async (p = 1, replace = true, isRefresh = false) => {
     setHasError(false)
+    if (p === 1) setPage(1)
     if (isRefresh) setRefreshing(true)
     else if (p === 1) setLoading(true)
     else setLoadingMore(true)
@@ -92,7 +94,7 @@ export default function TransactionsScreen() {
   }
 
   const filteredTxs = useMemo(() => {
-    return txs.filter(tx => {
+    return txs.map(tx => transactionView(tx, user?.id)).filter(tx => {
       const q = query.trim().toLowerCase()
       const matchesQuery = !q
         || (tx.recipient_name || '').toLowerCase().includes(q)
@@ -102,13 +104,13 @@ export default function TransactionsScreen() {
       if (!matchesQuery) return false
 
       if (filter === 'all') return true
-      if (filter === 'sent') return tx.type === 'send' || tx.type === 'cash_out'
-      if (filter === 'received') return tx.type === 'receive' || tx.type === 'cash_in'
+      if (filter === 'sent') return tx.isDebit
+      if (filter === 'received') return !tx.isDebit
       if (filter === 'pending') return ['pending', 'processing'].includes(tx.status)
       if (filter === 'failed') return ['failed', 'rejected'].includes(tx.status)
       return true
     })
-  }, [txs, filter, query])
+  }, [txs, filter, query, user?.id])
 
   const txSections = useMemo(() => {
     const groups = {}
@@ -133,8 +135,8 @@ export default function TransactionsScreen() {
 
   // ── Detail sheet ─────────────────────────────────────────────────────────────
   const tx = selectedTx
-  const isSend = tx && (tx.type === 'send' || tx.type === 'cash_out')
-  const cfg = tx ? (TYPE_CONFIG[tx.type] ?? TYPE_CONFIG.receive) : null
+  const isSend = tx?.isDebit
+  const cfg = tx ? TYPE_CONFIG[tx.kind] : null
   const date = tx
     ? new Date(tx.created_at).toLocaleDateString('en', {
         month: 'short', day: 'numeric', year: 'numeric',
@@ -251,10 +253,10 @@ export default function TransactionsScreen() {
                 {/* Amount hero */}
                 <View style={d.amountHero}>
                   <Text style={[d.heroAmount, { color: isSend ? '#DC2626' : '#16A34A' }]}>
-                    {isSend ? '-' : '+'}{Number(tx.send_amount ?? tx.amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    {' '}<Text style={d.heroCcy}>{tx.send_currency ?? tx.currency}</Text>
+                    {isSend ? '-' : '+'}{Number(tx.shownAmount).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                    {' '}<Text style={d.heroCcy}>{tx.shownCurrency}</Text>
                   </Text>
-                  {tx.received_amount != null && tx.recv_currency && tx.recv_currency !== (tx.send_currency ?? tx.currency) && (
+                  {isSend && tx.received_amount != null && tx.recv_currency && tx.recv_currency !== (tx.send_currency ?? tx.currency) && (
                     <Text style={d.heroReceived}>
                       Recipient got {Number(tx.received_amount).toLocaleString(undefined, { maximumFractionDigits: 2 })} {tx.recv_currency}
                     </Text>
@@ -263,9 +265,9 @@ export default function TransactionsScreen() {
 
                 {/* Details */}
                 <View style={d.detailCard}>
-                  <DetailRow label="Recipient"  value={tx.recipient_name || tx.to_phone} />
-                  <DetailRow label="Phone"      value={tx.to_phone} />
-                  <DetailRow label="Fee"        value={tx.fee != null ? `${Number(tx.fee).toFixed(2)} ${tx.send_currency ?? tx.currency}` : null} />
+                  <DetailRow label={isSend ? 'Recipient' : 'Sender'} value={isSend ? tx.recipient_name || tx.to_phone : tx.from_phone} />
+                  <DetailRow label="Phone"      value={isSend ? tx.to_phone : tx.from_phone} />
+                  <DetailRow label="Fee"        value={isSend && tx.fee != null ? `${Number(tx.fee).toFixed(2)} ${tx.send_currency ?? tx.currency}` : null} />
                   <DetailRow label="Rate"       value={tx.exchange_rate != null ? `1 ${tx.send_currency ?? tx.currency} = ${tx.exchange_rate} ${tx.recv_currency}` : null} />
                   <DetailRow
                     label="Status"
@@ -278,7 +280,7 @@ export default function TransactionsScreen() {
               </ScrollView>
 
               {/* Action buttons — only for outgoing transfers */}
-              {isSend && (
+              {tx.kind === 'send' && (
                 <View style={d.actions}>
                   <TouchableOpacity
                     style={d.repeatBtn}

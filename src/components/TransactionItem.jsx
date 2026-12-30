@@ -1,5 +1,6 @@
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
 import { ArrowUpRight, ArrowDownLeft, Banknote, ArrowDownToLine, ChevronRight } from 'lucide-react-native'
+import { transactionView } from '../utils/transactionView'
 
 const TYPE_CONFIG = {
   send:     { icon: ArrowUpRight,    color: '#EF4444', bg: '#FEF2F2', sign: '-', label: 'Sent' },
@@ -17,8 +18,8 @@ const STATUS_CONFIG = {
 }
 
 export default function TransactionItem({ tx, userId, onPress }) {
-  const isDebit = tx.from_user_id === userId || tx.type === 'send' || tx.type === 'cash_out'
-  const cfg = TYPE_CONFIG[tx.type] ?? TYPE_CONFIG.receive
+  const { isDebit, kind, shownAmount, shownCurrency } = transactionView(tx, userId)
+  const cfg = TYPE_CONFIG[kind]
   const Icon = cfg.icon
   const sign = isDebit ? '-' : '+'
   const amountColor = isDebit ? '#DC2626' : '#16A34A'
@@ -39,8 +40,8 @@ export default function TransactionItem({ tx, userId, onPress }) {
       </View>
       <View style={s.right}>
         <Text style={[s.amount, { color: amountColor }]}>
-          {sign}{Number(tx.amount).toLocaleString()}{' '}
-          <Text style={s.currency}>{tx.currency}</Text>
+          {sign}{Number(shownAmount).toLocaleString(undefined, { maximumFractionDigits: 2 })}{' '}
+          <Text style={s.currency}>{shownCurrency}</Text>
         </Text>
         <View style={[s.badge, { backgroundColor: statusCfg.bg }]}>
           <Text style={[s.badgeText, { color: statusCfg.color }]}>

@@ -10,6 +10,7 @@ import Toast from 'react-native-toast-message'
 import { ChevronDown, UserPlus, CheckCircle, ArrowRight, Zap, Shield, Clock, Mail, Trash2, Plus, Home, ArrowLeftRight, TrendingUp, Bell, User, Wallet, Smartphone, Building2 } from 'lucide-react-native'
 import { Haptics } from '../utils/haptics'
 import { inviteFriend } from '../utils/invite'
+import { transactionView } from '../utils/transactionView'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
@@ -1323,7 +1324,7 @@ export default function SendMoneyScreen() {
           </View>
           {transactions.length === 0
             ? <Text style={s.txEmpty}>No transactions yet</Text>
-            : transactions.map(tx => <TxRow key={tx.id} tx={tx} />)
+            : transactions.map(tx => <TxRow key={tx.id} tx={tx} userId={user?.id} />)
           }
         </View>
 
@@ -1856,9 +1857,14 @@ function PayMethodBadge({ method }) {
   )
 }
 
-function TxRow({ tx }) {
+function TxRow({ tx, userId }) {
   const d = tx.extra_data || {}
-  const recipientName  = tx.recipient_name  ?? d.recipient_name  ?? tx.to_phone ?? 'Unknown'
+  const view = transactionView(tx, userId)
+  const name =
+    view.kind === 'cash_in' ? 'Cash In'
+    : view.kind === 'cash_out' ? 'Cash Out'
+    : view.isDebit ? tx.recipient_name ?? d.recipient_name ?? tx.to_phone ?? 'Unknown'
+    : tx.from_phone ?? 'Received'
   const sendAmount     = tx.send_amount     ?? d.send_amount     ?? tx.amount
   const sendCurrency   = tx.send_currency   ?? d.send_currency   ?? tx.currency
   const receivedAmount = tx.received_amount ?? d.received_amount ?? d.net_send_amount
@@ -1872,7 +1878,7 @@ function TxRow({ tx }) {
   return (
     <View style={t.row}>
       <View style={{ flex: 1, marginRight: 12 }}>
-        <Text style={t.name} numberOfLines={1}>{recipientName}</Text>
+        <Text style={t.name} numberOfLines={1}>{name}</Text>
         <View style={t.meta}>
           <Text style={t.date}>{date}</Text>
           {isDelivered
@@ -1884,8 +1890,12 @@ function TxRow({ tx }) {
         </View>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={t.amount}>{fmt2(sendAmount)} {sendCurrency}</Text>
-        <Text style={t.subAmount}>{fmt2(receivedAmount)} {recvCurrency}</Text>
+        <Text style={t.amount}>
+          {view.isDebit ? `${fmt2(sendAmount)} ${sendCurrency}` : `+${fmt2(view.shownAmount)} ${view.shownCurrency}`}
+        </Text>
+        {view.isDebit && receivedAmount != null && (
+          <Text style={t.subAmount}>{fmt2(receivedAmount)} {recvCurrency}</Text>
+        )}
       </View>
     </View>
   )
