@@ -334,8 +334,8 @@ export default function SendMoneyScreen() {
   const { recipients: savedRecipients, setRecipients: setSavedRecipients, refresh: refreshRecipients } = useRecipients()
   const countryCcy   = getCurrencyByCountryName(user?.country || user?.home_country)
   const senderCcy    = countryCcy || user?.home_currency || deviceCcy || wallet?.currency || 'USD'
-  const { quote, loading: quoteLoading, refresh: fetchQuote } = useTransferQuote(toPhone, amount, senderCcy, destCcy)
   const destCcy      = destCountry.currency
+  const { quote, loading: quoteLoading, refresh: fetchQuote } = useTransferQuote(toPhone, amount, senderCcy, destCcy)
   const sendAmt      = parseFloat(amount) || 0
   const fee          = parseFloat((sendAmt * FEE_RATE).toFixed(2))
   const netAmt       = parseFloat((sendAmt - fee).toFixed(2))
@@ -1053,7 +1053,7 @@ export default function SendMoneyScreen() {
           : 3
         } />
 
-        {/* ── Main card (floats over header) ── */}
+        {/* ── Main card ── */}
         <View style={s.mainCard}>
 
           {/* Recipient row */}
@@ -1981,7 +1981,7 @@ const s = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 20,
     marginHorizontal: 16,
-    marginTop: -36,
+    marginTop: 0,
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 16,
