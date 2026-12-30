@@ -55,6 +55,11 @@ export function AuthProvider({ children }) {
     } catch { /* ignore */ }
   }, [])
 
+  // Login returns only basic details, so load the rest (country, email, ...).
+  useEffect(() => {
+    if (token) refreshProfile()
+  }, [token, refreshProfile])
+
   return (
     <AuthContext.Provider value={{
       user, token, loading,
