@@ -16,7 +16,7 @@ import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 import { CURRENCY_SYMBOLS, fmt, getCurrencyByCountryName } from '../data/currencies'
-import { getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
+import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
 import useDeviceCurrency from '../hooks/useDeviceCurrency'
 import usePaymentMethods from '../hooks/usePaymentMethods'
 import useRecipients from '../hooks/useRecipients'
@@ -387,6 +387,10 @@ export default function SendMoneyScreen() {
     if (delivery === 'wallet' && quote && !quote.recipient_found) {
       Haptics.error()
       return Toast.show({ type: 'error', text1: 'Recipient needs a Kalipeh wallet for this option' })
+    }
+    if (delivery === 'mobile_wallet' && !MOBILE_MONEY_READY) {
+      Haptics.error()
+      return Toast.show({ type: 'info', text1: 'Mobile Money is coming soon', text2: 'Please choose another delivery method.' })
     }
     if (delivery === 'mobile_wallet' && !mobileWalletProvider) {
       Haptics.error()

@@ -11,7 +11,7 @@ import { ArrowLeft, CreditCard, Building2, Star, Trash2, Plus, X, Smartphone } f
 import api from '../api/client'
 import Spinner from '../components/Spinner'
 import { useAuth } from '../context/AuthContext'
-import { getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
+import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
 
 const BRAND_LOGO = {
   visa:       { text: 'VISA', bg: '#1D4ED8', fg: '#fff' },
@@ -446,6 +446,7 @@ function AddMobileWalletForm({ userCountry, onDone }) {
   const submit = async () => {
     const provider = getProviderById(providerId)
     if (!provider) return Toast.show({ type: 'error', text1: 'Select a mobile wallet provider' })
+    if (!MOBILE_MONEY_READY) return Toast.show({ type: 'info', text1: 'Mobile Money is coming soon' })
     setSaving(true)
     try {
       await api.post(provider.paymentEndpoint, {
