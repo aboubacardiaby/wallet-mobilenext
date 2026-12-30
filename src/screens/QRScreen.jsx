@@ -11,6 +11,7 @@ import { ArrowLeft } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
+import QRScanner from '../components/QRScanner'
 import COUNTRIES from '../data/countries'
 import { qrPayment } from '../utils/qrPayment'
 
@@ -23,6 +24,7 @@ export default function QRScreen() {
   const [qrPayload, setQrPayload] = useState(null)
   const [scanData, setScanData] = useState('')
   const [scanResult, setScanResult] = useState(null)
+  const [cameraOpen, setCameraOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const generate = async () => {
@@ -34,14 +36,21 @@ export default function QRScreen() {
     finally { setLoading(false) }
   }
 
-  const scan = async () => {
-    if (!scanData.trim()) return Toast.show({ type: 'error', text1: 'Paste QR data first' })
+  const scan = async (text) => {
+    if (!text.trim()) return Toast.show({ type: 'error', text1: 'Paste QR data first' })
     setLoading(true)
     try {
-      const { data } = await api.post('qr/scan', { qr_data: scanData })
+      const { data } = await api.post('qr/scan', { qr_data: text })
       setScanResult(data)
     } catch { Toast.show({ type: 'error', text1: 'Invalid QR data' }) }
     finally { setLoading(false) }
+  }
+
+  const onCameraScan = (text) => {
+    setCameraOpen(false)
+    setScanData(text)
+    setScanResult(null)
+    scan(text)
   }
 
   // Opens Send Money with the details filled in; the PIN and review step stay there.
@@ -67,7 +76,7 @@ export default function QRScreen() {
           {/* Tabs */}
           <View style={s.tabs}>
             {['receive', 'pay'].map(t => (
-              <TouchableOpacity key={t} style={[s.tab, tab === t && s.tabActive]} onPress={() => setTab(t)}>
+              <TouchableOpacity key={t} style={[s.tab, tab === t && s.tabActive]} onPress={() => { setTab(t); setCameraOpen(false) }}>
                 <Text style={[s.tabText, tab === t && s.tabTextActive]}>
                   {t === 'receive' ? 'My QR' : 'Scan & Pay'}
                 </Text>
@@ -114,7 +123,15 @@ export default function QRScreen() {
 
           {tab === 'pay' && (
             <View style={s.card}>
-              <Text style={s.cardSub}>Paste QR payload from another user</Text>
+              {cameraOpen ? (
+                <QRScanner onScan={onCameraScan} onClose={() => setCameraOpen(false)} />
+              ) : (
+                <TouchableOpacity style={s.btn} onPress={() => { setScanResult(null); setCameraOpen(true) }}>
+                  <Text style={s.btnText}>Scan with camera</Text>
+                </TouchableOpacity>
+              )}
+
+              <Text style={s.cardSub}>Or paste the QR text from another user</Text>
               <TextInput
                 style={[s.input, { height: 100, textAlignVertical: 'top', fontFamily: 'monospace', fontSize: 12 }]}
                 multiline
@@ -123,7 +140,7 @@ export default function QRScreen() {
                 value={scanData}
                 onChangeText={v => { setScanData(v); setScanResult(null) }}
               />
-              <TouchableOpacity style={s.btn} onPress={scan} disabled={loading}>
+              <TouchableOpacity style={s.btn} onPress={() => scan(scanData)} disabled={loading}>
                 {loading ? <Spinner size="sm" color="#fff" /> : <Text style={s.btnText}>Parse QR</Text>}
               </TouchableOpacity>
 
