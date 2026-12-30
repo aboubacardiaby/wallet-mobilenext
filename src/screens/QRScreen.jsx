@@ -75,7 +75,7 @@ export default function QRScreen() {
                     <QRCode value={JSON.stringify(qrPayload)} size={200} />
                   </View>
                   <Text style={s.phoneText}>{user?.phone_number}</Text>
-                  {amount ? <Text style={s.amountText}>{Number(amount).toLocaleString()} XOF</Text> : null}
+                  {amount ? <Text style={s.amountText}>{Number(amount).toLocaleString()} {user?.home_currency}</Text> : null}
                 </View>
               ) : (
                 <View style={{ alignItems: 'center', gap: 16 }}>
@@ -122,7 +122,7 @@ export default function QRScreen() {
                   <Text style={s.scanResultName}>{scanResult.recipient?.full_name || 'Unknown'}</Text>
                   <Text style={s.scanResultPhone}>{scanResult.recipient?.phone_number}</Text>
                   {scanResult.amount > 0 && (
-                    <Text style={s.scanResultAmount}>{Number(scanResult.amount).toLocaleString()} XOF</Text>
+                    <Text style={s.scanResultAmount}>{Number(scanResult.amount).toLocaleString()}</Text>
                   )}
                 </View>
               )}

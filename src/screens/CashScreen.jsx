@@ -8,12 +8,14 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ArrowLeft, ArrowDownToLine, Banknote } from 'lucide-react-native'
 import api from '../api/client'
+import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 
 export default function CashScreen() {
   const navigation = useNavigation()
   const route = useRoute()
   const insets = useSafeAreaInsets()
+  const { user } = useAuth()
   const isCashIn = route.params?.type === 'in'
 
   const [agentId, setAgentId] = useState('')
@@ -67,7 +69,7 @@ export default function CashScreen() {
             autoCapitalize="none"
           />
 
-          <Text style={[s.label, { marginTop: 16 }]}>Amount (XOF)</Text>
+          <Text style={[s.label, { marginTop: 16 }]}>Amount{user?.home_currency ? ` (${user.home_currency})` : ''}</Text>
           <TextInput
             style={s.input}
             placeholder="50 000"

@@ -8,11 +8,13 @@ import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ArrowLeft } from 'lucide-react-native'
 import api from '../api/client'
+import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 
 export default function RequestMoneyScreen() {
   const navigation = useNavigation()
   const insets = useSafeAreaInsets()
+  const { user } = useAuth()
   const [fromPhone, setFromPhone] = useState('')
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
@@ -48,7 +50,7 @@ export default function RequestMoneyScreen() {
           <Text style={s.label}>Request From</Text>
           <TextInput style={s.input} placeholder="+221 77 000 00 00" placeholderTextColor="#9CA3AF" keyboardType="phone-pad" value={fromPhone} onChangeText={setFromPhone} />
 
-          <Text style={[s.label, { marginTop: 16 }]}>Amount (XOF)</Text>
+          <Text style={[s.label, { marginTop: 16 }]}>Amount{user?.home_currency ? ` (${user.home_currency})` : ''}</Text>
           <TextInput style={s.input} placeholder="10 000" placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
 
           <Text style={[s.label, { marginTop: 16 }]}>Reason (optional)</Text>
