@@ -95,16 +95,18 @@ export default function RootNavigator() {
       <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={isAuthenticated ? 'Main' : (hasSeenOnboarding ? 'Login' : 'Onboarding')}>
         {!isAuthenticated ? (
           <>
-            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+            {/* Keep Login first: the first screen here is where users land after signing out. */}
             <Stack.Screen name="Login"      component={LoginScreen} />
+            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
             <Stack.Screen name="Register"   component={RegisterScreen} />
             <Stack.Screen name="VerifyOTP"  component={VerifyOTPScreen} />
             <Stack.Screen name="SetPIN"     component={SetPINScreen} />
           </>
         ) : (
           <>
-            <Stack.Screen name="SendMoney"      component={SendMoneyScreen} />
+            {/* Keep Main first: the first screen here is where users land after signing in. */}
             <Stack.Screen name="Main"           component={MainTabs} />
+            <Stack.Screen name="SendMoney"      component={SendMoneyScreen} />
             <Stack.Screen name="RequestMoney"   component={RequestMoneyScreen} />
             <Stack.Screen name="TopUp"          component={TopUpScreen} />
             <Stack.Screen name="BankTopUp"      component={BankTopUpScreen} />
