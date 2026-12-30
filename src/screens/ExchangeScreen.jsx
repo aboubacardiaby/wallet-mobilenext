@@ -93,10 +93,14 @@ export default function ExchangeScreen() {
     return () => clearTimeout(t)
   }, [fromAmt, fromCcy, toCcy, convert])
 
+  // The converted amount as a number; NaN while empty or after a failed request.
+  const toValue = parseFloat(toAmt.replace(/,/g, ''))
+  const fromValue = parseFloat(fromAmt.replace(/,/g, ''))
+
   const swap = () => {
     setFromCcy(toCcy)
     setToCcy(fromCcy)
-    setFromAmt(toAmt.replace(/,/g, ''))
+    if (!isNaN(toValue)) setFromAmt(String(toValue))
   }
 
   const filtered = TABLE_CURRENCIES.filter(c =>
@@ -153,8 +157,8 @@ export default function ExchangeScreen() {
           </View>
         </View>
 
-        {!converting && toAmt && fromAmt ? (
-          <Text style={s.rateHint}>1 {fromCcy} = {fmt(parseFloat(toAmt) / parseFloat(fromAmt.replace(/,/g, '') || 1))} {toCcy}</Text>
+        {!converting && toValue > 0 && fromValue > 0 ? (
+          <Text style={s.rateHint}>1 {fromCcy} = {fmt(toValue / fromValue)} {toCcy}</Text>
         ) : null}
       </View>
 
