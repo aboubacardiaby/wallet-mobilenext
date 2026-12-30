@@ -20,18 +20,21 @@ export default function CashScreen() {
 
   const [agentId, setAgentId] = useState('')
   const [amount, setAmount] = useState('')
+  const [pin, setPin] = useState('')
   const [loading, setLoading] = useState(false)
 
   const submit = async () => {
     if (!agentId) return Toast.show({ type: 'error', text1: 'Enter Agent ID' })
     if (!amount) return Toast.show({ type: 'error', text1: 'Enter an amount' })
+    if (!isCashIn && pin.length < 4) return Toast.show({ type: 'error', text1: 'Enter your 4-digit PIN' })
     setLoading(true)
     try {
       const endpoint = isCashIn ? '/cash/in' : '/cash/out'
-      await api.post(endpoint, { agent_id: agentId, amount: parseFloat(amount) })
+      await api.post(endpoint, { agent_id: agentId, amount: parseFloat(amount), ...(isCashIn ? {} : { pin }) })
       Toast.show({ type: 'success', text1: isCashIn ? 'Cash added to wallet!' : 'Cash withdrawn!' })
       navigation.navigate('Main')
     } catch (err) {
+      setPin('')
       Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Operation failed' })
     } finally { setLoading(false) }
   }
@@ -78,6 +81,22 @@ export default function CashScreen() {
             value={amount}
             onChangeText={setAmount}
           />
+
+          {!isCashIn && (
+            <>
+              <Text style={[s.label, { marginTop: 16 }]}>PIN</Text>
+              <TextInput
+                style={s.input}
+                placeholder="••••"
+                placeholderTextColor="#9CA3AF"
+                secureTextEntry
+                keyboardType="number-pad"
+                maxLength={4}
+                value={pin}
+                onChangeText={v => setPin(v.replace(/\D/g, ''))}
+              />
+            </>
+          )}
 
           <TouchableOpacity style={[s.btn, { backgroundColor: btnColor }, loading && s.btnDisabled]} onPress={submit} disabled={loading}>
             {loading

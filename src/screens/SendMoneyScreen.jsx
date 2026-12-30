@@ -319,6 +319,7 @@ export default function SendMoneyScreen() {
   const [confirming, setConfirming]         = useState(false)
   const [showConfirm, setShowConfirm]       = useState(false)
   const [showDetails, setShowDetails]       = useState(false)
+  const [pin, setPin]                       = useState('')
   const [result, setResult]                 = useState(null)
   const [selectedPayMethod, setSelectedPayMethod] = useState(null) // null = wallet
   const [paymentChosen, setPaymentChosen]         = useState(false)
@@ -547,6 +548,7 @@ export default function SendMoneyScreen() {
     Haptics.light()
     setSelectedPayMethod(null)
     setPaymentChosen(false)
+    setPin('')
     setShowConfirm(true)
   }
 
@@ -554,6 +556,20 @@ export default function SendMoneyScreen() {
   const confirmTransfer = async () => {
     console.log('[CONFIRM] selectedPayMethod:', JSON.stringify(selectedPayMethod))
     console.log('[CONFIRM] paymentChosen:', paymentChosen)
+
+    // Check the PIN first, so a card is never charged for a transfer that will be refused.
+    setConfirming(true)
+    try {
+      await api.post('user/verify-pin', { pin })
+    } catch (err) {
+      Haptics.error()
+      setPin('')
+      const detail = err.response?.data?.detail
+      Alert.alert('PIN not accepted', typeof detail === 'string' ? detail : 'Check your PIN and connection, then try again.')
+      return
+    } finally {
+      setConfirming(false)
+    }
 
     // If card payment method is selected but no ID (new card), show card entry modal
     if (selectedPayMethod?.type === 'card' && !selectedPayMethod?.id) {
@@ -690,6 +706,7 @@ export default function SendMoneyScreen() {
 
       if (delivery === 'wave') {
         const { data } = await api.post('transfer/wave', {
+          pin,
           to_phone:          toPhone,
           amount:            sendAmt,
           send_currency:     senderCcy,
@@ -704,6 +721,7 @@ export default function SendMoneyScreen() {
         const provider = getProviderById(mobileWalletProvider)
         if (!provider) throw new Error('Select a mobile wallet provider')
         const { data } = await api.post(provider.transferEndpoint, {
+          pin,
           to_phone:          toPhone,
           amount:            sendAmt,
           send_currency:     senderCcy,
@@ -721,6 +739,7 @@ export default function SendMoneyScreen() {
         if (!agents.length) throw new Error(`No cash pickup agents available in ${destCountry.name}`)
         const pickupCode = generatePickupCode()
         const { data } = await api.post('transfer/cash-pickup', {
+          pin,
           to_phone:          toPhone,
           recipient_name:    resolvedRecipientName || toPhone,
           amount:            sendAmt,
@@ -735,6 +754,7 @@ export default function SendMoneyScreen() {
 
       } else {
         const { data } = await api.post('transfer/send', {
+          pin,
           to_phone:          toPhone,
           amount:            sendAmt,
           send_currency:     senderCcy,
@@ -758,6 +778,7 @@ export default function SendMoneyScreen() {
       }
 
       setShowConfirm(false)
+      setPin('')
       Haptics.success()
       notifySender(enriched)
       notifyRecipient(enriched, toPhone)
@@ -1341,7 +1362,7 @@ export default function SendMoneyScreen() {
         transparent
         onRequestClose={() => setShowConfirm(false)}
       >
-        <View style={cs.overlay}>
+        <KeyboardAvoidingView style={cs.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[cs.sheet, { paddingBottom: insets.bottom + 16 }]}>
 
             {/* Drag handle */}
@@ -1455,16 +1476,33 @@ export default function SendMoneyScreen() {
 
             </ScrollView>
 
+            {/* ── PIN ── */}
+            {paymentChosen && (
+              <View style={cs.pinRow}>
+                <Text style={cs.pinLabel}>Enter your PIN</Text>
+                <TextInput
+                  style={cs.pinInput}
+                  placeholder="••••"
+                  placeholderTextColor="#9CA3AF"
+                  secureTextEntry
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  value={pin}
+                  onChangeText={v => setPin(v.replace(/\D/g, ''))}
+                />
+              </View>
+            )}
+
             {/* ── Confirm button ── */}
             <TouchableOpacity
-              style={[cs.confirmBtn, (!paymentChosen || confirming) && cs.confirmBtnDisabled]}
+              style={[cs.confirmBtn, (!paymentChosen || pin.length < 4 || confirming) && cs.confirmBtnDisabled]}
               onPress={confirmTransfer}
-              disabled={!paymentChosen || confirming}
+              disabled={!paymentChosen || pin.length < 4 || confirming}
               activeOpacity={0.85}
             >
               {confirming
                 ? <Spinner size="sm" color="#7A6000" />
-                : <Text style={[cs.confirmBtnText, !paymentChosen && cs.confirmBtnTextDisabled]}>
+                : <Text style={[cs.confirmBtnText, (!paymentChosen || pin.length < 4) && cs.confirmBtnTextDisabled]}>
                     {paymentChosen ? 'Confirm transfer' : 'Select a payment method'}
                   </Text>
               }
@@ -1633,7 +1671,7 @@ export default function SendMoneyScreen() {
             )}
 
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ── Insufficient balance modal ── */}
@@ -2288,6 +2326,9 @@ const cs = StyleSheet.create({
 
   // ── Confirm button ────────────────────────────────────────────────────────────
   confirmBtn:             { backgroundColor: '#F5C842', borderRadius: 32, paddingVertical: 18, alignItems: 'center', marginHorizontal: 16, marginTop: 4, marginBottom: 4 },
+  pinRow:                 { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 20, marginTop: 8, marginBottom: 8 },
+  pinLabel:               { fontSize: 14, fontWeight: '600', color: '#374151' },
+  pinInput:               { width: 130, backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, paddingVertical: 10, textAlign: 'center', fontSize: 20, letterSpacing: 8, color: '#111827' },
   confirmBtnDisabled:     { backgroundColor: '#E5E7EB' },
   confirmBtnText:         { fontSize: 17, fontWeight: '700', color: '#5A4500' },
   confirmBtnTextDisabled: { color: '#9CA3AF', fontWeight: '600' },
