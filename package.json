@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
-    "web": "expo start --web"
+    "start": "expo start --port 8082",
+    "phone": "adb reverse tcp:8081 tcp:8081 && adb reverse tcp:8082 tcp:8082 && adb shell am force-stop host.exp.exponent && expo start --go --localhost --android --port 8082",
+    "android": "expo run:android --port 8082",
+    "ios": "expo run:ios --port 8082",
+    "web": "expo start --web --port 8082"
   },
   "dependencies": {
     "@expo/metro-runtime": "~3.2.3",
