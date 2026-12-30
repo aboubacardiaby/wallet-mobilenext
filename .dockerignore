@@ -1,0 +1,30 @@
+.git
+.github
+.gitignore
+.dockerignore
+Dockerfile
+.claude
+.idea
+.vscode
+.expo
+node_modules
+dist
+web-build
+build
+specs
+*.md
+*.log
+
+# Native projects are not needed for the web build
+android
+ios
+
+# Secrets
+.env
+.env.*
+*.jks
+*.keystore
+*.key
+*.pem
+*.p8
+*.p12

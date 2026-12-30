@@ -1,4 +1,5 @@
 // @ts-check
+const path = require('path')
 const { getDefaultConfig } = require('expo/metro-config')
 
 const config = getDefaultConfig(__dirname)
@@ -15,5 +16,14 @@ config.resolver.blockList = [
   /[\/\\]\.vs[\/\\]/,
   ...existingBlockList,
 ]
+
+// @stripe/stripe-react-native has no web support, so web builds use a stand-in.
+const defaultResolveRequest = config.resolver.resolveRequest
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (platform === 'web' && moduleName === '@stripe/stripe-react-native') {
+    return { type: 'sourceFile', filePath: path.join(__dirname, 'src/shims/stripe.web.js') }
+  }
+  return (defaultResolveRequest || context.resolveRequest)(context, moduleName, platform)
+}
 
 module.exports = config
