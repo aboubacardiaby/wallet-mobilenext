@@ -45,7 +45,8 @@ export function ThemeProvider({ children }) {
 
   const apply = async (next) => {
     setTheme(next)
-    Appearance.setColorScheme(next)
+    // Not available in the browser version of React Native.
+    Appearance.setColorScheme?.(next)
     await AsyncStorage.setItem('app_theme', next)
   }
 
