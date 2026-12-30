@@ -42,7 +42,7 @@ const DEST_COUNTRIES = [
 ]
 
 const PAYOUT_METHODS = [
-  { id: 'wallet', label: 'Sendwave Wallet', sub: 'USDC digital dollars' },
+  { id: 'wallet', label: 'Kalipeh Wallet', sub: 'USDC digital dollars' },
   { id: 'wave',   label: 'Wave Mobile Money', sub: 'Local currency wallet' },
   { id: 'cash',   label: 'Cash Pickup',     sub: 'Agent collection point' },
 ]
@@ -134,7 +134,7 @@ export default function AddRecipientScreen() {
           </TouchableOpacity>
           <View style={s.headerCenter}>
             <Text style={s.headerSub}>
-              {walletOnly ? 'SENDWAVE WALLET' : 'WAVE / CASH PICKUP'}
+              {walletOnly ? 'KALIPEH WALLET' : 'WAVE / CASH PICKUP'}
             </Text>
             <Text style={s.headerTitle}>Add recipient</Text>
           </View>
@@ -342,7 +342,7 @@ export default function AddRecipientScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={s.inviteTitle}>Invite your recipient</Text>
-            <Text style={s.inviteDesc}>They can join Sendwave Wallet for faster transfers</Text>
+            <Text style={s.inviteDesc}>They can join Kalipeh Wallet for faster transfers</Text>
           </View>
           <ChevronRight size={16} color="#BBBBBB" />
         </TouchableOpacity>

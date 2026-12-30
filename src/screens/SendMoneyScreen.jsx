@@ -802,7 +802,7 @@ export default function SendMoneyScreen() {
         {/* Dark header */}
         <View style={rc.header}>
           <View style={rc.headerTop}>
-            <Text style={rc.logoText}>KALIPAY</Text>
+            <Text style={rc.logoText}>KALIPEH</Text>
             <View style={rc.statusBadge}>
               <CheckCircle size={14} color="#10B981" />
               <Text style={rc.statusText}>Successful</Text>
