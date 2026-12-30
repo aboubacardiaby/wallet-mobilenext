@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, KeyboardAvoidingView, Platform,
@@ -22,6 +22,41 @@ export default function CashScreen() {
   const [amount, setAmount] = useState('')
   const [pin, setPin] = useState('')
   const [loading, setLoading] = useState(false)
+  const [waiting, setWaiting] = useState(null) // cash out waiting for the agent
+  const [isAgent, setIsAgent] = useState(false)
+
+  useEffect(() => {
+    if (isCashIn) return
+    api.get('cash/agent').then(({ data }) => setIsAgent(data.is_agent)).catch(() => {})
+  }, [isCashIn])
+
+  // The agent confirms on their own phone, so ask the server until it is done.
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(async () => {
+      try {
+        const { data } = await api.get(`wallet/transaction/${waiting.transaction_id}`)
+        if (data.transaction.status === 'completed') {
+          Toast.show({ type: 'success', text1: 'Cash withdrawn!' })
+          navigation.navigate('Main')
+        } else if (data.transaction.status === 'failed') {
+          setWaiting(null)
+          Toast.show({ type: 'error', text1: 'This code no longer works', text2: 'Please start again.' })
+        }
+      } catch { /* try again on the next tick */ }
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [waiting, navigation])
+
+  const cancel = async () => {
+    setLoading(true)
+    try {
+      await api.post('cash/out/cancel', { transaction_ref: waiting.transaction_ref })
+      setWaiting(null)
+    } catch (err) {
+      Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Could not cancel' })
+    } finally { setLoading(false) }
+  }
 
   const submit = async () => {
     if (!agentId) return Toast.show({ type: 'error', text1: 'Enter Agent ID' })
@@ -30,9 +65,14 @@ export default function CashScreen() {
     setLoading(true)
     try {
       const endpoint = isCashIn ? '/cash/in' : '/cash/out'
-      await api.post(endpoint, { agent_id: agentId, amount: parseFloat(amount), ...(isCashIn ? {} : { pin }) })
-      Toast.show({ type: 'success', text1: isCashIn ? 'Cash added to wallet!' : 'Cash withdrawn!' })
-      navigation.navigate('Main')
+      const { data } = await api.post(endpoint, { agent_id: agentId, amount: parseFloat(amount), ...(isCashIn ? {} : { pin }) })
+      if (isCashIn) {
+        Toast.show({ type: 'success', text1: 'Cash added to wallet!' })
+        navigation.navigate('Main')
+      } else {
+        setPin('')
+        setWaiting(data)
+      }
     } catch (err) {
       setPin('')
       Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Operation failed' })
@@ -62,6 +102,19 @@ export default function CashScreen() {
             }
           </View>
 
+          {waiting ? (
+            <View>
+              <Text style={s.label}>Show this code to {waiting.agent_name}</Text>
+              <Text style={s.code}>{waiting.code}</Text>
+              <Text style={s.codeHint}>
+                {Number(waiting.amount).toLocaleString()} {waiting.currency}. Works until {new Date(waiting.expires_at).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}.
+                {' '}The money leaves your wallet when the agent enters the code. Give the code only when you are with the agent.
+              </Text>
+              <TouchableOpacity style={[s.btn, { backgroundColor: '#6B7280' }, loading && s.btnDisabled]} onPress={cancel} disabled={loading}>
+                {loading ? <Spinner size="sm" color="#fff" /> : <Text style={s.btnText}>Cancel</Text>}
+              </TouchableOpacity>
+            </View>
+          ) : (<>
           <Text style={s.label}>Agent ID</Text>
           <TextInput
             style={[s.input, { fontFamily: 'monospace', fontSize: 13 }]}
@@ -104,6 +157,13 @@ export default function CashScreen() {
               : <Text style={s.btnText}>{isCashIn ? 'Deposit Cash' : 'Withdraw Cash'}</Text>
             }
           </TouchableOpacity>
+          </>)}
+
+          {isAgent && !waiting && (
+            <TouchableOpacity style={s.link} onPress={() => navigation.navigate('AgentCashOut')}>
+              <Text style={s.linkText}>I am the agent: enter a customer's code</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -121,5 +181,9 @@ const s = StyleSheet.create({
   input:     { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13, fontSize: 15, color: '#111827' },
   btn:       { borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 24 },
   btnDisabled:{ opacity: 0.7 },
+  code:      { fontSize: 40, fontWeight: '800', letterSpacing: 8, color: '#EA580C', textAlign: 'center', marginVertical: 12 },
+  codeHint:  { fontSize: 13, color: '#6B7280', lineHeight: 20 },
+  link:      { marginTop: 20, alignItems: 'center' },
+  linkText:  { fontSize: 14, fontWeight: '600', color: '#4F46E5' },
   btnText:   { color: '#fff', fontSize: 16, fontWeight: '700' },
 })
