@@ -9,6 +9,7 @@ import { CardField, useStripe } from '@stripe/stripe-react-native'
 import Toast from 'react-native-toast-message'
 import { ChevronDown, UserPlus, CheckCircle, ArrowRight, Zap, Shield, Clock, Mail, Trash2, Plus, Home, ArrowLeftRight, TrendingUp, Bell, User, Wallet, Smartphone, Building2 } from 'lucide-react-native'
 import { Haptics } from '../utils/haptics'
+import { inviteFriend } from '../utils/invite'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
@@ -1001,7 +1002,7 @@ export default function SendMoneyScreen() {
             <TouchableOpacity style={s.avatar} onPress={() => navigation.navigate('Main', { screen: 'Profile' })} activeOpacity={0.85}>
               <Text style={s.avatarText}>{initials}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={s.inviteBtn} activeOpacity={0.8}>
+            <TouchableOpacity style={s.inviteBtn} onPress={inviteFriend} activeOpacity={0.8}>
               <Zap size={13} color="#0A1628" style={{ marginRight: 4 }} />
               <Text style={s.inviteBtnText}>Invite friends</Text>
             </TouchableOpacity>

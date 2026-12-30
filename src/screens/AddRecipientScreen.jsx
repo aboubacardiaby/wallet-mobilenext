@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, Modal, FlatList, Share,
+  ScrollView, Modal, FlatList, Alert,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute } from '@react-navigation/native'
@@ -11,6 +11,7 @@ import {
   User, Phone, Shield, Zap, Send,
 } from 'lucide-react-native'
 import { Haptics } from '../utils/haptics'
+import { inviteFriend } from '../utils/invite'
 import api from '../api/client'
 import Spinner from '../components/Spinner'
 
@@ -120,14 +121,6 @@ export default function AddRecipientScreen() {
     } finally {
       setSaving(false)
     }
-  }
-
-  const inviteFriend = async () => {
-    try {
-      await Share.share({
-        message: 'Join me on Kalipeh Wallet for fast and easy money transfers! Download the app now.',
-      })
-    } catch { /* cancelled */  }
   }
 
   return (
