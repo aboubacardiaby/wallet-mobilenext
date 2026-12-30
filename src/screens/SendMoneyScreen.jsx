@@ -1804,7 +1804,7 @@ export default function SendMoneyScreen() {
 
       {/* ── Bottom Navigation Bar ── */}
       <View style={[nav.container, { paddingBottom: insets.bottom }]}>
-        <TouchableOpacity style={nav.tab} onPress={() => navigation.navigate('SendMoney')} activeOpacity={0.7}>
+        <TouchableOpacity style={nav.tab} onPress={() => navigation.navigate('Main', { screen: 'Dashboard' })} activeOpacity={0.7}>
           <Home size={22} color="#4F46E5" />
           <Text style={[nav.label, nav.labelActive]}>Home</Text>
         </TouchableOpacity>
