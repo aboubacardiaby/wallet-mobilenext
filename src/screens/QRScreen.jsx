@@ -11,6 +11,8 @@ import { ArrowLeft } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
+import COUNTRIES from '../data/countries'
+import { qrPayment } from '../utils/qrPayment'
 
 export default function QRScreen() {
   const navigation = useNavigation()
@@ -40,6 +42,14 @@ export default function QRScreen() {
       setScanResult(data)
     } catch { Toast.show({ type: 'error', text1: 'Invalid QR data' }) }
     finally { setLoading(false) }
+  }
+
+  // Opens Send Money with the details filled in; the PIN and review step stay there.
+  const pay = () => {
+    const { error, params, note } = qrPayment(scanResult, user, COUNTRIES)
+    if (error) return Toast.show({ type: 'error', text1: error })
+    if (note) Toast.show({ type: 'info', text1: note })
+    navigation.navigate('SendMoney', params)
   }
 
   return (
@@ -111,7 +121,7 @@ export default function QRScreen() {
                 placeholder='{"phone_number": "+221...", "amount": 0}'
                 placeholderTextColor="#9CA3AF"
                 value={scanData}
-                onChangeText={setScanData}
+                onChangeText={v => { setScanData(v); setScanResult(null) }}
               />
               <TouchableOpacity style={s.btn} onPress={scan} disabled={loading}>
                 {loading ? <Spinner size="sm" color="#fff" /> : <Text style={s.btnText}>Parse QR</Text>}
@@ -122,8 +132,11 @@ export default function QRScreen() {
                   <Text style={s.scanResultName}>{scanResult.recipient?.full_name || 'Unknown'}</Text>
                   <Text style={s.scanResultPhone}>{scanResult.recipient?.phone_number}</Text>
                   {scanResult.amount > 0 && (
-                    <Text style={s.scanResultAmount}>{Number(scanResult.amount).toLocaleString()}</Text>
+                    <Text style={s.scanResultAmount}>{Number(scanResult.amount).toLocaleString()} {scanResult.currency}</Text>
                   )}
+                  <TouchableOpacity style={[s.btn, { marginTop: 10 }]} onPress={pay}>
+                    <Text style={s.btnText}>Pay</Text>
+                  </TouchableOpacity>
                 </View>
               )}
             </View>

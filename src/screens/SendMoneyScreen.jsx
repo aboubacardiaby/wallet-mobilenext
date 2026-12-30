@@ -208,7 +208,7 @@ export default function SendMoneyScreen() {
   useEffect(() => {
     if (route.params?.to_phone) setToPhone(route.params.to_phone)
     if (route.params?.delivery) setDelivery(route.params.delivery)
-    if (route.params?.amount)   setAmount(route.params.amount)
+    if (route.params?.amount != null) setAmount(route.params.amount)
     if (route.params?.country_name) {
       const match = DEST_COUNTRIES.find(c => c.name === route.params.country_name)
       if (match) setDestCountry(match)
