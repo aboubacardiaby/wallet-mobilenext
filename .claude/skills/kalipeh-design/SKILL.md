@@ -59,7 +59,7 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 
 - Title centred in the top line, round back button left, at most one action right.
 - The four round buttons on Home are 60 wide; the first and last stand on the page's left and right lines, with equal gaps.
-- Tab pages have no back button. The tab bar is Home, History, QR (raised), Exchange, Profile.
+- Tab pages have no back button. The tab bar is Home, History, QR (raised, and the bar's top line dips around it), Exchange, Profile.
 - Keep one task on one page. Do not add a page for something that fits on the current one.
 - On number pad pages the button and the pad stay fixed at the bottom; the rest scrolls.
 - Fields filled by the number pad use `PadInput`: its cursor fades softly, stands after the last digit, and moves where the person taps or slides.

@@ -8,7 +8,7 @@ import { Home, ArrowLeftRight, TrendingUp } from 'lucide-react-native'
 import { useAuth } from '../context/AuthContext'
 import useAlertPopups from '../hooks/useAlertPopups'
 import Avatar from '../components/Avatar'
-import ScanTab from '../components/ScanTab'
+import ScanTab, { BAR_TOP, BarBackground } from '../components/ScanTab'
 import { colors } from '../theme/colors'
 
 // Auth screens
@@ -55,12 +55,14 @@ function MainTabs({ navigation }) {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSoft,
         tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.line,
-          paddingTop: 4,
+          backgroundColor: 'transparent',
+          borderTopWidth: 0,
+          elevation: 0, // no Android shadow: it would draw a straight edge over the dip
+          paddingTop: BAR_TOP,
           paddingBottom: bottom + 6,
           height: bottom + 62,
         },
+        tabBarBackground: () => <BarBackground />,
         tabBarLabelPosition: 'below-icon',
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
       }}
