@@ -106,6 +106,7 @@ export default function ProfileScreen() {
               sub="When money moves or your account changes"
               value={popupsOn}
               onValueChange={changePopups}
+              style={s.switch}
             />
           </Card>
 
@@ -193,6 +194,7 @@ const s = StyleSheet.create({
   kycCard:   { marginBottom: 28, paddingVertical: 16 },
   kycTitle:  { marginBottom: 4, fontSize: 16, fontWeight: '700', color: colors.text },
   kycBtn:    { marginTop: 14 },
+  switch:  { marginBottom: 0 },
   signOut:   { marginTop: 28 },
   version:   { marginTop: 16, textAlign: 'center' },
   form:      { paddingTop: 8 },

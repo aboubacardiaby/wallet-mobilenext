@@ -47,7 +47,7 @@ const NoScreen = () => null
 
 function MainTabs({ navigation }) {
   const { bottom } = useSafeAreaInsets()
-  useAlertPopups(() => navigation.navigate('Main', { screen: 'Notifications' }))
+  useAlertPopups(() => navigation.navigate('Main', { screen: 'Notifications', params: { tapped: Date.now() } }))
   return (
     <Tab.Navigator
       screenOptions={{

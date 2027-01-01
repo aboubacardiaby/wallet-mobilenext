@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useState } from 'react'
+import { useFocusEffect, useRoute } from '@react-navigation/native'
 import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Toast from 'react-native-toast-message'
 import { ArrowDownLeft, ArrowLeftRight, Banknote, Bell, Gift, Info, ShieldAlert } from 'lucide-react-native'
@@ -20,12 +21,15 @@ export default function NotificationsScreen() {
   const [loading, setLoading] = useState(true)
   const { requests, refresh } = useMoneyRequests()
 
-  useEffect(() => {
+  const tapped = useRoute().params?.tapped
+
+  // Again each time the page is opened, and when a new notification is tapped while it is open.
+  useFocusEffect(useCallback(() => {
     api.get('notifications')
       .then(({ data }) => setItems(data.notifications))
       .catch(() => Toast.show({ type: 'error', text1: 'Failed to load' }))
       .finally(() => setLoading(false))
-  }, [])
+  }, [tapped]))
 
   const markRead = async (id) => {
     try {
