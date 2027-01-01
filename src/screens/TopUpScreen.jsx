@@ -11,7 +11,7 @@ import { BANK_FLOW_AVAILABLE } from '../config/bankFlow'
 import {
   stripClientSecret, takeClientSecret, confirmErrorMessage, isInFlight, walletCreditRow, showRetryNotice,
 } from '../utils/topUpFlow'
-import { Button, Card, Field, MenuRow, Page, Row, ui } from '../components/ui'
+import { AmountHero, Button, Card, Field, MenuRow, Page, Row, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 
 // Wallet top-up by card (spec 001-wallet-top-up, T033/T034f).
@@ -40,7 +40,7 @@ const CARD_FIELD_STYLE = {
   backgroundColor: '#FFFFFF',
   borderWidth: 1.5,
   borderColor: colors.line,
-  borderRadius: 12,
+  borderRadius: 16,
   fontSize: 16,
   textColor: colors.text,
   placeholderColor: colors.textSoft,
@@ -218,7 +218,18 @@ export default function TopUpScreen() {
   const canSubmit = amountValid && cardComplete && !!STRIPE_PK && !busy
 
   return (
-    <Page title="Add money">
+    <Page
+      hero={showPanel ? null : (
+        <AmountHero
+          value={amount}
+          onChangeText={setAmount}
+          currency={currency}
+          editable={!hasSession && !busy}
+          maxLength={12}
+          hint="The fee, if any, is shown after you confirm, before any money is added."
+        />
+      )}
+      title="Add money">
       {showPanel ? (
         <>
           <Card style={s.panel}>
@@ -250,18 +261,6 @@ export default function TopUpScreen() {
         </>
       ) : (
         <>
-          <Field
-            label="Amount"
-            placeholder="25.00"
-            keyboardType="decimal-pad"
-            value={amount}
-            onChangeText={setAmount}
-            editable={!hasSession && !busy}
-            maxLength={12}
-            boxStyle={hasSession && s.locked}
-            right={<Text style={ui.unit}>{currency}</Text>}
-            hint="The fee, if any, is shown after you confirm, before any money is added."
-          />
 
           <Text style={ui.label}>Card</Text>
           {STRIPE_PK ? (

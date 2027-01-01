@@ -5,7 +5,7 @@ import Toast from 'react-native-toast-message'
 import { ShieldCheck } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import { Button, Card, Field, Page, ui } from '../components/ui'
+import { AmountHero, Button, Card, Field, Page, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 
 export default function CashScreen() {
@@ -76,7 +76,9 @@ export default function CashScreen() {
   }
 
   return (
-    <Page title={isCashIn ? 'Cash In' : 'Cash Out'}>
+    <Page
+      hero={waiting ? null : <AmountHero value={amount} onChangeText={setAmount} currency={user?.home_currency} />}
+      title={isCashIn ? 'Cash In' : 'Cash Out'}>
       {waiting ? (
         <>
           <Card style={s.codeCard}>
@@ -104,14 +106,6 @@ export default function CashScreen() {
             onChangeText={setAgentId}
             autoCapitalize="none"
             autoCorrect={false}
-          />
-          <Field
-            label="Amount"
-            placeholder="0"
-            keyboardType="decimal-pad"
-            value={amount}
-            onChangeText={setAmount}
-            right={user?.home_currency ? <Text style={ui.unit}>{user.home_currency}</Text> : null}
           />
           {!isCashIn && (
             <Field

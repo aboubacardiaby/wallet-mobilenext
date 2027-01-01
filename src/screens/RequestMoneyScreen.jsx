@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import { Button, Field, Page, ui } from '../components/ui'
+import { AmountHero, Button, Field, Page, ui } from '../components/ui'
 
 export default function RequestMoneyScreen() {
   const navigation = useNavigation()
@@ -30,21 +30,15 @@ export default function RequestMoneyScreen() {
   }
 
   return (
-    <Page title="Request money">
+    <Page
+      hero={<AmountHero value={amount} onChangeText={setAmount} currency={user?.home_currency} />}
+      title="Request money">
       <Field
         label="Who should pay you?"
         placeholder="Phone number"
         keyboardType="phone-pad"
         value={fromPhone}
         onChangeText={setFromPhone}
-      />
-      <Field
-        label="Amount"
-        placeholder="0"
-        keyboardType="decimal-pad"
-        value={amount}
-        onChangeText={setAmount}
-        right={user?.home_currency ? <Text style={ui.unit}>{user.home_currency}</Text> : null}
       />
       <Field
         label="Reason (optional)"
