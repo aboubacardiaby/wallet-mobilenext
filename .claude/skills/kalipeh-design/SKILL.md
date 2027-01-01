@@ -60,7 +60,7 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 - Title centred in the top line, round back button left, at most one action right.
 - Under the big balance stands the "Hide balance" button. When Home scrolls, a small purple bar with the balance, scan and bell stays at the top; there a small eye hides it and the button is gone.
 - The four round buttons on Home are 60 wide; the first and last stand on the page's left and right lines, with equal gaps.
-- Tab pages have no back button. The tab bar is Home, History, QR (raised, with a white ring; the bar's top line stays straight), Exchange, Profile.
+- Tab pages have no back button. The tab bar is Home, History, QR (raised, no ring around it; the bar's top line stays straight), Exchange, Profile.
 - Keep one task on one page. Do not add a page for something that fits on the current one.
 - On number pad pages the button and the pad stay fixed at the bottom; the rest scrolls.
 - Fields filled by the number pad use `PadInput`: its cursor fades softly, stands after the last digit, and moves where the person taps or slides.

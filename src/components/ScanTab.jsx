@@ -14,6 +14,6 @@ export default function ScanTab({ onPress }) {
 
 const s = StyleSheet.create({
   tab:    { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  circle: { width: 60, height: 60, marginTop: -30, borderRadius: 30, borderWidth: 4, borderColor: colors.card, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 52, height: 52, marginTop: -26, marginBottom: 4, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   label:  { fontSize: 12, fontWeight: '600', color: colors.primary, marginTop: 1, marginBottom: 2 },
 })
