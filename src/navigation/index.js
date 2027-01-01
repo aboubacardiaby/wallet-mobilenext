@@ -29,7 +29,7 @@ import ProfileScreen      from '../screens/ProfileScreen'
 import SendMoneyScreen    from '../screens/SendMoneyScreen'
 import RequestMoneyScreen from '../screens/RequestMoneyScreen'
 import CashScreen         from '../screens/CashScreen'
-import AgentCashOutScreen from '../screens/AgentCashOutScreen'
+import AgentCashScreen    from '../screens/AgentCashScreen'
 import TopUpScreen        from '../screens/TopUpScreen'
 import BankTopUpScreen    from '../screens/BankTopUpScreen'
 import QRScreen           from '../screens/QRScreen'
@@ -114,7 +114,7 @@ export default function RootNavigator() {
             <Stack.Screen name="BankTopUp"      component={BankTopUpScreen} />
             <Stack.Screen name="CashIn"         component={CashScreen} initialParams={{ type: 'in' }} />
             <Stack.Screen name="CashOut"        component={CashScreen} initialParams={{ type: 'out' }} />
-            <Stack.Screen name="AgentCashOut"   component={AgentCashOutScreen} />
+            <Stack.Screen name="AgentCash"      component={AgentCashScreen} />
             <Stack.Screen name="QR"             component={QRScreen} />
             <Stack.Screen name="Recipients"     component={RecipientsScreen} />
             <Stack.Screen name="AddRecipient"   component={AddRecipientScreen} />
