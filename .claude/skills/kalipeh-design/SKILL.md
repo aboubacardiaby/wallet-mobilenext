@@ -58,8 +58,7 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 | Long list to choose from | `PickerModal` with search | country and currency pickers |
 
 - Title centred in the top line, round back button left, at most one action right.
-- A small eye next to the wallet name hides and shows the balance.
-- When Home scrolls, a small purple bar with the balance, scan and bell stays at the top.
+- Under the big balance stands the "Hide balance" button. When Home scrolls, a small purple bar with the balance, scan and bell stays at the top; there a small eye hides it.
 - The four round buttons on Home are 60 wide; the first and last stand on the page's left and right lines, with equal gaps.
 - Tab pages have no back button. The tab bar is Home, History, QR (raised, and the bar's top line dips around it), Exchange, Profile.
 - Keep one task on one page. Do not add a page for something that fits on the current one.

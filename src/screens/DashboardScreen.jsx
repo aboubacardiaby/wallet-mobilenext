@@ -140,7 +140,7 @@ export default function DashboardScreen() {
   const pendingTxs = txs.filter(t => PENDING_STATUS.has(t.status))
   const recentTxs  = txs.filter(t => !PENDING_STATUS.has(t.status))
 
-  const eye = <EyeButton hidden={hideBalance} onPress={() => setHideBalance(h => !h)} />
+  const toggleBalance = () => setHideBalance(h => !h)
   const amount = <>{balanceDisplay.slice(0, centsAt)}<Text style={s.balanceCents}>{balanceDisplay.slice(centsAt)}</Text></>
 
   return (
@@ -167,12 +167,9 @@ export default function DashboardScreen() {
               <TopActions navigation={navigation} />
             </View>
 
-            <View style={s.balanceTop}>
-              <Text style={s.balanceLabel}>
-                {user?.user_type === 'sender' ? 'Diaspora wallet' : 'Available balance'}{wallet?.currency ? ` - ${wallet.currency}` : ''}
-              </Text>
-              {eye}
-            </View>
+            <Text style={s.balanceLabel}>
+              {user?.user_type === 'sender' ? 'Diaspora wallet' : 'Available balance'}{wallet?.currency ? ` - ${wallet.currency}` : ''}
+            </Text>
 
             <View style={s.balanceRow} onLayout={e => setBalanceY(e.nativeEvent.layout.y)}>
               {loadingWallet
@@ -190,6 +187,9 @@ export default function DashboardScreen() {
               }
             </View>
 
+            <TouchableOpacity style={s.hideBtn} onPress={toggleBalance} activeOpacity={0.7} accessibilityRole="button" hitSlop={6}>
+              <Text style={s.hideText}>{hideBalance ? 'Show balance' : 'Hide balance'}</Text>
+            </TouchableOpacity>
 
             <View style={s.mainActions}>
               {MAIN_ACTIONS.map(({ label, icon, screen }) => (
@@ -313,7 +313,7 @@ export default function DashboardScreen() {
           <View style={s.hello}>
             <View style={s.barTop}>
               <Text style={s.barLabel} numberOfLines={1}>Balance{wallet?.currency ? ` - ${wallet.currency}` : ''}</Text>
-              {eye}
+              <EyeButton hidden={hideBalance} onPress={toggleBalance} />
             </View>
             <Text style={s.barAmount} numberOfLines={1}>{amount}</Text>
           </View>
@@ -438,14 +438,14 @@ const s = StyleSheet.create({
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn:    { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
 
-  balanceLabel:      { flexShrink: 1, fontSize: 14, color: colors.onDarkSoft },
-  // The margin is as wide as the eye, so the words stay in the middle above the balance.
-  balanceTop:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 8, marginBottom: 2, paddingLeft: 28 },
+  balanceLabel:      { fontSize: 14, color: colors.onDarkSoft, textAlign: 'center', marginTop: 8, marginBottom: 4 },
   eye:               { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   balanceRow:        { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, minHeight: 50 },
   balanceAmount:     { fontSize: 40, lineHeight: 50, fontWeight: '700', color: colors.onDark, letterSpacing: -0.8, flexShrink: 1, fontVariant: ['tabular-nums'] },
   balanceAmountLong: { fontSize: 32 },
   balanceCents:      { color: colors.cents },
+  hideBtn:           { alignSelf: 'center', minHeight: 36, marginTop: 8, paddingHorizontal: 18, borderRadius: 18, backgroundColor: colors.glass, justifyContent: 'center' },
+  hideText:          { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   // The first and last circle stand on the page's left and right lines, with equal gaps between.
   // An item is wider than its circle (76 and 60) so a long label fits; the margin takes that back.
