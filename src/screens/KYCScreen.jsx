@@ -1,18 +1,18 @@
 import { useState, useEffect } from 'react'
-import { ActivityIndicator, Image, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
-import * as ImagePicker from 'expo-image-picker'
-import * as DocumentPicker from 'expo-document-picker'
-import { Camera, CheckCircle, Clock, FolderOpen, ShieldCheck, ShieldX, Upload } from 'lucide-react-native'
+import { Clock, CreditCard, IdCard, ScanFace, ShieldCheck, ShieldX } from 'lucide-react-native'
 import api from '../api/client'
 import useCountries from '../hooks/useCountries'
 import useRegions from '../hooks/useRegions'
 import { useAuth } from '../context/AuthContext'
 import CountrySelect from '../components/CountrySelect'
+import DateField from '../components/DateField'
+import PhotoUploader from '../components/PhotoUploader'
 import RegionSelect from '../components/RegionSelect'
-import { Button, Card, Chip, Field, Header, MenuRow, Page, Row, SheetHeader, Steps, ui } from '../components/ui'
+import { Button, Card, Chip, Field, Header, Page, Row, Steps, ui } from '../components/ui'
+import { longDate, today } from '../utils/dates'
 import { colors } from '../theme/colors'
 
 const ID_TYPES = [
@@ -29,11 +29,18 @@ const DOC_HINTS = {
   residence_permit: 'Upload the front and back of your residence permit. Both sides must be visible and in date.',
 }
 
-const DOC_EXAMPLES = {
-  national_id: ['Front of card', 'Back of card', 'Selfie with card'],
-  passport: ['Passport photo page', 'Selfie with passport'],
-  drivers_license: ['Front of licence', 'Back of licence', 'Selfie with licence'],
-  residence_permit: ['Front of permit', 'Back of permit', 'Selfie with permit'],
+// What to photograph for each document. A passport has one page with everything on it.
+const SELFIE = { key: 'selfie_url', short: 'Selfie', label: 'Selfie with your document', hint: 'Hold it next to your face', icon: ScanFace, selfie: true }
+const twoSides = name => [
+  { key: 'id_front_url', short: 'Front', label: `Front of your ${name}`, hint: 'The side with your photo', icon: IdCard },
+  { key: 'id_back_url', short: 'Back', label: `Back of your ${name}`, hint: 'The other side', icon: CreditCard },
+  SELFIE,
+]
+const PHOTOS = {
+  national_id: twoSides('ID card'),
+  passport: [{ key: 'id_front_url', short: 'Passport', label: 'Passport photo page', hint: 'The page with your photo', icon: IdCard }, SELFIE],
+  drivers_license: twoSides('licence'),
+  residence_permit: twoSides('permit'),
 }
 
 const STEPS = ['About you', 'Your document', 'Photos', 'Check your details']
@@ -63,6 +70,7 @@ export default function KYCScreen() {
       address: user.street || f.address,
       city: user.city || f.city,
       country: user.country || f.country,
+      nationality: user.country || f.nationality, // most often the same, and easy to change
     }))
   }, [user])
 
@@ -78,7 +86,8 @@ export default function KYCScreen() {
   const submit = async () => {
     setSubmitting(true)
     try {
-      await api.post('kyc/submit', form)
+      // Only the photos this document needs: the back of another document may still be here.
+      await api.post('kyc/submit', { ...form, id_back_url: form.id_type === 'passport' ? '' : form.id_back_url })
       Toast.show({ type: 'success', text1: "KYC submitted! We'll review it shortly." })
       await refreshProfile()
       navigation.goBack()
@@ -90,7 +99,7 @@ export default function KYCScreen() {
   const canNext = () => {
     if (step === 0) return form.full_name && form.date_of_birth && form.nationality && form.address && form.city && form.country
     if (step === 1) return form.id_type && form.id_number && form.id_expiry
-    if (step === 2) return form.id_front_url && form.id_back_url && form.selfie_url
+    if (step === 2) return PHOTOS[form.id_type].every(p => form[p.key])
     return true
   }
 
@@ -130,7 +139,7 @@ function StepPersonal({ form, set, countries }) {
   return (
     <>
       <Field label="Full legal name" placeholder="As on your ID document" value={form.full_name} onChangeText={v => set('full_name', v)} />
-      <Field label="Date of birth" placeholder="YYYY-MM-DD" value={form.date_of_birth} onChangeText={v => set('date_of_birth', v)} />
+      <DateField label="Date of birth" value={form.date_of_birth} onChange={v => set('date_of_birth', v)} min="1910-01-01" max={today()} firstYear={1995} />
       <Labelled label="Nationality">
         <CountrySelect options={countries} value={form.nationality} onChange={c => set('nationality', c.name)} placeholder="Select nationality" />
       </Labelled>
@@ -165,21 +174,24 @@ function StepDocument({ form, set }) {
         ))}
       </View>
       <Text style={[ui.hint, s.docHint]}>
-        {DOC_HINTS[form.id_type]} You will need: {DOC_EXAMPLES[form.id_type].join(', ').toLowerCase()}.
+        {DOC_HINTS[form.id_type]} You will need: {PHOTOS[form.id_type].map(p => p.short.toLowerCase()).join(', ')}.
       </Text>
       <Field label="Document number" value={form.id_number} onChangeText={v => set('id_number', v)} autoCapitalize="characters" />
-      <Field label="Expiry date" placeholder="YYYY-MM-DD" value={form.id_expiry} onChangeText={v => set('id_expiry', v)} />
+      <DateField label="Expiry date" value={form.id_expiry} onChange={v => set('id_expiry', v)} min={today(1)} max={`${new Date().getFullYear() + 30}-12-31`} />
     </>
   )
 }
 
 function StepPhotos({ form, set }) {
+  const photos = PHOTOS[form.id_type]
+  const added = photos.filter(p => form[p.key]).length
   return (
     <>
-      <Text style={[ui.body, s.photoIntro]}>Take clear, well-lit photos. All 4 corners must be visible.</Text>
-      <PhotoUploader label="Front of document" value={form.id_front_url} onChange={v => set('id_front_url', v)} hint="Place document on a dark surface" />
-      <PhotoUploader label="Back of document" value={form.id_back_url} onChange={v => set('id_back_url', v)} hint="Required for ID cards and licences" />
-      <PhotoUploader label="Selfie holding document" value={form.selfie_url} onChange={v => set('selfie_url', v)} hint="Hold document next to your face" />
+      <Text style={ui.body}>Use good light and show all 4 corners.</Text>
+      <Text style={[ui.label, s.added]} accessibilityLiveRegion="polite">{added} of {photos.length} photos added</Text>
+      {photos.map(({ key, short, ...photo }) => (
+        <PhotoUploader key={key} {...photo} value={form[key]} onChange={v => set(key, v)} />
+      ))}
     </>
   )
 }
@@ -190,117 +202,25 @@ function StepReview({ form }) {
     <>
       <Card>
         <Row first label="Full name" value={form.full_name} />
-        <Row label="Date of birth" value={form.date_of_birth} />
+        <Row label="Date of birth" value={longDate(form.date_of_birth)} />
         <Row label="Nationality" value={form.nationality} />
         <Row label="Address" value={[form.address, form.city, form.region, form.country].filter(Boolean).join(', ')} />
       </Card>
       <Card style={s.gap}>
         <Row first label="Document" value={idLabel} />
         <Row label="Number" value={form.id_number} />
-        <Row label="Expiry" value={form.id_expiry} />
+        <Row label="Expiry" value={longDate(form.id_expiry)} />
       </Card>
       <View style={s.thumbs}>
-        {[{ url: form.id_front_url, label: 'Front' }, { url: form.id_back_url, label: 'Back' }, { url: form.selfie_url, label: 'Selfie' }].map(({ url, label }) => (
-          <View key={label} style={ui.flex}>
-            <Image source={{ uri: url }} style={s.thumb} resizeMode="cover" accessibilityLabel={label} />
-            <Text style={[ui.hint, s.thumbLabel]}>{label}</Text>
+        {PHOTOS[form.id_type].map(({ key, short }) => (
+          <View key={key} style={ui.flex}>
+            <Image source={{ uri: form[key] }} style={s.thumb} resizeMode="cover" accessibilityLabel={short} />
+            <Text style={[ui.hint, s.thumbLabel]}>{short}</Text>
           </View>
         ))}
       </View>
       <Text style={ui.hint}>By submitting you confirm this information is accurate. Verification takes 1–2 business days.</Text>
     </>
-  )
-}
-
-// Converts a local file URI (from the document picker) into a base64 data
-// URI, the same shape ImagePicker's `base64: true` option returns.
-async function uriToDataUri(uri, fallbackMimeType) {
-  const blob = await (await fetch(uri)).blob()
-  const dataUri = await new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = reject
-    reader.onload = () => resolve(reader.result)
-    reader.readAsDataURL(blob)
-  })
-  if (dataUri.startsWith('data:image/')) return dataUri
-  // Some local file:// blobs don't carry a usable mime type — rebuild the
-  // data URI using the type the document picker reported.
-  const base64 = dataUri.split(',')[1] || ''
-  return `data:${fallbackMimeType || 'image/jpeg'};base64,${base64}`
-}
-
-function PhotoUploader({ label, value, onChange, hint }) {
-  const insets = useSafeAreaInsets()
-  const [showSheet, setShowSheet] = useState(false)
-
-  const pickFromLibrary = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync()
-    if (status !== 'granted') {
-      Toast.show({ type: 'error', text1: 'Camera roll permission required' })
-      return
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 0.8,
-      base64: true,
-    })
-    if (!result.canceled && result.assets[0]) {
-      onChange('data:image/jpeg;base64,' + result.assets[0].base64)
-    }
-  }
-
-  const pickFromFiles = async () => {
-    const result = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true })
-    if (result.canceled || !result.assets?.[0]) return
-    try {
-      const dataUri = await uriToDataUri(result.assets[0].uri, result.assets[0].mimeType)
-      onChange(dataUri)
-    } catch {
-      Toast.show({ type: 'error', text1: 'Could not read that file' })
-    }
-  }
-
-  const pick = () => setShowSheet(true)
-  const closeSheet = () => setShowSheet(false)
-
-  const runAndClose = (fn) => async () => { closeSheet(); await fn() }
-
-  return (
-    <View style={s.photo}>
-      <Text style={ui.label}>{label}</Text>
-      {value ? (
-        <View style={s.photoDone}>
-          <Image source={{ uri: value }} style={s.preview} resizeMode="cover" accessibilityLabel={label} />
-          <CheckCircle size={20} color={colors.good} />
-          <Text style={[ui.menuTitle, ui.flex]}>Photo added</Text>
-          <TouchableOpacity style={s.remove} onPress={() => onChange('')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Remove ${label}`}>
-            <Text style={ui.link}>Remove</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <TouchableOpacity style={s.upload} onPress={pick} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Add photo: ${label}`}>
-          <View style={ui.menuIcon}><Upload size={20} color={colors.primary} /></View>
-          <View style={ui.flex}>
-            <Text style={ui.menuTitle}>Add photo</Text>
-            <Text style={ui.hint}>{hint}</Text>
-          </View>
-        </TouchableOpacity>
-      )}
-
-      <Modal visible={showSheet} animationType="slide" transparent onRequestClose={closeSheet}>
-        <View style={ui.overlay}>
-          <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={closeSheet} accessibilityRole="button" accessibilityLabel="Close" />
-          <View style={[ui.sheet, { paddingBottom: insets.bottom + 20 }]}>
-            <SheetHeader title={label} onClose={closeSheet} />
-            <Card style={s.sheetCard}>
-              <MenuRow first icon={Camera} title="Choose from Photos" sub="Pick an image from your camera roll" onPress={runAndClose(pickFromLibrary)} />
-              <MenuRow icon={FolderOpen} title="Choose from Files" sub="Upload a saved document or image" onPress={runAndClose(pickFromFiles)} />
-            </Card>
-          </View>
-        </View>
-      </Modal>
-    </View>
   )
 }
 
@@ -346,13 +266,7 @@ const s = StyleSheet.create({
   gap:           { marginTop: 12 },
   chips:         { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   docHint:       { marginTop: 12, marginBottom: 20 },
-  photoIntro:    { marginBottom: 20 },
-  photo:         { marginBottom: 20 },
-  upload:        { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.textSoft, backgroundColor: colors.card },
-  photoDone:     { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 76, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
-  preview:       { width: 52, height: 52, borderRadius: 10, backgroundColor: colors.line },
-  remove:        { minHeight: 44, paddingHorizontal: 4, justifyContent: 'center' },
-  sheetCard:     { marginHorizontal: 20, marginTop: 8 },
+  added:         { marginTop: 16 },
   thumbs:        { flexDirection: 'row', gap: 10, marginVertical: 16 },
   thumb:         { width: '100%', height: 88, borderRadius: 12, backgroundColor: colors.line },
   thumbLabel:    { textAlign: 'center', marginTop: 6 },

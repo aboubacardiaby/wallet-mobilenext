@@ -17,6 +17,9 @@ export const breakLong = Platform.OS === 'web' ? { maxWidth: '100%', overflowWra
 // Each field draws its own focus border, so the browser's black box is not needed.
 export const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 
+// The line where you type: purple instead of the phone's green.
+export const cursor = Platform.OS === 'web' ? null : { cursorColor: colors.primary, selectionColor: colors.primary }
+
 // Browsers paint a blue patch behind saved details they fill in. This delays that colour forever.
 // Keyboard users see a purple ring instead of the browser's black box.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -163,6 +166,7 @@ export const Field = forwardRef(function Field(
         <TextInput
           ref={ref}
           style={[ui.input, multiline && ui.inputTall, inputStyle]}
+          {...cursor}
           placeholderTextColor={colors.textSoft}
           accessibilityLabel={label || input.placeholder}
           multiline={multiline}

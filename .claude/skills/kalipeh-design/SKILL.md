@@ -53,6 +53,8 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 | 4-digit PIN to sign in | `PinPad` | `EnterPINScreen` |
 | PIN before money moves | `PinDialog`, a small window over the page | `SendMoneyScreen`, `CashScreen` |
 | Short edit or choice | bottom sheet: `Modal` + `ui.overlay` + `ui.sheet` + `SheetHeader` | edit form in `ProfileScreen` |
+| A date | `DateField` (calendar: year, month, day) | `KYCScreen` |
+| Photo of a document | `PhotoUploader` | `KYCScreen` |
 | Long list to choose from | `PickerModal` with search | country and currency pickers |
 
 - Title centred in the top line, round back button left, at most one action right.
