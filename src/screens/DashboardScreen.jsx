@@ -17,7 +17,7 @@ import Skeleton from '../components/Skeleton'
 import EmptyState from '../components/EmptyState'
 import PurpleGlow from '../components/PurpleGlow'
 import { TopUpArt } from '../components/WelcomeArt'
-import { Card, Lip, MenuRow, SheetHeader, SIDE } from '../components/ui'
+import { Card, MenuRow, SheetHeader, SIDE } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
 import useMoneyRequests from '../hooks/useMoneyRequests'
 import useRates from '../hooks/useRates'
@@ -200,12 +200,11 @@ export default function DashboardScreen() {
             <RoundAction label="More" icon={LayoutGrid} onPress={() => setMoreOpen(true)} />
           </View>
         </View>
-        <Lip />
       </View>
 
       <View style={s.column}>
 
-        {/* ── Top up card ── */}
+        {/* ── Top up card: half on the purple, half on the page ── */}
         <View style={s.promo}>
           <View style={s.promoText}>
             <Text style={s.promoTitle}>Top up your wallet</Text>
@@ -350,6 +349,8 @@ function TxSkeleton({ first }) {
   )
 }
 
+const PROMO_OVER = 52 // how far the Top up card reaches over the purple
+
 const s = StyleSheet.create({
   requests:    { marginTop: 12 },
   page:        { flex: 1, backgroundColor: colors.page },
@@ -358,7 +359,7 @@ const s = StyleSheet.create({
   column:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: SIDE },
 
   // ── Header ───────────────────────────────────────────────────────────────────
-  header:     { backgroundColor: colors.deep, overflow: 'hidden' },
+  header:     { paddingBottom: 24 + PROMO_OVER, backgroundColor: colors.deep, overflow: 'hidden' },
   topRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 24 },
   hello:      { flex: 1, minWidth: 0 },
   greeting:   { fontSize: 13, color: colors.onDarkSoft, marginBottom: 2 },
@@ -381,7 +382,7 @@ const s = StyleSheet.create({
 
   // ── Body ─────────────────────────────────────────────────────────────────────
   sheetRows:    { paddingHorizontal: SIDE },
-  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -PROMO_OVER, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   promoText:    { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   promoTitle:   { fontSize: 18, fontWeight: '700', color: colors.text },
   promoSub:     { fontSize: 13, color: colors.textSoft, marginTop: 4, marginBottom: 12 },
