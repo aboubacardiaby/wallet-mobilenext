@@ -1,26 +1,19 @@
 import { useState, useEffect, useMemo } from 'react'
-import {
-  View, Text, TextInput, FlatList, SectionList, TouchableOpacity,
-  StyleSheet, ActivityIndicator, Modal, ScrollView,
-  RefreshControl,
-} from 'react-native'
+import { ActivityIndicator, Modal, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
-import { ArrowUpRight, ArrowDownLeft, Banknote, ArrowDownToLine, RefreshCw, Edit3, X, Search, ArrowLeftRight } from 'lucide-react-native'
+import { ArrowLeftRight, Search } from 'lucide-react-native'
 import EmptyState from '../components/EmptyState'
 import ErrorState from '../components/ErrorState'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import TransactionItem from '../components/TransactionItem'
 import { transactionView } from '../utils/transactionView'
+import { Button, Card, Chip, Field, Header, Row, SheetHeader, ui } from '../components/ui'
+import { colors } from '../theme/colors'
 
-const TYPE_CONFIG = {
-  send:     { icon: ArrowUpRight,    color: '#EF4444', bg: '#FEF2F2', label: 'Sent' },
-  receive:  { icon: ArrowDownLeft,   color: '#22C55E', bg: '#F0FDF4', label: 'Received' },
-  cash_in:  { icon: ArrowDownToLine, color: '#3B82F6', bg: '#EFF6FF', label: 'Cash In' },
-  cash_out: { icon: Banknote,        color: '#F97316', bg: '#FFF7ED', label: 'Cash Out' },
-}
+const TYPE_LABEL = { send: 'Sent', receive: 'Received', cash_in: 'Cash In', cash_out: 'Cash Out' }
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -30,23 +23,7 @@ const FILTERS = [
   { id: 'failed', label: 'Failed' },
 ]
 
-const STATUS_COLORS = {
-  completed: '#16A34A',
-  pending:   '#CA8A04',
-  processing:'#CA8A04',
-  failed:    '#EF4444',
-  rejected:  '#EF4444',
-}
-
-function DetailRow({ label, value, valueStyle }) {
-  if (value == null || value === '') return null
-  return (
-    <View style={d.row}>
-      <Text style={d.label}>{label}</Text>
-      <Text style={[d.value, valueStyle]} numberOfLines={1}>{value}</Text>
-    </View>
-  )
-}
+const STATUS_COLOR = { completed: colors.good, failed: colors.bad, rejected: colors.bad, cancelled: colors.textSoft }
 
 export default function TransactionsScreen() {
   const insets = useSafeAreaInsets()
@@ -136,65 +113,51 @@ export default function TransactionsScreen() {
   // ── Detail sheet ─────────────────────────────────────────────────────────────
   const tx = selectedTx
   const isSend = tx?.isDebit
-  const cfg = tx ? TYPE_CONFIG[tx.kind] : null
   const date = tx
     ? new Date(tx.created_at).toLocaleDateString('en', {
         month: 'short', day: 'numeric', year: 'numeric',
         hour: '2-digit', minute: '2-digit',
       })
     : ''
-  const statusColor = tx ? (STATUS_COLORS[tx.status] ?? '#CA8A04') : '#CA8A04'
+  const ccy = tx?.send_currency ?? tx?.currency
+  const money = n => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })
 
-  const renderItem = ({ item: tx, index }) => (
-    <View>
-      {index > 0 && <View style={s.divider} />}
-      <TransactionItem tx={tx} userId={user?.id} onPress={() => setSelectedTx(tx)} />
+  const renderItem = ({ item, index, section }) => (
+    <View style={[s.item, index === 0 && s.itemFirst, index === section.data.length - 1 && s.itemLast]}>
+      <TransactionItem tx={item} userId={user?.id} onPress={() => setSelectedTx(item)} />
     </View>
   )
 
   return (
-    <View style={[s.container, { paddingTop: insets.top }]}>
-      <View style={s.topBar}>
-        <Text style={s.title}>Transactions</Text>
-      </View>
+    <View style={ui.page}>
+      <Header title="History" back={false} />
 
-      {/* Search */}
-      <View style={s.searchWrap}>
-        <Search size={18} color="#9CA3AF" />
-        <TextInput
-          style={s.searchInput}
-          placeholder="Search by name, phone, or amount"
-          placeholderTextColor="#9CA3AF"
+      <View style={[ui.column, s.tools]}>
+        <Field
+          placeholder="Search name, phone or amount"
           value={query}
           onChangeText={setQuery}
           autoCorrect={false}
+          left={<Search size={18} color={colors.textSoft} />}
+          style={s.search}
         />
-      </View>
-
-      {/* Filter chips */}
-      <View style={s.chipsWrap}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={s.chipsScroll}
           contentContainerStyle={s.chips}
+          keyboardShouldPersistTaps="handled"
         >
           {FILTERS.map(f => (
-            <TouchableOpacity
-              key={f.id}
-              style={[s.chip, filter === f.id && s.chipActive]}
-              onPress={() => setFilter(f.id)}
-              activeOpacity={0.8}
-            >
-              <Text style={[s.chipText, filter === f.id && s.chipTextActive]}>{f.label}</Text>
-            </TouchableOpacity>
+            <Chip key={f.id} label={f.label} active={filter === f.id} onPress={() => setFilter(f.id)} />
           ))}
         </ScrollView>
       </View>
 
       {loading ? (
-        <View style={s.center}><ActivityIndicator size="large" color="#4F46E5" /></View>
+        <View style={ui.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : hasError ? (
-        <ErrorState title="Couldn’t load transactions" sub="Pull down to refresh or try again." onRetry={() => load(1)} />
+        <ErrorState title="Couldn’t load transactions" sub="Check your internet, then try again." onRetry={() => load(1)} />
       ) : filteredTxs.length === 0 ? (
         <EmptyState
           icon={ArrowLeftRight}
@@ -209,99 +172,64 @@ export default function TransactionsScreen() {
           keyExtractor={tx => String(tx.id)}
           renderItem={renderItem}
           renderSectionHeader={({ section: { title } }) => (
-            <View style={s.sectionHeader}>
-              <Text style={s.sectionTitle}>{title}</Text>
-            </View>
+            <View style={s.dayRow}><Text style={s.day}>{title}</Text></View>
           )}
-          contentContainerStyle={s.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#4F46E5" />}
+          contentContainerStyle={[ui.column, s.list]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
           onEndReached={loadMore}
           onEndReachedThreshold={0.3}
           ListFooterComponent={loadingMore
-            ? <View style={{ paddingVertical: 16, alignItems: 'center' }}><ActivityIndicator color="#4F46E5" /></View>
+            ? <View style={s.more}><ActivityIndicator color={colors.primary} /></View>
             : null}
         />
       )}
 
-      {/* ── Transaction detail bottom sheet ── */}
+      {/* ── Transaction details ── */}
       <Modal
         visible={!!selectedTx}
         animationType="slide"
         transparent
         onRequestClose={() => setSelectedTx(null)}
       >
-        <View style={d.overlay}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setSelectedTx(null)} />
-          {tx && cfg && (
-            <View style={[d.sheet, { paddingBottom: insets.bottom + 24 }]}>
+        <View style={ui.overlay}>
+          <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={() => setSelectedTx(null)} accessibilityLabel="Close details" />
+          {tx && (
+            <View style={[ui.sheet, { paddingBottom: insets.bottom + 16 }]}>
+              <SheetHeader title={TYPE_LABEL[tx.kind]} onClose={() => setSelectedTx(null)} />
+              <ScrollView style={ui.sheetScroll} showsVerticalScrollIndicator={false}>
+                <Text style={[s.amount, !isSend && { color: colors.good }]}>
+                  {isSend ? '-' : '+'}{money(tx.shownAmount)} <Text style={s.amountCcy}>{tx.shownCurrency}</Text>
+                </Text>
+                <Text style={[ui.hint, s.date]}>{date}</Text>
 
-              {/* Header */}
-              <View style={d.sheetHeader}>
-                <View style={[d.typeIcon, { backgroundColor: cfg.bg }]}>
-                  {(() => { const Icon = cfg.icon; return <Icon size={22} color={cfg.color} /> })()}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={d.typeLabel}>{cfg.label}</Text>
-                  <Text style={d.dateText}>{date}</Text>
-                </View>
-                <TouchableOpacity onPress={() => setSelectedTx(null)} style={d.closeBtn}>
-                  <X size={18} color="#6B7280" />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView showsVerticalScrollIndicator={false}>
-                {/* Amount hero */}
-                <View style={d.amountHero}>
-                  <Text style={[d.heroAmount, { color: isSend ? '#DC2626' : '#16A34A' }]}>
-                    {isSend ? '-' : '+'}{Number(tx.shownAmount).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    {' '}<Text style={d.heroCcy}>{tx.shownCurrency}</Text>
-                  </Text>
-                  {isSend && tx.received_amount != null && tx.recv_currency && tx.recv_currency !== (tx.send_currency ?? tx.currency) && (
-                    <Text style={d.heroReceived}>
-                      Recipient got {Number(tx.received_amount).toLocaleString(undefined, { maximumFractionDigits: 2 })} {tx.recv_currency}
-                    </Text>
-                  )}
-                </View>
-
-                {/* Details */}
-                <View style={d.detailCard}>
-                  <DetailRow label={isSend ? 'Recipient' : 'Sender'} value={isSend ? tx.recipient_name || tx.to_phone : tx.from_phone} />
-                  <DetailRow label="Phone"      value={isSend ? tx.to_phone : tx.from_phone} />
-                  <DetailRow label="Fee"        value={isSend && tx.fee != null ? `${Number(tx.fee).toFixed(2)} ${tx.send_currency ?? tx.currency}` : null} />
-                  <DetailRow label="Rate"       value={tx.exchange_rate != null ? `1 ${tx.send_currency ?? tx.currency} = ${tx.exchange_rate} ${tx.recv_currency}` : null} />
-                  <DetailRow
+                <Card>
+                  <Row
+                    first
                     label="Status"
-                    value={tx.status}
-                    valueStyle={{ textTransform: 'capitalize', color: statusColor, fontWeight: '700' }}
+                    value={tx.status?.replace(/_/g, ' ')}
+                    color={STATUS_COLOR[tx.status] ?? colors.warn}
+                    valueStyle={s.status}
                   />
-                  <DetailRow label="Reference"  value={tx.transaction_ref ? tx.transaction_ref.slice(0, 20) + '…' : null} />
-                  <DetailRow label="Description" value={tx.description} />
-                </View>
+                  {isSend
+                    ? <Row label="Recipient" value={tx.recipient_name || tx.to_phone} sub={tx.recipient_name ? tx.to_phone : null} />
+                    : <Row label="Sender" value={tx.from_phone} />}
+                  {isSend && tx.received_amount != null && tx.recv_currency && tx.recv_currency !== ccy && (
+                    <Row label="They got" value={`${money(tx.received_amount)} ${tx.recv_currency}`} />
+                  )}
+                  <Row label="Fee" value={isSend && tx.fee != null ? `${Number(tx.fee).toFixed(2)} ${ccy}` : null} />
+                  <Row label="Rate" value={tx.exchange_rate != null && tx.recv_currency !== ccy ? `1 ${ccy} = ${tx.exchange_rate} ${tx.recv_currency}` : null} />
+                  <Row label="Description" value={tx.description} />
+                  <Row label="Reference" value={tx.transaction_ref ? tx.transaction_ref.slice(0, 20) + '…' : null} />
+                </Card>
               </ScrollView>
 
-              {/* Action buttons — only for outgoing transfers */}
               {tx.kind === 'send' && (
-                <View style={d.actions}>
-                  <TouchableOpacity
-                    style={d.repeatBtn}
-                    onPress={() => goToSend(tx, true)}
-                    activeOpacity={0.85}
-                  >
-                    <RefreshCw size={16} color="#5A4500" />
-                    <Text style={d.repeatBtnText}>Send same amount</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={d.modifyBtn}
-                    onPress={() => goToSend(tx, false)}
-                    activeOpacity={0.85}
-                  >
-                    <Edit3 size={16} color="#374151" />
-                    <Text style={d.modifyBtnText}>Edit and send</Text>
-                  </TouchableOpacity>
+                <View style={s.actions}>
+                  <Button title="Send same amount" onPress={() => goToSend(tx, true)} />
+                  <Button title="Edit and send" kind="secondary" onPress={() => goToSend(tx, false)} />
                 </View>
               )}
-
             </View>
           )}
         </View>
@@ -311,62 +239,20 @@ export default function TransactionsScreen() {
 }
 
 const s = StyleSheet.create({
-  container:  { flex: 1, backgroundColor: '#F9FAFB' },
-  topBar:     { paddingHorizontal: 20, paddingVertical: 16 },
-  title:      { fontSize: 22, fontWeight: '700', color: '#111827' },
-  sectionHeader:{ paddingHorizontal: 20, paddingVertical: 8, backgroundColor: '#F9FAFB' },
-  sectionTitle: { fontSize: 13, fontWeight: '700', color: '#6B7280' },
-  searchWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, marginHorizontal: 20, marginBottom: 12, paddingHorizontal: 14, borderWidth: 1.5, borderColor: '#E5E7EB' },
-  searchInput:{ flex: 1, paddingVertical: 12, paddingHorizontal: 10, fontSize: 15, color: '#111827' },
-  chipsWrap:  { marginBottom: 12 },
-  chips:      { flexDirection: 'row', gap: 8, paddingHorizontal: 20 },
-  chip:       { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1.5, borderColor: '#E5E7EB' },
-  chipActive: { backgroundColor: '#4F46E5', borderColor: '#4F46E5' },
-  chipText:   { fontSize: 13, fontWeight: '600', color: '#374151' },
-  chipTextActive: { color: '#fff' },
-  list:       { paddingHorizontal: 20, paddingBottom: 24 },
-  divider:    { height: 1, backgroundColor: '#F9FAFB' },
-  center:     { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyTitle: { fontSize: 18, fontWeight: '600', color: '#6B7280' },
-  emptySub:   { fontSize: 13, color: '#6B7280', marginTop: 4 },
-  emptyCta:   { marginTop: 18, backgroundColor: '#EEF2FF', paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12 },
-  emptyCtaText:{ fontSize: 14, fontWeight: '700', color: '#4F46E5' },
-})
-
-const d = StyleSheet.create({
-  overlay:    { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet:      {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    paddingHorizontal: 24, paddingTop: 20,
-    maxHeight: '85%',
-  },
-
-  sheetHeader:{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 18 },
-  typeIcon:   { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  typeLabel:  { fontSize: 17, fontWeight: '700', color: '#111' },
-  dateText:   { fontSize: 13, color: '#6B7280', marginTop: 2 },
-  closeBtn:   { width: 32, height: 32, borderRadius: 16, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
-
-  amountHero: { alignItems: 'center', paddingVertical: 20 },
-  heroAmount: { fontSize: 36, fontWeight: '800' },
-  heroCcy:    { fontSize: 20, fontWeight: '600' },
-  heroReceived:{ fontSize: 13, color: '#6B7280', marginTop: 6 },
-
-  detailCard: { backgroundColor: '#F9FAFB', borderRadius: 16, paddingHorizontal: 16, marginBottom: 20 },
-  row:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  label:      { fontSize: 13, color: '#6B7280', fontWeight: '500' },
-  value:      { fontSize: 14, fontWeight: '600', color: '#111', maxWidth: '60%', textAlign: 'right' },
-
-  actions:    { gap: 10, marginTop: 4 },
-  repeatBtn:  {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: '#F5C842', borderRadius: 28, paddingVertical: 16,
-  },
-  repeatBtnText: { fontSize: 16, fontWeight: '700', color: '#5A4500' },
-  modifyBtn:  {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: '#F3F4F6', borderRadius: 28, paddingVertical: 16,
-  },
-  modifyBtnText: { fontSize: 16, fontWeight: '600', color: '#374151' },
+  tools:       { paddingTop: 16 },
+  search:      { marginBottom: 12 },
+  chipsScroll: { flexGrow: 0, marginHorizontal: -20 },
+  chips:       { gap: 8, paddingHorizontal: 20 },
+  list:        { paddingBottom: 24 },
+  dayRow:      { backgroundColor: colors.page, paddingTop: 20, paddingBottom: 8 },
+  day:         { fontSize: 14, fontWeight: '600', color: colors.textSoft },
+  item:        { backgroundColor: colors.card, paddingHorizontal: 16, borderWidth: 1, borderTopWidth: 0, borderColor: colors.line },
+  itemFirst:   { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  itemLast:    { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  more:        { paddingVertical: 16, alignItems: 'center' },
+  amount:      { fontSize: 32, fontWeight: '700', color: colors.text, textAlign: 'center', marginTop: 8, fontVariant: ['tabular-nums'] },
+  amountCcy:   { fontSize: 18, fontWeight: '600' },
+  date:        { textAlign: 'center', marginTop: 4, marginBottom: 20 },
+  status:      { textTransform: 'capitalize', fontWeight: '700' },
+  actions:     { gap: 10, paddingHorizontal: 20, paddingTop: 16 },
 })
