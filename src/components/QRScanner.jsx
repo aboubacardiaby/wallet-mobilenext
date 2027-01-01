@@ -1,6 +1,9 @@
+// Fills its parent with the camera and calls onScan once with the first QR code it sees.
 import { useEffect, useRef } from 'react'
 import { View, Text, TouchableOpacity, StyleSheet, Linking, Platform } from 'react-native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
+import { Camera } from 'lucide-react-native'
+import { colors } from '../theme/colors'
 
 // expo-camera 15 still reads the old prop names in the browser. Phones use the new ones.
 const webProps = (onScan) => Platform.OS === 'web' ? {
@@ -9,8 +12,8 @@ const webProps = (onScan) => Platform.OS === 'web' ? {
   onBarCodeScanned: ({ nativeEvent }) => onScan(nativeEvent),
 } : {}
 
-// Shows the camera and calls onScan once with the text of the first QR code it sees.
-export default function QRScanner({ onScan, onClose }) {
+// `active` turns the camera off while a result is shown or another page is open.
+export default function QRScanner({ onScan, active = true }) {
   const [permission, requestPermission] = useCameraPermissions()
   const done = useRef(false)
 
@@ -20,6 +23,9 @@ export default function QRScanner({ onScan, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!permission])
 
+  // Each time the camera comes back it may read one new code.
+  useEffect(() => { if (active) done.current = false }, [active])
+
   const handleScan = ({ data }) => {
     if (done.current || !data) return
     done.current = true
@@ -28,45 +34,68 @@ export default function QRScanner({ onScan, onClose }) {
 
   const blocked = permission && !permission.granted && !permission.canAskAgain
 
+  if (permission && !permission.granted) {
+    return (
+      <View style={[StyleSheet.absoluteFill, s.message]}>
+        <Camera size={48} color={colors.onDark} strokeWidth={1.5} />
+        <Text style={s.text}>Allow the camera to scan a QR code.</Text>
+        {/* After a refusal the phone no longer asks, so only its settings can change it. */}
+        {blocked && Platform.OS === 'web'
+          ? <Text style={s.text}>Turn it on in your browser settings.</Text>
+          : (
+            <TouchableOpacity style={s.btn} onPress={blocked ? () => Linking.openSettings() : requestPermission} activeOpacity={0.8} accessibilityRole="button">
+              <Text style={s.btnText}>{blocked ? 'Open settings' : 'Allow camera'}</Text>
+            </TouchableOpacity>
+          )}
+      </View>
+    )
+  }
+
   return (
-    <View style={s.wrap}>
-      {permission?.granted ? (
-        <View style={s.box}>
-          <CameraView
-            style={StyleSheet.absoluteFill}
-            facing="back"
-            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={handleScan}
-            {...webProps(handleScan)}
-          />
-          <View style={s.frame} pointerEvents="none" />
+    <View style={StyleSheet.absoluteFill}>
+      {permission?.granted && active && (
+        <CameraView
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={handleScan}
+          {...webProps(handleScan)}
+        />
+      )}
+      {/* Dark around the frame, clear inside it. */}
+      <View style={[StyleSheet.absoluteFill, s.noTouch]}>
+        <View style={[s.shade, s.flex]} />
+        <View style={s.middle}>
+          <View style={[s.shade, s.flex]} />
+          <View style={s.frame}>
+            <View style={[s.corner, s.tl]} /><View style={[s.corner, s.tr]} />
+            <View style={[s.corner, s.bl]} /><View style={[s.corner, s.br]} />
+          </View>
+          <View style={[s.shade, s.flex]} />
         </View>
-      ) : permission ? (
-        <View style={[s.box, s.message]}>
-          <Text style={s.text}>Allow the camera to scan a QR code.</Text>
-          {/* After a refusal the phone no longer asks, so only its settings can change it. */}
-          {blocked && Platform.OS === 'web'
-            ? <Text style={s.text}>Turn it on in your browser settings.</Text>
-            : (
-              <TouchableOpacity onPress={blocked ? () => Linking.openSettings() : requestPermission}>
-                <Text style={s.link}>{blocked ? 'Open settings' : 'Allow camera'}</Text>
-              </TouchableOpacity>
-            )}
+        <View style={[s.shade, s.below]}>
+          <Text style={s.text}>Point at a Kalipeh QR code</Text>
         </View>
-      ) : <View style={s.box} />}
-      <TouchableOpacity onPress={onClose} style={s.close}>
-        <Text style={s.link}>Close camera</Text>
-      </TouchableOpacity>
+      </View>
     </View>
   )
 }
 
+const FRAME = 250
 const s = StyleSheet.create({
-  wrap:    { width: '100%' },
-  box:     { width: '100%', height: 280, borderRadius: 14, overflow: 'hidden', backgroundColor: '#111827', alignItems: 'center', justifyContent: 'center' },
-  frame:   { width: 180, height: 180, borderWidth: 3, borderColor: '#fff', borderRadius: 20 },
-  message: { backgroundColor: '#F3F4F6', padding: 20, gap: 12 },
-  text:    { fontSize: 14, color: '#374151', textAlign: 'center' },
-  close:   { alignItems: 'center', paddingTop: 12 },
-  link:    { fontSize: 14, fontWeight: '700', color: '#6D2FE0' },
+  flex:    { flex: 1 },
+  noTouch: { pointerEvents: 'none' },
+  shade:   { backgroundColor: 'rgba(20,8,60,0.62)' },
+  middle:  { flexDirection: 'row', height: FRAME },
+  below:   { flex: 1.5, alignItems: 'center', paddingTop: 24 },
+  frame:   { width: FRAME, height: FRAME },
+  corner:  { position: 'absolute', width: 44, height: 44, borderColor: colors.onDark },
+  tl:      { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 20 },
+  tr:      { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 20 },
+  bl:      { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 20 },
+  br:      { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 20 },
+  message: { alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32, paddingBottom: 140 },
+  text:    { fontSize: 16, lineHeight: 22, color: colors.onDark, textAlign: 'center' },
+  btn:     { minHeight: 48, paddingHorizontal: 28, borderRadius: 24, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  btnText: { fontSize: 16, fontWeight: '600', color: colors.primary },
 })

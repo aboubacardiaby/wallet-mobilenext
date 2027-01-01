@@ -20,6 +20,7 @@ import Spinner from '../components/Spinner'
 import TransactionItem from '../components/TransactionItem'
 import PurpleGlow from '../components/PurpleGlow'
 import Avatar from '../components/Avatar'
+import ScanTab from '../components/ScanTab'
 import Keypad from '../components/Keypad'
 import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
@@ -106,6 +107,7 @@ const TYPE_BADGE = {
 const NAV_TABS = [
   { label: 'Home',     icon: Home,           screen: 'Dashboard' },
   { label: 'History',  icon: ArrowLeftRight, screen: 'Transactions' },
+  { screen: 'QR' }, // the round button in the middle
   { label: 'Exchange', icon: TrendingUp,     screen: 'Exchange' },
   { label: 'Profile',  icon: Avatar,         screen: 'Profile' },
 ]
@@ -1402,7 +1404,9 @@ export default function SendMoneyScreen() {
 
       {/* ── Bottom bar, same look as the main tabs ── */}
       <View style={[s.nav, { paddingBottom: insets.bottom + 6 }]}>
-        {NAV_TABS.map(({ label, icon: Icon, screen }) => (
+        {NAV_TABS.map(({ label, icon: Icon, screen }) => screen === 'QR' ? (
+          <ScanTab key={screen} onPress={() => navigation.navigate('QR', { tab: 'pay' })} />
+        ) : (
           <TouchableOpacity
             key={screen}
             style={s.navTab}

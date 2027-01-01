@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 
 import { useAuth } from '../context/AuthContext'
 import Avatar from '../components/Avatar'
+import ScanTab from '../components/ScanTab'
 import { colors } from '../theme/colors'
 
 // Auth screens
@@ -42,7 +43,10 @@ import DeviceManagerScreen  from '../screens/DeviceManagerScreen'
 const Stack = createNativeStackNavigator()
 const Tab   = createBottomTabNavigator()
 
-function MainTabs() {
+// The scan button opens the full QR page, so this tab itself is never shown.
+const NoScreen = () => null
+
+function MainTabs({ navigation }) {
   const { bottom } = useSafeAreaInsets()
   return (
     <Tab.Navigator
@@ -64,6 +68,8 @@ function MainTabs() {
         options={{ tabBarLabel: 'Home', tabBarAccessibilityLabel: 'Home tab', tabBarIcon: ({ color, size }) => <Home size={size} color={color} /> }} />
       <Tab.Screen name="Transactions" component={TransactionsScreen}
         options={{ tabBarLabel: 'History', tabBarAccessibilityLabel: 'History tab', tabBarIcon: ({ color, size }) => <ArrowLeftRight size={size} color={color} /> }} />
+      <Tab.Screen name="ScanTab" component={NoScreen}
+        options={{ tabBarButton: () => <ScanTab onPress={() => navigation.navigate('QR', { tab: 'pay' })} /> }} />
       <Tab.Screen name="Exchange" component={ExchangeScreen}
         options={{ tabBarLabel: 'Exchange', tabBarAccessibilityLabel: 'Exchange rates tab', tabBarIcon: ({ color, size }) => <TrendingUp size={size} color={color} /> }} />
       {/* Opened with the bell on Home, so it has no button in the bar. */}
