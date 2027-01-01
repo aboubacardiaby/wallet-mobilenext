@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import QRCode from 'react-native-qrcode-svg'
 import { Camera, QrCode } from 'lucide-react-native'
@@ -15,7 +15,7 @@ import { colors } from '../theme/colors'
 export default function QRScreen() {
   const navigation = useNavigation()
   const { user } = useAuth()
-  const [tab, setTab] = useState('receive')
+  const [tab, setTab] = useState(useRoute().params?.tab || 'receive')
   const [amount, setAmount] = useState('')
   const [qrPayload, setQrPayload] = useState(null)
   const [scanData, setScanData] = useState('')

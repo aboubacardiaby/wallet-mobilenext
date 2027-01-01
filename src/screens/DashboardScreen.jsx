@@ -1,15 +1,14 @@
 import { useState, useEffect } from 'react'
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  ScrollView, RefreshControl, Alert,
+  ScrollView, RefreshControl, Alert, Modal, Pressable,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import {
-  Send, ArrowDownToLine, Banknote, Plus,
-  Eye, EyeOff, TrendingUp, QrCode,
-  Bell, ArrowUpRight, ArrowDownLeft, HelpCircle,
+  Send, ArrowDownToLine, ArrowLeftRight, Banknote, Plus, LayoutGrid, QrCode, ScanLine,
+  Bell, ArrowUpRight, ArrowDownLeft, HelpCircle, Users,
 } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
@@ -17,29 +16,24 @@ import TransactionItem from '../components/TransactionItem'
 import Skeleton from '../components/Skeleton'
 import EmptyState from '../components/EmptyState'
 import PurpleGlow from '../components/PurpleGlow'
+import { TopUpArt } from '../components/WelcomeArt'
+import { MenuRow, SheetHeader } from '../components/ui'
 import { colors } from '../theme/colors'
 
-// In the header. The first one is the main action, so only it is filled.
 const MAIN_ACTIONS = [
-  { label: 'Send',    icon: ArrowUpRight,  screen: 'SendMoney', filled: true },
-  { label: 'Request', icon: ArrowDownLeft, screen: 'RequestMoney' },
-  { label: 'Top up',  icon: Plus,          screen: 'TopUp' },
-  { label: 'QR Code', icon: QrCode,        screen: 'QR' },
+  { label: 'Send',     icon: ArrowUpRight,   screen: 'SendMoney' },
+  { label: 'Request',  icon: ArrowDownLeft,  screen: 'RequestMoney' },
+  { label: 'Exchange', icon: ArrowLeftRight, screen: 'Exchange' },
 ]
 
-// On the white card under the header.
-const QUICK_ACTIONS = [
-  { label: 'Cash In',  icon: ArrowDownToLine, screen: 'CashIn' },
-  { label: 'Cash Out', icon: Banknote,        screen: 'CashOut' },
-  { label: 'Exchange', icon: TrendingUp,      screen: 'Exchange' },
+// Behind the "More" button.
+const MORE_ACTIONS = [
+  { label: 'Top up',     sub: 'Add money to your wallet', icon: Plus,            screen: 'TopUp' },
+  { label: 'Cash In',    sub: 'Give cash to an agent',    icon: ArrowDownToLine, screen: 'CashIn' },
+  { label: 'Cash Out',   sub: 'Collect cash',             icon: Banknote,        screen: 'CashOut' },
+  { label: 'My QR',      sub: 'Let others scan to pay you', icon: QrCode,        screen: 'QR' },
+  { label: 'Recipients', sub: 'People you send to',       icon: Users,           screen: 'Recipients' },
 ]
-
-function getGreeting() {
-  const h = new Date().getHours()
-  if (h < 12) return 'Good morning'
-  if (h < 18) return 'Good afternoon'
-  return 'Good evening'
-}
 
 function formatTime(d) {
   if (!d) return ''
@@ -58,6 +52,7 @@ export default function DashboardScreen() {
   const [loadingWallet, setLoadingWallet] = useState(true)
   const [loadingTxs, setLoadingTxs]   = useState(true)
   const [hideBalance, setHideBalance] = useState(false)
+  const [moreOpen, setMoreOpen]       = useState(false)
   const [ticker, setTicker]           = useState(null)
   const [tickerAt, setTickerAt]       = useState(null)
   const [refreshing, setRefreshing]   = useState(false)
@@ -103,17 +98,21 @@ export default function DashboardScreen() {
     return unsubscribe
   }, [navigation])
 
-  const initials = user?.full_name
-    ? user.full_name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
-    : (user?.email?.[0] || 'U').toUpperCase()
-
   const firstName = user?.full_name?.split(' ')[0] || user?.phone_number || 'there'
 
   const balance = Number(wallet?.balance ?? 0)
   const balanceDisplay = hideBalance
     ? '••••••'
     : !wallet ? '—'
-    : balance.toLocaleString(undefined, { maximumFractionDigits: 2 })
+    : balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  // The cents are drawn softer than the whole number.
+  const centsAt = /^.*\d\D\d\d$/.test(balanceDisplay) ? balanceDisplay.length - 2 : balanceDisplay.length
+
+  const open = (screen) => { setMoreOpen(false); navigation.navigate(screen) }
+  const showHelp = () => {
+    setMoreOpen(false)
+    Alert.alert('Help & Support', 'Our help center and FAQs are coming soon. For urgent issues, contact your support team.')
+  }
 
   const pendingTxs = txs.filter(t => PENDING_STATUS.has(t.status))
   const recentTxs  = txs.filter(t => !PENDING_STATUS.has(t.status))
@@ -134,18 +133,18 @@ export default function DashboardScreen() {
         <View style={s.column}>
           <View style={s.topRow}>
             <View style={s.hello}>
-              <Text style={s.greeting}>{getGreeting()}</Text>
-              <Text style={s.userName} numberOfLines={1}>{firstName}</Text>
+              <Text style={s.greeting} numberOfLines={1}>Hey {firstName}!</Text>
+              <Text style={s.userName} numberOfLines={1}>Welcome back!</Text>
             </View>
             <View style={s.topActions}>
               <TouchableOpacity
                 style={s.iconBtn}
-                onPress={() => Alert.alert('Help & Support', 'Our help center and FAQs are coming soon. For urgent issues, contact your support team.')}
+                onPress={() => navigation.navigate('QR', { tab: 'pay' })}
                 activeOpacity={0.7}
-                accessibilityLabel="Help and support"
+                accessibilityLabel="Scan a QR code"
                 accessibilityRole="button"
               >
-                <HelpCircle size={22} color={colors.onDark} />
+                <ScanLine size={22} color={colors.onDark} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={s.iconBtn}
@@ -156,35 +155,12 @@ export default function DashboardScreen() {
               >
                 <Bell size={22} color={colors.onDark} />
               </TouchableOpacity>
-              <TouchableOpacity
-                style={s.avatarBtn}
-                onPress={() => navigation.navigate('Profile')}
-                activeOpacity={0.8}
-                accessibilityLabel="Profile"
-                accessibilityRole="button"
-              >
-                <Text style={s.avatarText}>{initials}</Text>
-              </TouchableOpacity>
             </View>
           </View>
 
-          <View style={s.balanceLabelRow}>
-            <Text style={s.balanceLabel}>
-              {user?.user_type === 'sender' ? 'Diaspora wallet' : 'Available balance'}
-            </Text>
-            <TouchableOpacity
-              style={s.eyeBtn}
-              onPress={() => setHideBalance(h => !h)}
-              activeOpacity={0.7}
-              accessibilityLabel={hideBalance ? 'Show balance' : 'Hide balance'}
-              accessibilityRole="button"
-            >
-              {hideBalance
-                ? <EyeOff size={18} color={colors.onDarkSoft} />
-                : <Eye    size={18} color={colors.onDarkSoft} />
-              }
-            </TouchableOpacity>
-          </View>
+          <Text style={s.balanceLabel}>
+            {user?.user_type === 'sender' ? 'Diaspora wallet' : 'Available balance'}{wallet?.currency ? ` - ${wallet.currency}` : ''}
+          </Text>
 
           <View style={s.balanceRow}>
             {loadingWallet
@@ -196,50 +172,38 @@ export default function DashboardScreen() {
                     adjustsFontSizeToFit
                     minimumFontScale={0.6}
                   >
-                    {balanceDisplay}
+                    {balanceDisplay.slice(0, centsAt)}<Text style={s.balanceCents}>{balanceDisplay.slice(centsAt)}</Text>
                   </Text>
-                  <Text style={s.balanceCcy}>{wallet?.currency ?? ''}</Text>
                 </>
             }
           </View>
 
+          <TouchableOpacity style={s.hideBtn} onPress={() => setHideBalance(h => !h)} activeOpacity={0.7} accessibilityRole="button" hitSlop={6}>
+            <Text style={s.hideText}>{hideBalance ? 'Show balance' : 'Hide balance'}</Text>
+          </TouchableOpacity>
+
           <View style={s.mainActions}>
-            {MAIN_ACTIONS.map(({ label, icon: Icon, screen, filled }) => (
-              <TouchableOpacity
-                key={label}
-                style={s.mainItem}
-                onPress={() => navigation.navigate(screen)}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-              >
-                <View style={[s.mainIcon, filled && s.mainIconFilled]}>
-                  <Icon size={24} color={filled ? colors.primary : colors.onDark} />
-                </View>
-                <Text style={s.mainLabel} numberOfLines={1}>{label}</Text>
-              </TouchableOpacity>
+            {MAIN_ACTIONS.map(({ label, icon, screen }) => (
+              <RoundAction key={label} label={label} icon={icon} onPress={() => navigation.navigate(screen)} />
             ))}
+            <RoundAction label="More" icon={LayoutGrid} onPress={() => setMoreOpen(true)} />
           </View>
         </View>
       </View>
 
       <View style={[s.column, s.body]}>
 
-        {/* ── Quick actions ── */}
-        <View style={s.quickRow}>
-          {QUICK_ACTIONS.map(({ label, icon: Icon, screen }) => (
-            <TouchableOpacity
-              key={label}
-              style={s.quickItem}
-              onPress={() => navigation.navigate(screen)}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-            >
-              <View style={s.quickIcon}>
-                <Icon size={20} color={colors.primary} />
-              </View>
-              <Text style={s.quickLabel} numberOfLines={1}>{label}</Text>
+        {/* ── Top up card ── */}
+        <View style={s.promo}>
+          <View style={s.promoText}>
+            <Text style={s.promoTitle}>Top up your wallet</Text>
+            <Text style={s.promoSub}>Add money, then send it home</Text>
+            <TouchableOpacity style={s.promoBtn} onPress={() => navigation.navigate('TopUp')} activeOpacity={0.8} accessibilityRole="button">
+              <Plus size={18} color={colors.onDark} />
+              <Text style={s.promoBtnText}>Top up</Text>
             </TouchableOpacity>
-          ))}
+          </View>
+          <TopUpArt />
         </View>
 
         {/* ── Pending transactions ── */}
@@ -254,7 +218,7 @@ export default function DashboardScreen() {
         {(loadingTxs || txs.length === 0 || recentTxs.length > 0) && (
           <View style={s.section}>
             <View style={s.sectionHeader}>
-              <Text style={s.sectionTitle}>Recent</Text>
+              <Text style={s.sectionTitle}>Last transactions</Text>
               <SeeAll onPress={() => navigation.navigate('Transactions')} />
             </View>
             {loadingTxs
@@ -300,14 +264,37 @@ export default function DashboardScreen() {
         )}
       </View>
 
+      <Modal visible={moreOpen} transparent animationType="slide" onRequestClose={() => setMoreOpen(false)}>
+        <View style={s.overlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setMoreOpen(false)} accessibilityLabel="Close" />
+          <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
+            <SheetHeader title="More" onClose={() => setMoreOpen(false)} />
+            <View style={s.sheetRows}>
+              {MORE_ACTIONS.map(({ label, sub, icon, screen }, i) => (
+                <MenuRow key={label} icon={icon} title={label} sub={sub} first={i === 0} onPress={() => open(screen)} />
+              ))}
+              <MenuRow icon={HelpCircle} title="Help" onPress={showHelp} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
+  )
+}
+
+function RoundAction({ label, icon: Icon, onPress }) {
+  return (
+    <TouchableOpacity style={s.mainItem} onPress={onPress} activeOpacity={0.8} accessibilityRole="button">
+      <View style={s.mainIcon}><Icon size={22} color={colors.onDark} /></View>
+      <Text style={s.mainLabel} numberOfLines={1}>{label}</Text>
+    </TouchableOpacity>
   )
 }
 
 function SeeAll({ onPress }) {
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.7} hitSlop={14} accessibilityRole="button">
-      <Text style={s.seeAll}>See all</Text>
+      <Text style={s.seeAll}>Show all</Text>
     </TouchableOpacity>
   )
 }
@@ -344,36 +331,39 @@ const s = StyleSheet.create({
   column:      { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
 
   // ── Header ───────────────────────────────────────────────────────────────────
-  header:     { backgroundColor: colors.deep, paddingBottom: 64, overflow: 'hidden' },
+  header:     { backgroundColor: colors.deep, paddingBottom: 84, overflow: 'hidden' },
   topRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 24 },
   hello:      { flex: 1, minWidth: 0 },
   greeting:   { fontSize: 13, color: colors.onDarkSoft, marginBottom: 2 },
   userName:   { fontSize: 20, fontWeight: '700', color: colors.onDark },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn:    { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
-  avatarBtn:  { width: 44, height: 44, borderRadius: 22, backgroundColor: '#6A5AE8', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 14, fontWeight: '700', color: colors.onDark },
 
-  balanceLabelRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingLeft: 44 },
-  balanceLabel:      { fontSize: 14, color: colors.onDarkSoft },
-  eyeBtn:            { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  balanceLabel:      { fontSize: 14, color: colors.onDarkSoft, textAlign: 'center', marginTop: 8, marginBottom: 4 },
   balanceRow:        { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, minHeight: 50 },
   balanceAmount:     { fontSize: 40, lineHeight: 50, fontWeight: '700', color: colors.onDark, letterSpacing: -0.8, flexShrink: 1, fontVariant: ['tabular-nums'] },
   balanceAmountLong: { fontSize: 32 },
-  balanceCcy:        { fontSize: 16, fontWeight: '600', color: colors.onDarkSoft },
+  balanceCents:      { color: '#BFA8F5' },
+  hideBtn:           { alignSelf: 'center', minHeight: 36, marginTop: 8, paddingHorizontal: 18, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' },
+  hideText:          { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   mainActions:    { flexDirection: 'row', marginTop: 24 },
   mainItem:       { flex: 1, alignItems: 'center', gap: 8 },
   mainIcon:       { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  mainIconFilled: { backgroundColor: colors.card },
   mainLabel:      { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   // ── Body ─────────────────────────────────────────────────────────────────────
-  body:       { marginTop: -40 },
-  quickRow:   { flexDirection: 'row', paddingVertical: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
-  quickItem:  { flex: 1, alignItems: 'center', gap: 8 },
-  quickIcon:  { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { fontSize: 13, fontWeight: '500', color: colors.text },
+  body:       { marginTop: -56 },
+  sheetRows:    { paddingHorizontal: 20 },
+  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  promoText:    { flex: 1, minWidth: 0, alignItems: 'flex-start' },
+  promoTitle:   { fontSize: 17, fontWeight: '700', color: colors.text },
+  promoSub:     { fontSize: 13, color: colors.textSoft, marginTop: 4, marginBottom: 12 },
+  promoBtn:     { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 14, paddingRight: 20, borderRadius: 22, backgroundColor: colors.primary },
+  promoBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDark },
+
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,10,45,0.5)' },
+  sheet:   { width: '100%', maxWidth: 600, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
 
   section:           { marginTop: 28 },
   sectionHeader:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
