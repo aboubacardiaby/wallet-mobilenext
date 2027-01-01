@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import { Send, ShieldCheck, TrendingUp } from 'lucide-react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import PurpleGlow from '../components/PurpleGlow'
 import { Button, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 
@@ -46,6 +47,7 @@ export default function OnboardingScreen() {
 
   return (
     <View style={[ui.page, { paddingTop: insets.top, paddingBottom: insets.bottom + 24 }]}>
+      <PurpleGlow />
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -57,7 +59,7 @@ export default function OnboardingScreen() {
       >
         {SLIDES.map(({ icon: Icon, title, body }) => (
           <View key={title} style={[s.slide, { width: SCREEN_W }]}>
-            <View style={s.icon}><Icon size={52} color={colors.primary} strokeWidth={1.75} /></View>
+            <View style={s.icon}><Icon size={52} color={colors.onDark} strokeWidth={1.75} /></View>
             <Text style={s.title}>{title}</Text>
             <Text style={s.body}>{body}</Text>
           </View>
@@ -70,7 +72,7 @@ export default function OnboardingScreen() {
       <View style={ui.column}>
         <Button
           title={active === SLIDES.length - 1 ? 'Get started' : 'Skip'}
-          kind={active === SLIDES.length - 1 ? 'primary' : 'secondary'}
+          kind="secondary"
           onPress={finish}
         />
       </View>
@@ -80,10 +82,10 @@ export default function OnboardingScreen() {
 
 const s = StyleSheet.create({
   slide:     { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
-  icon:      { width: 112, height: 112, borderRadius: 32, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 32 },
-  title:     { fontSize: 26, fontWeight: '700', color: colors.text, marginBottom: 10, textAlign: 'center' },
-  body:      { maxWidth: 340, fontSize: 16, lineHeight: 24, color: colors.textSoft, textAlign: 'center' },
+  icon:      { width: 112, height: 112, borderRadius: 32, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', marginBottom: 32 },
+  title:     { fontSize: 26, fontWeight: '700', color: colors.onDark, marginBottom: 10, textAlign: 'center' },
+  body:      { maxWidth: 340, fontSize: 16, lineHeight: 24, color: colors.onDarkSoft, textAlign: 'center' },
   dots:      { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 28 },
-  dot:       { width: 8, height: 8, borderRadius: 4, backgroundColor: '#C3C8D6' },
-  dotActive: { backgroundColor: colors.primary, width: 20 },
+  dot:       { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.4)' },
+  dotActive: { backgroundColor: colors.onDark, width: 20 },
 })

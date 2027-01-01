@@ -17,6 +17,7 @@ import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 import TransactionItem from '../components/TransactionItem'
+import PurpleGlow from '../components/PurpleGlow'
 import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
 import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
@@ -655,6 +656,7 @@ export default function SendMoneyScreen() {
     return (
       <ScrollView style={s.page} contentContainerStyle={s.receiptContent} showsVerticalScrollIndicator={false}>
         <View style={[s.receiptHeader, { paddingTop: insets.top + 32 }]}>
+          <PurpleGlow />
           <View style={s.receiptCheck}>
             <Check size={30} color={colors.onDark} strokeWidth={3} />
           </View>
@@ -809,6 +811,7 @@ export default function SendMoneyScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+          <PurpleGlow />
           <View style={[s.column, s.headerRow]}>
             <TouchableOpacity
               style={s.backBtn}
@@ -1397,7 +1400,7 @@ const s = StyleSheet.create({
   iconBtn:     { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
   // ── Header ───────────────────────────────────────────────────────────────────
-  header:        { backgroundColor: colors.navy, paddingBottom: 12 },
+  header:        { backgroundColor: colors.deep, paddingBottom: 12, overflow: 'hidden' },
   headerRow:     { flexDirection: 'row', alignItems: 'center', gap: 4 },
   backBtn:       { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' },
   title:         { flex: 1, fontSize: 20, fontWeight: '700', color: colors.onDark },
@@ -1509,7 +1512,7 @@ const s = StyleSheet.create({
   // ── Receipt ──────────────────────────────────────────────────────────────────
   receiptContent: { paddingBottom: 32, gap: 20 },
   receiptBody:    { gap: 12 },
-  receiptHeader:  { alignItems: 'center', backgroundColor: colors.navy, paddingHorizontal: 20, paddingBottom: 28 },
+  receiptHeader:  { alignItems: 'center', overflow: 'hidden', backgroundColor: colors.deep, paddingHorizontal: 20, paddingBottom: 28 },
   receiptCheck:   { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.good, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   receiptTitle:   { fontSize: 15, color: colors.onDarkSoft },
   receiptAmount:  { fontSize: 34, lineHeight: 46, fontWeight: '700', color: colors.onDark, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },

@@ -7,7 +7,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import { ArrowLeft, ChevronRight, Eye, EyeOff, X } from 'lucide-react-native'
+import { StatusBar } from 'expo-status-bar'
 import Spinner from './Spinner'
+import PurpleGlow from './PurpleGlow'
 import { colors } from '../theme/colors'
 
 // Each field draws its own focus border, so the browser's black box is not needed.
@@ -18,6 +20,7 @@ export function Header({ title, back = true, onBack, right }) {
   const navigation = useNavigation()
   return (
     <View style={[ui.header, { paddingTop: top + 12 }]}>
+      <PurpleGlow />
       <View style={[ui.column, ui.headerRow]}>
         {back && (
           <TouchableOpacity
@@ -61,6 +64,7 @@ export function AuthPage({ icon: Icon, title, sub, children }) {
   const { top, bottom } = useSafeAreaInsets()
   return (
     <KeyboardAvoidingView style={ui.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={[ui.auth, { paddingTop: top + 32, paddingBottom: bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
@@ -285,7 +289,7 @@ export const ui = StyleSheet.create({
   // Keeps lines readable when the app is open in a wide browser window.
   column: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
 
-  header:      { backgroundColor: colors.navy, paddingBottom: 12 },
+  header:      { backgroundColor: colors.deep, paddingBottom: 12, overflow: 'hidden' },
   headerRow:   { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
   headerTitle: { flex: 1, fontSize: 20, fontWeight: '700', color: colors.onDark },
   backBtn:     { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' },

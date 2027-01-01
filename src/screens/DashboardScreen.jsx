@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext'
 import TransactionItem from '../components/TransactionItem'
 import Skeleton from '../components/Skeleton'
 import EmptyState from '../components/EmptyState'
+import PurpleGlow from '../components/PurpleGlow'
 import { colors } from '../theme/colors'
 
 // The first one is the main action, so only it is filled.
@@ -128,6 +129,7 @@ export default function DashboardScreen() {
 
       {/* ── Dark header ── */}
       <View style={[s.header, { paddingTop: insets.top + 16 }]}>
+        <PurpleGlow />
         <View style={s.column}>
           <View style={s.topRow}>
             <View style={s.hello}>
@@ -209,8 +211,8 @@ export default function DashboardScreen() {
                 activeOpacity={0.8}
                 accessibilityRole="button"
               >
-                <Icon size={18} color={colors.onDark} />
-                <Text style={s.mainBtnText} numberOfLines={1}>{label}</Text>
+                <Icon size={18} color={filled ? colors.primary : colors.onDark} />
+                <Text style={[s.mainBtnText, filled && s.mainBtnTextFilled]} numberOfLines={1}>{label}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -339,14 +341,14 @@ const s = StyleSheet.create({
   column:      { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
 
   // ── Header ───────────────────────────────────────────────────────────────────
-  header:     { backgroundColor: colors.navy, paddingBottom: 24 },
+  header:     { backgroundColor: colors.deep, paddingBottom: 24, overflow: 'hidden' },
   topRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 24 },
   hello:      { flex: 1, minWidth: 0 },
   greeting:   { fontSize: 13, color: colors.onDarkSoft, marginBottom: 2 },
   userName:   { fontSize: 20, fontWeight: '700', color: colors.onDark },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   iconBtn:    { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  avatarBtn:  { width: 44, height: 44, marginLeft: 4, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  avatarBtn:  { width: 44, height: 44, marginLeft: 4, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 14, fontWeight: '700', color: colors.onDark },
 
   balanceLabelRow:   { flexDirection: 'row', alignItems: 'center' },
@@ -359,7 +361,8 @@ const s = StyleSheet.create({
 
   mainActions:   { flexDirection: 'row', gap: 10, marginTop: 20 },
   mainBtn:       { flex: 1, height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.12)' },
-  mainBtnFilled: { backgroundColor: colors.primary },
+  mainBtnFilled: { backgroundColor: colors.card },
+  mainBtnTextFilled: { color: colors.primary },
   mainBtnText:   { fontSize: 15, fontWeight: '600', color: colors.onDark },
 
   // ── Body ─────────────────────────────────────────────────────────────────────
