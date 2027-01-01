@@ -1,14 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  ScrollView, RefreshControl, Modal, Pressable,
+  Animated, Platform, RefreshControl, Modal, Pressable,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import {
   Send, ArrowDownToLine, ArrowLeftRight, Banknote, Plus, LayoutGrid, QrCode, ScanLine,
-  Bell, ArrowUpRight, ArrowDownLeft, HelpCircle, Users,
+  Bell, Eye, EyeOff, ArrowUpRight, ArrowDownLeft, HelpCircle, Users,
 } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
@@ -109,6 +109,17 @@ export default function DashboardScreen() {
     return unsubscribe
   }, [navigation])
 
+  // The small bar with the balance comes in while the big balance goes under it.
+  const scrollY = useRef(new Animated.Value(0)).current
+  const [balanceY, setBalanceY] = useState(100)
+  const [barOn, setBarOn] = useState(false)
+  const barFull = Math.max(25, balanceY + HEADER_TOP - BAR + 44)
+  const barFrom = barFull - 24
+  const onScroll = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+    useNativeDriver: Platform.OS !== 'web',
+    listener: e => setBarOn(e.nativeEvent.contentOffset.y > barFrom + 12),
+  })
+
   const firstName = user?.full_name?.split(' ')[0] || user?.phone_number || 'there'
 
   const balance = Number(wallet?.balance ?? 0)
@@ -129,183 +140,187 @@ export default function DashboardScreen() {
   const pendingTxs = txs.filter(t => PENDING_STATUS.has(t.status))
   const recentTxs  = txs.filter(t => !PENDING_STATUS.has(t.status))
 
+  const eye = <EyeButton hidden={hideBalance} onPress={() => setHideBalance(h => !h)} />
+  const amount = <>{balanceDisplay.slice(0, centsAt)}<Text style={s.balanceCents}>{balanceDisplay.slice(centsAt)}</Text></>
+
   return (
-    <ScrollView
-      style={s.page}
-      contentContainerStyle={s.pageContent}
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
-      }
-    >
+    <View style={s.page}>
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.pageContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
+        }
+      >
 
-      {/* ── Dark header ── */}
-      <View style={[s.header, { paddingTop: insets.top + 16 }]}>
-        <PurpleGlow />
+        {/* ── Dark header ── */}
+        <View style={[s.header, { paddingTop: insets.top + HEADER_TOP }]}>
+          <PurpleGlow />
+          <View style={s.column}>
+            <View style={s.topRow}>
+              <View style={s.hello}>
+                <Text style={s.greeting} numberOfLines={1}>Hey {firstName}!</Text>
+                <Text style={s.userName} numberOfLines={1}>Welcome back!</Text>
+              </View>
+              <TopActions navigation={navigation} />
+            </View>
+
+            <View style={s.balanceTop}>
+              <Text style={s.balanceLabel}>
+                {user?.user_type === 'sender' ? 'Diaspora wallet' : 'Available balance'}{wallet?.currency ? ` - ${wallet.currency}` : ''}
+              </Text>
+              {eye}
+            </View>
+
+            <View style={s.balanceRow} onLayout={e => setBalanceY(e.nativeEvent.layout.y)}>
+              {loadingWallet
+                ? <Skeleton width={200} height={32} color={colors.glass} shimmerColor={colors.glass} />
+                : <>
+                    <Text
+                      style={[s.balanceAmount, balanceDisplay.length > 12 && s.balanceAmountLong]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}
+                    >
+                      {amount}
+                    </Text>
+                  </>
+              }
+            </View>
+
+
+            <View style={s.mainActions}>
+              {MAIN_ACTIONS.map(({ label, icon, screen }) => (
+                <RoundAction key={label} label={label} icon={icon} onPress={() => navigation.navigate(screen)} />
+              ))}
+              <RoundAction label="More" icon={LayoutGrid} onPress={() => setMoreOpen(true)} />
+            </View>
+          </View>
+        </View>
+
         <View style={s.column}>
-          <View style={s.topRow}>
-            <View style={s.hello}>
-              <Text style={s.greeting} numberOfLines={1}>Hey {firstName}!</Text>
-              <Text style={s.userName} numberOfLines={1}>Welcome back!</Text>
-            </View>
-            <View style={s.topActions}>
-              <TouchableOpacity
-                style={s.iconBtn}
-                onPress={() => navigation.navigate('QR', { tab: 'pay' })}
-                activeOpacity={0.7}
-                accessibilityLabel="Scan a QR code"
-                accessibilityRole="button"
-              >
-                <ScanLine size={22} color={colors.onDark} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={s.iconBtn}
-                onPress={() => navigation.navigate('Notifications')}
-                activeOpacity={0.7}
-                accessibilityLabel="Notifications"
-                accessibilityRole="button"
-              >
-                <Bell size={22} color={colors.onDark} />
+
+          {/* ── Top up card: half on the purple, half on the page ── */}
+          <View style={s.promo}>
+            <SoftWhite />
+            <View style={s.promoText}>
+              <Text style={s.promoTitle}>Top up your wallet</Text>
+              <Text style={s.promoSub}>Add money, then send it home</Text>
+              <TouchableOpacity style={s.promoBtn} onPress={() => navigation.navigate('TopUp')} activeOpacity={0.8} accessibilityRole="button">
+                <Plus size={18} color={colors.onDark} />
+                <Text style={s.promoBtnText}>Top up</Text>
               </TouchableOpacity>
             </View>
+            <View><TopUpArt /></View>
           </View>
 
-          <Text style={s.balanceLabel}>
-            {user?.user_type === 'sender' ? 'Diaspora wallet' : 'Available balance'}{wallet?.currency ? ` - ${wallet.currency}` : ''}
-          </Text>
+          {/* ── Someone is waiting for money ── */}
+          {toPay.length > 0 && (
+            <Card style={s.requests}>
+              {toPay.slice(0, 3).map((r, i) => (
+                <MenuRow
+                  key={r.id}
+                  first={i === 0}
+                  icon={ArrowDownLeft}
+                  title={`${r.name || r.phone_number} asks for ${Number(r.amount).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${r.currency}`}
+                  sub="Pay or decline"
+                  onPress={() => navigation.navigate('Notifications')}
+                />
+              ))}
+            </Card>
+          )}
 
-          <View style={s.balanceRow}>
-            {loadingWallet
-              ? <Skeleton width={200} height={32} color={colors.glass} shimmerColor={colors.glass} />
-              : <>
-                  <Text
-                    style={[s.balanceAmount, balanceDisplay.length > 12 && s.balanceAmountLong]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.6}
-                  >
-                    {balanceDisplay.slice(0, centsAt)}<Text style={s.balanceCents}>{balanceDisplay.slice(centsAt)}</Text>
-                  </Text>
-                </>
-            }
-          </View>
-
-          <TouchableOpacity style={s.hideBtn} onPress={() => setHideBalance(h => !h)} activeOpacity={0.7} accessibilityRole="button" hitSlop={6}>
-            <Text style={s.hideText}>{hideBalance ? 'Show balance' : 'Hide balance'}</Text>
-          </TouchableOpacity>
-
-          <View style={s.mainActions}>
-            {MAIN_ACTIONS.map(({ label, icon, screen }) => (
-              <RoundAction key={label} label={label} icon={icon} onPress={() => navigation.navigate(screen)} />
-            ))}
-            <RoundAction label="More" icon={LayoutGrid} onPress={() => setMoreOpen(true)} />
-          </View>
-        </View>
-      </View>
-
-      <View style={s.column}>
-
-        {/* ── Top up card: half on the purple, half on the page ── */}
-        <View style={s.promo}>
-          <SoftWhite />
-          <View style={s.promoText}>
-            <Text style={s.promoTitle}>Top up your wallet</Text>
-            <Text style={s.promoSub}>Add money, then send it home</Text>
-            <TouchableOpacity style={s.promoBtn} onPress={() => navigation.navigate('TopUp')} activeOpacity={0.8} accessibilityRole="button">
-              <Plus size={18} color={colors.onDark} />
-              <Text style={s.promoBtnText}>Top up</Text>
-            </TouchableOpacity>
-          </View>
-          <View><TopUpArt /></View>
-        </View>
-
-        {/* ── Someone is waiting for money ── */}
-        {toPay.length > 0 && (
-          <Card style={s.requests}>
-            {toPay.slice(0, 3).map((r, i) => (
-              <MenuRow
-                key={r.id}
-                first={i === 0}
-                icon={ArrowDownLeft}
-                title={`${r.name || r.phone_number} asks for ${Number(r.amount).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${r.currency}`}
-                sub="Pay or decline"
-                onPress={() => navigation.navigate('Notifications')}
-              />
-            ))}
-          </Card>
-        )}
-
-        {/* ── Pending transactions ── */}
-        {!loadingTxs && pendingTxs.length > 0 && (
-          <View style={s.section}>
-            <Text style={[s.sectionTitle, s.sectionTitleAlone]}>In progress</Text>
-            <TxList txs={pendingTxs} userId={user?.id} />
-          </View>
-        )}
-
-        {/* ── Recent transactions ── */}
-        {(loadingTxs || txs.length === 0 || recentTxs.length > 0) && (
-          <View style={s.section}>
-            <View style={s.sectionHeader}>
-              <Text style={s.sectionTitle}>Last transactions</Text>
-              <SeeAll onPress={() => navigation.navigate('Transactions')} />
+          {/* ── Pending transactions ── */}
+          {!loadingTxs && pendingTxs.length > 0 && (
+            <View style={s.section}>
+              <Text style={[s.sectionTitle, s.sectionTitleAlone]}>In progress</Text>
+              <TxList txs={pendingTxs} userId={user?.id} />
             </View>
-            {loadingTxs
-              ? <View>{[0, 1, 2].map(i => <TxSkeleton key={i} first={i === 0} />)}</View>
-              : txs.length === 0
-                ? <View>
-                    <EmptyState
-                      icon={Send}
-                      title="No transactions yet"
-                      sub="Your transfer history will appear here"
-                      cta="Send your first transfer"
-                      onCta={() => navigation.navigate('SendMoney')}
-                    />
+          )}
+
+          {/* ── Recent transactions ── */}
+          {(loadingTxs || txs.length === 0 || recentTxs.length > 0) && (
+            <View style={s.section}>
+              <View style={s.sectionHeader}>
+                <Text style={s.sectionTitle}>Last transactions</Text>
+                <SeeAll onPress={() => navigation.navigate('Transactions')} />
+              </View>
+              {loadingTxs
+                ? <View>{[0, 1, 2].map(i => <TxSkeleton key={i} first={i === 0} />)}</View>
+                : txs.length === 0
+                  ? <View>
+                      <EmptyState
+                        icon={Send}
+                        title="No transactions yet"
+                        sub="Your transfer history will appear here"
+                        cta="Send your first transfer"
+                        onCta={() => navigation.navigate('SendMoney')}
+                      />
+                    </View>
+                  : <TxList txs={recentTxs} userId={user?.id} />
+              }
+            </View>
+          )}
+
+          {/* ── Exchange rates ── */}
+          {ticker.length > 0 && (
+            <View style={s.section}>
+              <View style={s.sectionHeader}>
+                <Text style={s.sectionTitle}>Exchange rates</Text>
+                <Text style={s.sectionNote}>Updated {formatTime(new Date(fetchedAt * 1000))}</Text>
+              </View>
+              <TouchableOpacity
+                style={s.rates}
+                onPress={() => navigation.navigate('Exchange')}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+              >
+                {ticker.map(({ code, rate }) => (
+                  <View key={code} style={s.rate}>
+                    <Text style={s.rateCode}>1 {code}</Text>
+                    <Text style={s.rateValue}>{formatRate(rate)} <Text style={s.rateUnit}>{home}</Text></Text>
                   </View>
-                : <TxList txs={recentTxs} userId={user?.id} />
-            }
-          </View>
-        )}
-
-        {/* ── Exchange rates ── */}
-        {ticker.length > 0 && (
-          <View style={s.section}>
-            <View style={s.sectionHeader}>
-              <Text style={s.sectionTitle}>Exchange rates</Text>
-              <Text style={s.sectionNote}>Updated {formatTime(new Date(fetchedAt * 1000))}</Text>
+                ))}
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              style={s.rates}
-              onPress={() => navigation.navigate('Exchange')}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-            >
-              {ticker.map(({ code, rate }) => (
-                <View key={code} style={s.rate}>
-                  <Text style={s.rateCode}>1 {code}</Text>
-                  <Text style={s.rateValue}>{formatRate(rate)} <Text style={s.rateUnit}>{home}</Text></Text>
-                </View>
-              ))}
-            </TouchableOpacity>
-          </View>
-        )}
-      </View>
-
-      <Modal visible={moreOpen} transparent animationType="slide" onRequestClose={() => setMoreOpen(false)}>
-        <View style={s.overlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setMoreOpen(false)} accessibilityRole="button" accessibilityLabel="Close" />
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
-            <SheetHeader title="More" onClose={() => setMoreOpen(false)} />
-            <View style={s.sheetRows}>
-              {MORE_ACTIONS.map(({ label, sub, icon, screen }, i) => (
-                <MenuRow key={label} icon={icon} title={label} sub={sub} first={i === 0} onPress={() => open(screen)} />
-              ))}
-              <MenuRow icon={HelpCircle} title="Help" onPress={showHelp} />
-            </View>
-          </View>
+          )}
         </View>
-      </Modal>
-    </ScrollView>
+
+        <Modal visible={moreOpen} transparent animationType="slide" onRequestClose={() => setMoreOpen(false)}>
+          <View style={s.overlay}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setMoreOpen(false)} accessibilityRole="button" accessibilityLabel="Close" />
+            <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
+              <SheetHeader title="More" onClose={() => setMoreOpen(false)} />
+              <View style={s.sheetRows}>
+                {MORE_ACTIONS.map(({ label, sub, icon, screen }, i) => (
+                  <MenuRow key={label} icon={icon} title={label} sub={sub} first={i === 0} onPress={() => open(screen)} />
+                ))}
+                <MenuRow icon={HelpCircle} title="Help" onPress={showHelp} />
+              </View>
+            </View>
+          </View>
+        </Modal>
+      </Animated.ScrollView>
+
+      <Animated.View
+        style={[s.bar, { height: insets.top + BAR, paddingTop: insets.top, pointerEvents: barOn ? 'auto' : 'none', opacity: scrollY.interpolate({ inputRange: [barFrom, barFull], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
+        aria-hidden={!barOn}
+      >
+        <PurpleGlow />
+        <View style={[s.column, s.barRow]}>
+          <View style={s.hello}>
+            <View style={s.barTop}>
+              <Text style={s.barLabel} numberOfLines={1}>Balance{wallet?.currency ? ` - ${wallet.currency}` : ''}</Text>
+              {eye}
+            </View>
+            <Text style={s.barAmount} numberOfLines={1}>{amount}</Text>
+          </View>
+          <TopActions navigation={navigation} />
+        </View>
+      </Animated.View>
+    </View>
   )
 }
 
@@ -323,6 +338,40 @@ function SoftWhite() {
         </Defs>
         <Rect width="100%" height="100%" fill="url(#softWhite)" />
       </Svg>
+    </View>
+  )
+}
+
+function EyeButton({ hidden, onPress }) {
+  const Icon = hidden ? EyeOff : Eye
+  return (
+    <TouchableOpacity style={s.eye} onPress={onPress} hitSlop={10} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={hidden ? 'Show balance' : 'Hide balance'}>
+      <Icon size={18} color={colors.onDarkSoft} />
+    </TouchableOpacity>
+  )
+}
+
+function TopActions({ navigation }) {
+  return (
+    <View style={s.topActions}>
+      <TouchableOpacity
+        style={s.iconBtn}
+        onPress={() => navigation.navigate('QR', { tab: 'pay' })}
+        activeOpacity={0.7}
+        accessibilityLabel="Scan a QR code"
+        accessibilityRole="button"
+      >
+        <ScanLine size={22} color={colors.onDark} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={s.iconBtn}
+        onPress={() => navigation.navigate('Notifications')}
+        activeOpacity={0.7}
+        accessibilityLabel="Notifications"
+        accessibilityRole="button"
+      >
+        <Bell size={22} color={colors.onDark} />
+      </TouchableOpacity>
     </View>
   )
 }
@@ -369,6 +418,8 @@ function TxSkeleton({ first }) {
   )
 }
 
+const HEADER_TOP = 16 // space above the greeting
+const BAR = 64 // height of the small balance bar, without the phone's status bar
 const PROMO_OVER = 52 // how far the Top up card reaches over the purple
 
 const s = StyleSheet.create({
@@ -387,13 +438,14 @@ const s = StyleSheet.create({
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn:    { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
 
-  balanceLabel:      { fontSize: 14, color: colors.onDarkSoft, textAlign: 'center', marginTop: 8, marginBottom: 4 },
+  balanceLabel:      { flexShrink: 1, fontSize: 14, color: colors.onDarkSoft },
+  // The margin is as wide as the eye, so the words stay in the middle above the balance.
+  balanceTop:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 8, marginBottom: 2, paddingLeft: 28 },
+  eye:               { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   balanceRow:        { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, minHeight: 50 },
   balanceAmount:     { fontSize: 40, lineHeight: 50, fontWeight: '700', color: colors.onDark, letterSpacing: -0.8, flexShrink: 1, fontVariant: ['tabular-nums'] },
   balanceAmountLong: { fontSize: 32 },
   balanceCents:      { color: colors.cents },
-  hideBtn:           { alignSelf: 'center', minHeight: 36, marginTop: 8, paddingHorizontal: 18, borderRadius: 18, backgroundColor: colors.glass, justifyContent: 'center' },
-  hideText:          { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   // The first and last circle stand on the page's left and right lines, with equal gaps between.
   // An item is wider than its circle (76 and 60) so a long label fits; the margin takes that back.
@@ -401,6 +453,12 @@ const s = StyleSheet.create({
   mainItem:       { width: 76, alignItems: 'center', gap: 8 },
   mainIcon:       { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center' },
   mainLabel:      { fontSize: 13, fontWeight: '600', color: colors.onDark },
+
+  bar:       { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden', backgroundColor: colors.deep },
+  barRow:    { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  barTop:    { height: 20, flexDirection: 'row', alignItems: 'center' },
+  barLabel:  { flexShrink: 1, fontSize: 13, color: colors.onDarkSoft },
+  barAmount: { fontSize: 20, fontWeight: '700', color: colors.onDark, fontVariant: ['tabular-nums'] },
 
   // ── Body ─────────────────────────────────────────────────────────────────────
   sheetRows:    { paddingHorizontal: SIDE },
