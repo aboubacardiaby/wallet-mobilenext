@@ -1,6 +1,6 @@
 // The purple page used from the phone number to the PIN, so all those steps look the same:
 // title and input in the middle, and `below` with the number pad always in view at the bottom.
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Enter from './Enter'
@@ -28,6 +28,10 @@ export default function PadPage({ bar, right, title, sub, error, busy, onBack, o
     ]
     return () => subs.forEach(s => s?.remove())
   }, [])
+  // Always the newest onKey behind a function that stays the same, so the pad is not drawn again for each digit.
+  const latest = useRef(onKey)
+  latest.current = onKey
+  const press = useCallback(key => latest.current(key), [])
   return (
     <KeyboardAvoidingView style={pad.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <PurpleGlow />
@@ -53,7 +57,7 @@ export default function PadPage({ bar, right, title, sub, error, busy, onBack, o
       </ScrollView>
       <View style={[pad.column, pad.bottom, { paddingBottom: insets.bottom + 16 }]}>
         {below ? <View style={pad.below}>{below}</View> : null}
-        {onKey && !typing && <Keypad onKey={onKey} decimal={decimal} disabled={busy} />}
+        {onKey && !typing && <Keypad onKey={press} decimal={decimal} disabled={busy} />}
       </View>
     </KeyboardAvoidingView>
   )

@@ -1,7 +1,7 @@
 // The purple background behind headers. Our own drawing, made in code: no outside artwork.
 // Place it first inside a view that has `overflow: 'hidden'`. It is always as tall as the window,
 // so a short header and a full page show the same picture and nothing jumps between pages.
-import { useId, useRef } from 'react'
+import { memo, useId, useRef } from 'react'
 import { Dimensions, Platform, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
@@ -14,7 +14,8 @@ const LIGHTS = [
   { key: 'w', color: colors.glowRight,   opacity: '0.6',  cx: '1',    cy: '0.75', rx: '0.6', ry: '0.35' },
 ]
 
-export default function PurpleGlow() {
+// Drawn once: it is large, and would slow down typing if every digit drew it again.
+export default memo(function PurpleGlow() {
   // Several screens stay open at once in the tabs, so each drawing needs its own ids.
   const id = useId().replace(/:/g, '')
   // The window gets shorter when the keyboard opens; the background should not move then.
@@ -42,7 +43,7 @@ export default function PurpleGlow() {
       </Svg>
     </View>
   )
-}
+})
 
 const s = StyleSheet.create({
   picture: { flexShrink: 0 }, // a short header shows the top of it, not a squeezed copy
