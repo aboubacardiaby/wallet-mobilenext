@@ -12,18 +12,18 @@ import { colors } from '../theme/colors'
 // `renderLeading(item)` renders optional per-row content (e.g. a flag emoji)
 // before the label, both in the trigger and in each list row. `subField` is an
 // optional second line in the list, which the search also looks at.
-// `searchField` is searched too, but not shown.
+// `searchNote(item, search)` can also find an item; the text it returns is shown in front of the second line.
 // `renderTrigger(selected, open)` replaces the button that opens the list.
 export default function PickerModal({
   value, onChange, options, placeholder = 'Select',
-  keyField = 'code', labelField = 'name', renderLeading, subField, searchField, renderTrigger,
+  keyField = 'code', labelField = 'name', renderLeading, subField, searchNote, renderTrigger,
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
 
   const selected = options.find(o => o[labelField] === value)
   const filtered = search
-    ? options.filter(o => `${o[labelField]} ${subField ? o[subField] : ''} ${searchField ? o[searchField] : ''}`.toLowerCase().includes(search.toLowerCase()))
+    ? options.filter(o => `${o[labelField]} ${subField ? o[subField] : ''}`.toLowerCase().includes(search.trim().toLowerCase()) || searchNote?.(o, search))
     : options
 
   const select = (o) => {
@@ -70,7 +70,7 @@ export default function PickerModal({
                   {renderLeading && renderLeading(o)}
                   <View style={ui.flex}>
                     <Text style={pm.optionText}>{o[labelField]}</Text>
-                    {subField ? <Text style={ui.hint}>{o[subField]}</Text> : null}
+                    {subField ? <Text style={ui.hint}>{[searchNote?.(o, search), o[subField]].filter(Boolean).join(' · ')}</Text> : null}
                   </View>
                   {o[labelField] === value && <Check size={20} color={colors.primary} />}
                 </TouchableOpacity>

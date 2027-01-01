@@ -6,7 +6,7 @@ import PickerModal from '../components/PickerModal'
 import { Button, Card, Field, Header, SectionTitle, ui } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
 import useRates from '../hooks/useRates'
-import { formatRate, listCurrencies, pickCurrency, rateBetween } from '../utils/rates'
+import { countryInSearch, formatRate, listCurrencies, pickCurrency, rateBetween } from '../utils/rates'
 import COUNTRIES from '../data/countries'
 import { CURRENCY_NAMES } from '../data/currencyNames'
 import { colors } from '../theme/colors'
@@ -67,7 +67,7 @@ export default function ExchangeScreen() {
     const q = search.trim().toLowerCase()
     return CURRENCIES.filter(c =>
       c.code !== fromCcy && rateBetween(rates, fromCcy, c.code) &&
-      (!q || `${c.code} ${c.name} ${c.countries}`.toLowerCase().includes(q)))
+      (!q || `${c.code} ${c.name}`.toLowerCase().includes(q) || countryInSearch(c, search)))
   }, [search, fromCcy, rates])
 
   const renderRow = ({ item: c, index }) => {
@@ -81,7 +81,7 @@ export default function ExchangeScreen() {
           <Text style={s.flag}>{c.flag}</Text>
           <View style={ui.flex}>
             <Text style={s.code}>{c.code}</Text>
-            <Text style={ui.hint} numberOfLines={1}>{c.name}</Text>
+            <Text style={ui.hint} numberOfLines={1}>{[countryInSearch(c, search), c.name].filter(Boolean).join(' · ')}</Text>
           </View>
           <View style={s.rateRight}>
             <View style={s.rateValueRow}>
@@ -188,7 +188,7 @@ function CurrencyPicker({ label, value, onChange }) {
         placeholder={label}
         labelField="code"
         subField="name"
-        searchField="countries"
+        searchNote={countryInSearch}
         renderLeading={c => <Text style={s.pickerFlag}>{c.flag}</Text>}
       />
     </View>

@@ -20,10 +20,10 @@ export function listCurrencies(countries, names, first) {
   const byCode = {}
   for (const c of countries) {
     if (!names[c.currency]) continue
-    const entry = byCode[c.currency] ||= { code: c.currency, name: names[c.currency], flag: own[c.currency] || c.flag, countries: '' }
+    const entry = byCode[c.currency] ||= { code: c.currency, name: names[c.currency], flag: own[c.currency] || c.flag, countries: [] }
     // The first two letters of a currency are its own country: USD is US.
     if (!own[c.currency] && c.currency.startsWith(c.code)) entry.flag = c.flag
-    entry.countries += `${c.name} `
+    entry.countries.push(c.name)
   }
   const place = (code) => (first.indexOf(code) + 1) || first.length + 1
   return Object.values(byCode).sort((a, b) => place(a.code) - place(b.code) || a.name.localeCompare(b.name))
@@ -34,4 +34,15 @@ export function listCurrencies(countries, names, first) {
 export function pickCurrency(picked, current, other, home) {
   if (picked !== other) return { current: picked, other }
   return { current: picked, other: picked === home ? current : home }
+}
+
+const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// The country someone typed, when it uses this currency: "sene" gives Senegal for XOF.
+// Accents do not matter, and names that start with the text win.
+export function countryInSearch(currency, search) {
+  const q = plain(search.trim())
+  if (q.length < 2) return ''
+  const names = [...currency.countries].sort((a, b) => a.length - b.length)
+  return names.find(n => plain(n).startsWith(q)) || names.find(n => plain(n).includes(q)) || ''
 }
