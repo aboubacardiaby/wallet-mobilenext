@@ -4,10 +4,12 @@ import { NavigationContainer } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { ActivityIndicator, View } from 'react-native'
-import { Home, ArrowLeftRight, TrendingUp, Bell, User } from 'lucide-react-native'
+import { Home, ArrowLeftRight, TrendingUp } from 'lucide-react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 import { useAuth } from '../context/AuthContext'
+import Avatar from '../components/Avatar'
+import { colors } from '../theme/colors'
 
 // Auth screens
 import LoginScreen        from '../screens/LoginScreen'
@@ -40,20 +42,17 @@ import DeviceManagerScreen  from '../screens/DeviceManagerScreen'
 const Stack = createNativeStackNavigator()
 const Tab   = createBottomTabNavigator()
 
-const INDIGO = '#4F46E5'
-const GRAY   = '#5B6472'
-
 function MainTabs() {
   const { bottom } = useSafeAreaInsets()
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: INDIGO,
-        tabBarInactiveTintColor: GRAY,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSoft,
         tabBarStyle: {
           backgroundColor: '#fff',
-          borderTopColor: '#E8EAF1',
+          borderTopColor: colors.line,
           paddingTop: 4,
           paddingBottom: bottom + 6,
           height: bottom + 62,
@@ -67,10 +66,11 @@ function MainTabs() {
         options={{ tabBarLabel: 'History', tabBarAccessibilityLabel: 'History tab', tabBarIcon: ({ color, size }) => <ArrowLeftRight size={size} color={color} /> }} />
       <Tab.Screen name="Exchange" component={ExchangeScreen}
         options={{ tabBarLabel: 'Exchange', tabBarAccessibilityLabel: 'Exchange rates tab', tabBarIcon: ({ color, size }) => <TrendingUp size={size} color={color} /> }} />
+      {/* Opened with the bell on Home, so it has no button in the bar. */}
       <Tab.Screen name="Notifications" component={NotificationsScreen}
-        options={{ tabBarLabel: 'Alerts', tabBarAccessibilityLabel: 'Notifications tab', tabBarIcon: ({ color, size }) => <Bell size={size} color={color} /> }} />
+        options={{ tabBarItemStyle: { display: 'none' } }} />
       <Tab.Screen name="Profile" component={ProfileScreen}
-        options={{ tabBarLabel: 'Profile', tabBarAccessibilityLabel: 'Profile tab', tabBarIcon: ({ color, size }) => <User size={size} color={color} /> }} />
+        options={{ tabBarLabel: 'Profile', tabBarAccessibilityLabel: 'Profile tab', tabBarIcon: ({ focused }) => <Avatar active={focused} /> }} />
     </Tab.Navigator>
   )
 }
@@ -89,7 +89,7 @@ export default function RootNavigator() {
   if (loading || onboardingLoading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
-        <ActivityIndicator size="large" color={INDIGO} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     )
   }

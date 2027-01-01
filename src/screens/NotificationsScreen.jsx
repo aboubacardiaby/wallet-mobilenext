@@ -54,7 +54,7 @@ export default function NotificationsScreen() {
 
   return (
     <View style={ui.page}>
-      <Header title="Alerts" back={false} />
+      <Header title="Alerts" />
       {loading ? (
         <View style={ui.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : (
