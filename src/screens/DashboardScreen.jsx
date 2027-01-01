@@ -310,7 +310,7 @@ export default function DashboardScreen() {
 function RoundAction({ label, icon: Icon, onPress }) {
   return (
     <TouchableOpacity style={s.mainItem} onPress={onPress} activeOpacity={0.8} accessibilityRole="button">
-      <View style={s.mainIcon}><Icon size={22} color={colors.onAction} /></View>
+      <View style={s.mainIcon}><Icon size={24} color={colors.onAction} /></View>
       <Text style={s.mainLabel} numberOfLines={1}>{label}</Text>
     </TouchableOpacity>
   )
@@ -375,9 +375,11 @@ const s = StyleSheet.create({
   hideBtn:           { alignSelf: 'center', minHeight: 36, marginTop: 8, paddingHorizontal: 18, borderRadius: 18, backgroundColor: colors.glass, justifyContent: 'center' },
   hideText:          { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
-  mainActions:    { flexDirection: 'row', marginTop: 24 },
-  mainItem:       { flex: 1, alignItems: 'center', gap: 8 },
-  mainIcon:       { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center' },
+  // The first and last circle stand on the page's left and right lines, with equal gaps between.
+  // An item is wider than its circle (76 and 60) so a long label fits; the margin takes that back.
+  mainActions:    { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, marginHorizontal: -8 },
+  mainItem:       { width: 76, alignItems: 'center', gap: 8 },
+  mainIcon:       { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center' },
   mainLabel:      { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   // ── Body ─────────────────────────────────────────────────────────────────────
