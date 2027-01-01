@@ -61,6 +61,7 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 - Tab pages have no back button. The tab bar is Home, History, QR (raised), Exchange, Profile.
 - Keep one task on one page. Do not add a page for something that fits on the current one.
 - On number pad pages the button and the pad stay fixed at the bottom; the rest scrolls.
+- Fields filled by the number pad use `EndInput`: its cursor stands after the last digit and fades softly.
 - `AppFrame` keeps phone width (480) on wide windows. Use `ui.column` for page content.
 
 ## Shared parts

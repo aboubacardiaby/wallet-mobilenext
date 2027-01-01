@@ -3,9 +3,10 @@
 import { useState } from 'react'
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Wallet } from 'lucide-react-native'
-import PadPage, { PadButton, pad, padInput } from './PadPage'
+import EndInput from './EndInput'
+import PadPage, { PadButton, pad } from './PadPage'
 import PhoneBox from './PhoneBox'
-import { noOutline, SIDE } from './ui'
+import { SIDE } from './ui'
 import { pressKey } from '../utils/amountKeys'
 import { fullPhone, localPart, onlyDigits } from '../utils/phone'
 import { colors } from '../theme/colors'
@@ -17,10 +18,12 @@ export default function AmountPage({
   button = 'Continue', busy, canGoOn = Number(amount) > 0, onNext, onBack, extra,
 }) {
   const [active, setActive] = useState('amount')
+  const [noting, setNoting] = useState(false)
   const [error, setError] = useState('')
 
   const setPhone = (text, country = who.country) => { setError(''); who.onPhone(fullPhone(text, country)) }
   const press = (key) => {
+    setNoting(false)
     if (active === 'amount') return onChange(a => pressKey(String(a), key))
     const local = localPart(who.phone, who.country)
     if (local.startsWith('+')) return who.onPhone(key === 'back' ? local.slice(0, -1) : local + key)
@@ -48,12 +51,11 @@ export default function AmountPage({
         </>
       )}
     >
-      <TextInput
-        {...padInput}
-        style={[s.amount, String(amount).length > 7 && s.amountLong]}
+      <EndInput
+        style={s.amountBox}
+        textStyle={[s.amount, String(amount).length > 7 && s.amountLong]}
+        active={active === 'amount' && !noting}
         placeholder="0"
-        placeholderTextColor={colors.onDarkSoft}
-        selectionColor={colors.onDark}
         accessibilityLabel={`Amount${currency ? ` in ${currency}` : ''}`}
         value={amount}
         onChangeText={onChange}
@@ -89,7 +91,7 @@ export default function AmountPage({
             value={localPart(who.phone, who.country)}
             onChangeText={v => setPhone(v)}
             onFocus={() => setActive('phone')}
-            active={active === 'phone'}
+            active={active === 'phone' && !noting}
             placeholder="Number"
             right={who.right}
           />
@@ -113,6 +115,8 @@ export default function AmountPage({
             accessibilityLabel="Add note"
             value={note}
             onChangeText={onNote}
+            onFocus={() => setNoting(true)}
+            onBlur={() => setNoting(false)}
             maxLength={140}
             returnKeyType="done"
           />
@@ -140,7 +144,8 @@ export function Chips({ items, value, onPick }) {
 }
 
 const s = StyleSheet.create({
-  amount:     { width: '100%', height: 60, fontSize: 52, fontWeight: '600', textAlign: 'center', color: colors.onDark, paddingVertical: 0, fontVariant: ['tabular-nums'], ...noOutline },
+  amountBox:  { width: '100%', height: 60, justifyContent: 'center' },
+  amount:     { fontSize: 52, lineHeight: 60, fontWeight: '600', color: colors.onDark, fontVariant: ['tabular-nums'] },
   amountLong: { fontSize: 38 },
   currency:   { fontSize: 16, fontWeight: '600', color: colors.onDark },
   hint:       { maxWidth: 320, marginTop: 4, fontSize: 14, lineHeight: 20, color: colors.onDarkSoft, textAlign: 'center' },

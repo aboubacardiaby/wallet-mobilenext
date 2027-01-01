@@ -1,8 +1,9 @@
 // Country button and phone number in one field, for the purple pages.
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { ChevronDown } from 'lucide-react-native'
 import PickerModal from './PickerModal'
-import { pad, padInput } from './PadPage'
+import EndInput from './EndInput'
+import { pad } from './PadPage'
 import { colors } from '../theme/colors'
 
 export default function PhoneBox({ country, countries, onCountry, active, right, ...input }) {
@@ -24,12 +25,11 @@ export default function PhoneBox({ country, countries, onCountry, active, right,
           </TouchableOpacity>
         )}
       />
-      <TextInput
-        {...padInput}
-        style={pad.text}
+      <EndInput
+        style={s.field}
+        textStyle={s.number}
+        active={active}
         placeholder="Phone number"
-        placeholderTextColor={colors.onDarkSoft}
-        selectionColor={colors.onDark}
         accessibilityLabel="Phone number"
         autoComplete="off"
         {...input}
@@ -40,6 +40,8 @@ export default function PhoneBox({ country, countries, onCountry, active, right,
 }
 
 const s = StyleSheet.create({
+  field:    { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingHorizontal: 16 },
+  number:   { fontSize: 20, fontWeight: '600', color: colors.onDark, fontVariant: ['tabular-nums'] },
   active:   { borderColor: colors.onDark },
   country:  { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch', paddingLeft: 16, paddingRight: 12, borderRightWidth: 1, borderRightColor: colors.glassLine },
   flag:     { fontSize: 18, color: colors.onDark },
