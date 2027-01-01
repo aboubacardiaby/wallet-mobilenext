@@ -19,8 +19,10 @@ export const colors = {
   primary:     '#6D2FE0',
   primarySoft: '#F1EBFF',
   primaryOff:  '#E4DCF7', // a button that cannot be tapped yet
-  page:        '#F7F4FD',
-  line:        '#EAE5F4',
+  page:        '#FFFFFF', // the same as the cards, so a page is one even surface
+  tint:        '#F7F4FD', // a light fill for what stands on white: PIN boxes, locked fields
+  line:        '#EAE5F4', // between rows, and around what you type in
+  edge:        '#F0EBF9', // around cards: a very soft line
   violet:      '#7F45F2', // filled shapes on the dark background
   onDarkSoft:  '#D9DCF2',
   cents:       '#BFA8F5',

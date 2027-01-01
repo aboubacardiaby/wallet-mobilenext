@@ -14,7 +14,7 @@ import QRScanner from '../components/QRScanner'
 import Spinner from '../components/Spinner'
 import COUNTRIES from '../data/countries'
 import { qrPayment } from '../utils/qrPayment'
-import { Button, Field, SheetHeader, TopBar, ui } from '../components/ui'
+import { Button, Field, SheetHeader, TopBar, ui, SIDE } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
 import { colors } from '../theme/colors'
 
@@ -224,7 +224,7 @@ const s = StyleSheet.create({
 
   overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet:       { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
-  sheetBody:   { paddingHorizontal: 20 },
+  sheetBody:   { paddingHorizontal: SIDE },
   foundName:   { fontSize: 22, fontWeight: '700', color: colors.text },
   foundAmount: { fontSize: 32, fontWeight: '700', color: colors.text, marginTop: 12, fontVariant: ['tabular-nums'] },
   pay:         { marginTop: 20 },

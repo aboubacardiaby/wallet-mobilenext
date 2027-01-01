@@ -24,7 +24,7 @@ import { pad } from '../components/PadPage'
 import COUNTRIES from '../data/countries'
 import { SUPPORT_EMAIL } from '../utils/help'
 import { countryOfPhone, localPart, phoneError } from '../utils/phone'
-import { Lip, breakLong } from '../components/ui'
+import { Lip, breakLong, SIDE } from '../components/ui'
 import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
 import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
@@ -57,10 +57,10 @@ const DEST_COUNTRIES = [
 // 'wallet' only works when the recipient has a registered Kalipeh account —
 // gated at selection time using the /transfer/quote `recipient_found` flag.
 const DELIVERY_OPTIONS = [
-  { id: 'wallet',        label: 'Kalipeh Wallet', icon: Wallet,     needsAccount: true  },
-  { id: 'wave',          label: 'Wave',           icon: Smartphone, needsAccount: false },
-  { id: 'mobile_wallet', label: 'Mobile Money',   icon: Smartphone, needsAccount: false },
-  { id: 'cash',          label: 'Cash Pickup',    icon: Building2,  needsAccount: false },
+  { id: 'wallet',        label: 'Kalipeh Wallet', short: 'Kalipeh', icon: Wallet,     needsAccount: true  },
+  { id: 'wave',          label: 'Wave',           short: 'Wave',    icon: Smartphone, needsAccount: false },
+  { id: 'mobile_wallet', label: 'Mobile Money',   short: 'Mobile',  icon: Smartphone, needsAccount: false },
+  { id: 'cash',          label: 'Cash Pickup',    short: 'Cash',    icon: Building2,  needsAccount: false },
 ]
 
 // Backend endpoint for sending the receipt email. Set in .env / EAS if different.
@@ -644,16 +644,26 @@ export default function SendMoneyScreen() {
         )}
         <View style={s.how}>
           <Text style={s.howLabel}>How they get it</Text>
-          <Chips
-            items={DELIVERY_OPTIONS.map(opt => ({
-              id: opt.id,
-              label: opt.id === 'mobile_wallet' && !MOBILE_MONEY_READY ? `${opt.label} · Soon` : opt.label,
-              icon: opt.icon,
-              dim: opt.needsAccount && newPerson,
-            }))}
-            value={delivery}
-            onPick={selectDelivery}
-          />
+          <View style={s.ways}>
+            {DELIVERY_OPTIONS.map(({ id, label, short, icon: Icon, needsAccount }) => {
+              const on = delivery === id
+              const soon = id === 'mobile_wallet' && !MOBILE_MONEY_READY
+              return (
+                <TouchableOpacity
+                  key={id}
+                  style={[s.way, on && s.wayOn, (soon || (needsAccount && newPerson)) && s.wayDim]}
+                  onPress={() => selectDelivery(id)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={soon ? `${label}, coming soon` : label}
+                  accessibilityState={{ selected: on }}
+                >
+                  <Icon size={18} color={on ? colors.primary : colors.onDark} />
+                  <Text style={[s.wayText, on && s.wayTextOn]} numberOfLines={1}>{short}</Text>
+                </TouchableOpacity>
+              )
+            })}
+          </View>
           {delivery === 'mobile_wallet' && (providers.length
             ? <Chips items={providers.map(p => ({ id: p.id, label: p.name }))} value={mobileWalletProvider} onPick={setMobileWalletProvider} />
             : <Text style={s.howNone}>No mobile money providers available in {destCountry.name}</Text>)}
@@ -668,7 +678,7 @@ export default function SendMoneyScreen() {
         onRequestClose={() => { if (confirming) return; askPin ? setAskPin(false) : setShowConfirm(false) }}
       >
         <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
             <SheetHeader title="Review transfer" onClose={() => setShowConfirm(false)} />
 
             <ScrollView style={s.sheetScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -761,7 +771,7 @@ function Row({ label, value, sub, strong, first, color }) {
 const s = StyleSheet.create({
   flex:        { flex: 1, minWidth: 0 },
   page:        { flex: 1, backgroundColor: colors.page },
-  column:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
+  column:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: SIDE },
   hint:        { fontSize: 13, color: colors.textSoft },
   link:        { fontSize: 14, fontWeight: '600', color: colors.primary },
   iconBtn:     { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -769,14 +779,20 @@ const s = StyleSheet.create({
   // ── Header ───────────────────────────────────────────────────────────────────
   nameBox:     { height: 48, marginTop: 8 },
   nameText:    { fontSize: 16, fontWeight: '400' },
-  how:         { width: '100%', marginTop: 8, gap: 8 },
+  how:         { width: '100%', marginTop: 12, gap: 8 },
+  ways:        { flexDirection: 'row', gap: 8 },
+  way:         { flex: 1, minWidth: 0, height: 56, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 16, backgroundColor: colors.glass },
+  wayOn:       { backgroundColor: colors.card },
+  wayDim:      { opacity: 0.55 },
+  wayText:     { fontSize: 13, fontWeight: '600', color: colors.onDark },
+  wayTextOn:   { color: colors.primary },
   howLabel:    { fontSize: 14, fontWeight: '600', color: colors.onDark },
   howNone:     { fontSize: 14, color: colors.onDarkSoft },
   inviteBtn:     { height: 44, justifyContent: 'center' },
   inviteBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDarkSoft },
 
   // ── Cards and rows ───────────────────────────────────────────────────────────
-  card:         { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 6 },
+  card:         { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.edge, paddingHorizontal: 16, paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
   row:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, paddingVertical: 12 },
   rowLabel:     { fontSize: 14, lineHeight: 20, color: colors.textSoft },
@@ -798,10 +814,10 @@ const s = StyleSheet.create({
   // ── Sheets ───────────────────────────────────────────────────────────────────
   overlay:          { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet:            { width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '94%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  sheetHeader:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8, paddingTop: 10, paddingBottom: 4 },
+  sheetHeader:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: SIDE + 4, paddingRight: 4, paddingTop: 10, paddingBottom: 4 },
   sheetTitle:       { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
-  sheetScroll:      { flexGrow: 0, flexShrink: 1, paddingHorizontal: 20 },
-  sheetBtn:         { marginHorizontal: 20, marginTop: 12 },
+  sheetScroll:      { flexGrow: 0, flexShrink: 1, paddingHorizontal: SIDE },
+  sheetBtn:         { marginHorizontal: SIDE, marginTop: 12 },
   hero:             { paddingTop: 4, paddingBottom: 16 },
   heroAmount:       { fontSize: 32, lineHeight: 42, fontWeight: '700', color: colors.text, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   smallPrint:       { fontSize: 13, lineHeight: 17, color: colors.textSoft, marginTop: 12, marginBottom: 12 },

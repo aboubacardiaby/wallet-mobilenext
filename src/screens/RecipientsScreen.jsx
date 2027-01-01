@@ -6,7 +6,7 @@ import { Building2, Pencil, Search, Smartphone, Star, UserPlus, Users, Wallet } 
 import Toast from 'react-native-toast-message'
 import api from '../api/client'
 import EmptyState from '../components/EmptyState'
-import { Button, Card, Chip, Field, Header, MenuRow, SheetHeader, ui } from '../components/ui'
+import { Button, Card, Chip, Field, Header, MenuRow, SheetHeader, ui, SIDE } from '../components/ui'
 import { colors } from '../theme/colors'
 
 const DELIVERY_OPTIONS = [
@@ -206,7 +206,7 @@ export default function RecipientsScreen() {
           data={filtered}
           keyExtractor={r => r.id}
           renderItem={renderRecipient}
-          contentContainerStyle={[ui.column, { paddingTop: 20, paddingBottom: insets.bottom + 32 }]}
+          contentContainerStyle={[ui.column, { paddingTop: 16, paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
@@ -219,6 +219,7 @@ export default function RecipientsScreen() {
                 value={query}
                 onChangeText={setQuery}
                 autoCorrect={false}
+                soft
                 left={<Search size={18} color={colors.textSoft} />}
                 style={s.search}
               />
@@ -282,13 +283,13 @@ export default function RecipientsScreen() {
 const s = StyleSheet.create({
   search:    { marginTop: 20, marginBottom: 12 },
   chips:     { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  item:      { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, paddingLeft: 16, paddingRight: 4, borderWidth: 1, borderTopWidth: 0, borderColor: colors.line },
-  itemFirst: { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
-  itemLast:  { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  item:      { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, paddingLeft: 16, paddingRight: 4, borderWidth: 1, borderTopWidth: 0, borderColor: colors.edge, borderBottomColor: colors.line },
+  itemFirst: { borderTopWidth: 1, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
+  itemLast:  { borderBottomColor: colors.edge, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
   person:    { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 },
   flag:      { fontSize: 22, width: 30, textAlign: 'center' },
   name:      { fontSize: 15, fontWeight: '600', color: colors.text, marginBottom: 2 },
-  sheetBody: { paddingHorizontal: 20 },
+  sheetBody: { paddingHorizontal: SIDE },
   question:  { marginBottom: 14 },
   delete:    { marginTop: 10 },
 })

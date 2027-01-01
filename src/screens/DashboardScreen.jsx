@@ -17,7 +17,7 @@ import Skeleton from '../components/Skeleton'
 import EmptyState from '../components/EmptyState'
 import PurpleGlow from '../components/PurpleGlow'
 import { TopUpArt } from '../components/WelcomeArt'
-import { Card, Lip, MenuRow, SheetHeader } from '../components/ui'
+import { Card, Lip, MenuRow, SheetHeader, SIDE } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
 import useMoneyRequests from '../hooks/useMoneyRequests'
 import useRates from '../hooks/useRates'
@@ -293,7 +293,7 @@ export default function DashboardScreen() {
       <Modal visible={moreOpen} transparent animationType="slide" onRequestClose={() => setMoreOpen(false)}>
         <View style={s.overlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setMoreOpen(false)} accessibilityRole="button" accessibilityLabel="Close" />
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
+          <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
             <SheetHeader title="More" onClose={() => setMoreOpen(false)} />
             <View style={s.sheetRows}>
               {MORE_ACTIONS.map(({ label, sub, icon, screen }, i) => (
@@ -351,11 +351,11 @@ function TxSkeleton({ first }) {
 }
 
 const s = StyleSheet.create({
-  requests:    { marginTop: 16 },
+  requests:    { marginTop: 12 },
   page:        { flex: 1, backgroundColor: colors.page },
-  pageContent: { paddingBottom: 32 },
+  pageContent: { paddingBottom: 40 },
   // Keeps lines readable when the app is open in a wide browser window.
-  column:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
+  column:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: SIDE },
 
   // ── Header ───────────────────────────────────────────────────────────────────
   header:     { backgroundColor: colors.deep, overflow: 'hidden' },
@@ -380,8 +380,8 @@ const s = StyleSheet.create({
   mainLabel:      { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   // ── Body ─────────────────────────────────────────────────────────────────────
-  sheetRows:    { paddingHorizontal: 20 },
-  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  sheetRows:    { paddingHorizontal: SIDE + 4 },
+  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.edge, backgroundColor: colors.card },
   promoText:    { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   promoTitle:   { fontSize: 18, fontWeight: '700', color: colors.text },
   promoSub:     { fontSize: 13, color: colors.textSoft, marginTop: 4, marginBottom: 12 },
@@ -398,7 +398,7 @@ const s = StyleSheet.create({
   sectionNote:       { fontSize: 13, color: colors.textSoft },
   seeAll:            { fontSize: 14, fontWeight: '600', color: colors.primary },
 
-  card:    { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16 },
+  card:    { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.edge, paddingHorizontal: 16 },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
 
   skeletonRow:  { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },

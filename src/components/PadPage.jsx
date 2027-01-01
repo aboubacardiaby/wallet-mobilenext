@@ -7,7 +7,7 @@ import Enter from './Enter'
 import Keypad from './Keypad'
 import PurpleGlow from './PurpleGlow'
 import Spinner from './Spinner'
-import { TopBar, noOutline } from './ui'
+import { TopBar, noOutline, SIDE } from './ui'
 import { colors } from '../theme/colors'
 
 // For inputs filled by the number pad: the phone's own keyboard stays closed.
@@ -81,7 +81,7 @@ export function PadLink({ title, onPress, disabled }) {
 
 export const pad = StyleSheet.create({
   page:    { flex: 1, backgroundColor: colors.deep, overflow: 'hidden' },
-  column:  { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
+  column:  { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: SIDE },
   scroll:  { flex: 1 },
   content: { flexGrow: 1 },
   // Starts at the top, so the title does not jump between steps.

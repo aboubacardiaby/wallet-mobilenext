@@ -4,7 +4,7 @@ import {
   FlatList, Modal, SafeAreaView,
 } from 'react-native'
 import { Check, ChevronDown, Search } from 'lucide-react-native'
-import { Field, SheetHeader, ui } from './ui'
+import { Field, SheetHeader, ui, SIDE } from './ui'
 import { colors } from '../theme/colors'
 
 // Shared chrome for "compact trigger + full-screen searchable list" pickers.
@@ -85,13 +85,13 @@ export default function PickerModal({
 }
 
 const pm = StyleSheet.create({
-  trigger:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 50, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: 16, paddingHorizontal: 12 },
+  trigger:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 50, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: 16, paddingHorizontal: 16 },
   triggerText: { fontSize: 16, fontWeight: '600', color: colors.text, flexShrink: 1 },
   placeholder: { flex: 1, fontSize: 16, color: colors.textSoft },
   modal:       { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.card },
   column:      { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  search:      { marginHorizontal: 20, marginTop: 4, marginBottom: 8 },
-  option:      { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, marginHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
+  search:      { marginHorizontal: SIDE, marginTop: 4, marginBottom: 8 },
+  option:      { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, marginHorizontal: SIDE, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
   optionText:  { fontSize: 16, fontWeight: '600', color: colors.text },
   empty:       { textAlign: 'center', fontSize: 15, color: colors.textSoft, marginTop: 40 },
 })

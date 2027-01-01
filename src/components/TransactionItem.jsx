@@ -49,7 +49,7 @@ export default function TransactionItem({ tx, userId, onPress }) {
 }
 
 const s = StyleSheet.create({
-  row:      { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 10 },
+  row:      { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 12 },
   iconBox:  { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   info:     { flex: 1, minWidth: 0 },
   label:    { fontSize: 15, fontWeight: '600', color: colors.text },

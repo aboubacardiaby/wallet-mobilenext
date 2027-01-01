@@ -119,7 +119,7 @@ export default function ExchangeScreen() {
         data={rows}
         keyExtractor={c => c.code}
         renderItem={renderRow}
-        contentContainerStyle={[ui.column, s.content]}
+        contentContainerStyle={[ui.column, ui.tabPage]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={loading && !!rates} onRefresh={refresh} tintColor={colors.primary} />}
@@ -162,6 +162,7 @@ export default function ExchangeScreen() {
               value={search}
               onChangeText={setSearch}
               autoCorrect={false}
+              soft
               left={<Search size={18} color={colors.textSoft} />}
               style={s.search}
             />
@@ -197,22 +198,21 @@ function CurrencyPicker({ label, value, onChange }) {
 
 const s = StyleSheet.create({
   refresh:      { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
-  content:      { paddingTop: 20, paddingBottom: 32 },
   converter:    { paddingVertical: 16 },
-  line:         { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  picker:       { width: 128 },
+  line:         { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  picker:       { width: 136 },
   pickerFlag:   { width: 26, fontSize: 18, textAlign: 'center' },
   amountField:  { flex: 1, minWidth: 0, marginBottom: 0 },
   amountInput:  { fontSize: 20, fontWeight: '700', textAlign: 'right' },
   swap:         { width: 44, height: 44, borderRadius: 22, alignSelf: 'center', marginVertical: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  result:       { flex: 1, minWidth: 0, minHeight: 50, paddingHorizontal: 14, alignItems: 'flex-end', justifyContent: 'center' },
+  result:       { flex: 1, minWidth: 0, minHeight: 50, paddingHorizontal: 16, alignItems: 'flex-end', justifyContent: 'center' },
   resultText:   { fontSize: 20, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   rateHint:     { textAlign: 'center', marginTop: 12 },
   search:       { marginBottom: 12 },
   loading:      { paddingVertical: 40, alignItems: 'center' },
   none:         { textAlign: 'center', paddingVertical: 24 },
   old:          { marginBottom: 8, color: colors.warn },
-  rowBox:       { paddingHorizontal: 16, backgroundColor: colors.card, borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.line },
+  rowBox:       { paddingHorizontal: 16, backgroundColor: colors.card, borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.edge },
   rowFirst:     { borderTopWidth: 1, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
   rowLast:      { borderBottomWidth: 1, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
   rateRow:      { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },

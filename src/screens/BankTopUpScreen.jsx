@@ -362,7 +362,7 @@ const s = StyleSheet.create({
   verifyBtn:   { marginBottom: 20 },
   mandate:     { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 16, marginBottom: 4 },
   cancel:      { marginTop: 8 },
-  locked:      { backgroundColor: colors.page },
+  locked:      { backgroundColor: colors.tint },
   formHint:    { marginBottom: 24 },
   retry:       { fontSize: 14, lineHeight: 20, color: colors.bad, marginBottom: 16 },
 })

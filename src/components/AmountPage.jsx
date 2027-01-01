@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 
 import { Wallet } from 'lucide-react-native'
 import PadPage, { PadButton, pad, padInput } from './PadPage'
 import PhoneBox from './PhoneBox'
-import { noOutline } from './ui'
+import { noOutline, SIDE } from './ui'
 import { pressKey } from '../utils/amountKeys'
 import { fullPhone, localPart, onlyDigits } from '../utils/phone'
 import { colors } from '../theme/colors'
@@ -146,18 +146,19 @@ const s = StyleSheet.create({
   hint:       { maxWidth: 320, marginTop: 4, fontSize: 14, lineHeight: 20, color: colors.onDarkSoft, textAlign: 'center' },
   pill:       { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 32, marginTop: 8, paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.glass },
   pillText:   { flexShrink: 1, fontSize: 14, fontWeight: '600', color: colors.onDark },
-  group:      { width: '100%', marginTop: 8, gap: 8 },
+  group:      { width: '100%', marginTop: 12, gap: 8 },
   labelRow:   { flexDirection: 'row', alignItems: 'center', gap: 12 },
   label:      { fontSize: 14, fontWeight: '600', color: colors.onDark },
   status:     { flex: 1, fontSize: 14, color: colors.onDarkSoft, textAlign: 'right' },
   error:      { fontWeight: '600', color: colors.badOnDark },
-  chipScroll: { flexGrow: 0, width: '100%' },
-  chips:      { gap: 8 },
+  // Scrolls to the edge of the screen instead of being cut before it.
+  chipScroll: { flexGrow: 0, alignSelf: 'stretch', marginHorizontal: -SIDE },
+  chips:      { gap: 8, paddingHorizontal: SIDE },
   chip:       { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, maxWidth: 200, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.glass },
   chipOn:     { backgroundColor: colors.card },
   chipDim:    { opacity: 0.55 },
   chipText:   { flexShrink: 1, fontSize: 14, fontWeight: '600', color: colors.onDark },
   chipTextOn: { color: colors.primary },
-  note:       { height: 46, marginTop: 10 },
+  note:       { height: 46, marginTop: 12 },
   noteText:   { fontSize: 16, fontWeight: '400' },
 })

@@ -26,7 +26,7 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 | Accent: main button, links, active tab, icons | `primary` | `#6D2FE0` |
 | Behind accent icons, chosen chip, locked field | `primarySoft` | `#F1EBFF` |
 | Button that cannot be tapped yet | `primaryOff` | `#E4DCF7` |
-| Light page, card, lines | `page`, `card`, `line` | `#F7F4FD`, `#FFFFFF`, `#EAE5F4` |
+| Page and card (the same white), card edge, lines, light fill | `page`, `card`, `edge`, `line`, `tint` | `#FFFFFF`, `#FFFFFF`, `#F0EBF9`, `#EAE5F4`, `#F7F4FD` |
 | Text, quieter text | `text`, `textSoft` | `#111827`, `#5B6472` |
 | Text on dark, quieter text on dark | `onDark`, `onDarkSoft` | `#FFFFFF`, `#D9DCF2` |
 | Cents of the balance on dark | `cents` | `#BFA8F5` |
@@ -67,7 +67,7 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 
 From `src/components/ui.jsx`: `Header`, `Page`, `Card`, `SectionTitle`, `Row` (label and value), `MenuRow` (icon, title, second line, arrow), `Field`, `SwitchRow`, `Button` (`primary`, `secondary`, `danger`, `text`), `Segmented` (2 or 3 choices), `Chip`, `Steps`, `SheetHeader`, and the `ui` styles.
 
-Others in `src/components`: `Avatar`, `TransactionItem`, `EmptyState`, `ErrorState`, `Skeleton`, `Spinner`, `PhoneBox`, `CountrySelect`, `Enter`. Messages: `Toast.show()`. Questions: `Alert.alert()`. Help: `openHelp()` from `src/utils/help.js`.
+Others in `src/components`: `Avatar`, `TransactionItem`, `EmptyState`, `ErrorState`, `Skeleton`, `Spinner`, `PhoneBox`, `CountrySelect`, `Enter`. Messages: `Toast.show()`. Questions: `Alert.alert()`, which `AppAlert` shows in the app's style. Help: `openHelp()` from `src/utils/help.js`.
 
 If a part is almost right, add a small prop to it. Do not copy it into a screen.
 
@@ -80,9 +80,11 @@ If a part is almost right, add a small prop to it. Do not copy it into a screen.
 
 ## Spacing and shape
 
-- Steps of 4: 4, 8, 12, 16, 20, 24, 28. Page sides 20, inside cards 16, between sections 28, title to card 10.
+- Steps of 4: 4, 8, 12, 16, 20, 24, 28. Page and sheet sides 16 (`SIDE`), inside cards 16, between sections 28, title to card 10.
+- A page starts 24 under the purple (`Page`, or `ui.tabPage` on pages with the bottom bar). Between cards 12, sheets end 20 above the phone's buttons, a few short choices use `ChipRow`, which fills the line so none is cut off; only long lists of people or providers scroll sideways.
+- Pages with the bottom bar do not add `insets.bottom`: the bar already has it.
 - Corners: cards 18, fields 16, sheets and the light page 24, buttons fully round (52 high, 26).
-- Cards have a thin `line` border and no shadow. Never put a card inside a card.
+- The page and the cards are the same white, so cards never look like patches. A card has only a thin, very soft `edge` border and no shadow. `line` is only for lines between rows and around inputs. Never put a card inside a card.
 - Everything tappable is at least 44 high.
 - Icons come from `lucide-react-native`, 18 to 22. No emoji as icons.
 

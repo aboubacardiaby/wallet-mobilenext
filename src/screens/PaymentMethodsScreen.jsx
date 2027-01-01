@@ -96,10 +96,10 @@ export default function PaymentMethodsScreen() {
         <FlatList
           data={methods.filter(m => m && typeof m === 'object')}
           keyExtractor={(m, i) => String(m.id ?? i)}
-          contentContainerStyle={[ui.column, { paddingTop: 20, paddingBottom: insets.bottom + 32 }]}
+          contentContainerStyle={[ui.column, { paddingTop: 16, paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           ListHeaderComponent={showAdd ? (
             <Card style={s.form}>
               <View style={s.formHeader}><SheetHeader title="Add payment method" onClose={() => setShowAdd(false)} /></View>
@@ -398,8 +398,9 @@ const s = StyleSheet.create({
   chips:       { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
   intro:       { marginBottom: 16 },
   cardField:   { width: '100%', height: 52, marginBottom: 16 },
-  method:      { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  method:      { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   default:     { fontSize: 13, fontWeight: '600', color: colors.good, marginTop: 4 },
-  makeDefault: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
+  // Easy to tap, without making the card taller at the bottom.
+  makeDefault: { alignSelf: 'flex-start', minHeight: 36, marginBottom: -8, justifyContent: 'center' },
   trash:       { marginRight: -12 },
 })

@@ -14,6 +14,8 @@ import { colors } from '../theme/colors'
 
 // Phones break a long email or reference by themselves; a browser has to be told.
 export const breakLong = Platform.OS === 'web' ? { maxWidth: '100%', overflowWrap: 'anywhere' } : null
+// The space left and right of every page and sheet.
+export const SIDE = 16
 // Each field draws its own focus border, so the browser's black box is not needed.
 export const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 
@@ -83,7 +85,7 @@ export function Page({ title, back, onBack, right, hero, children, ...scrollProp
       <Header title={title} back={back} onBack={onBack} right={right}>{hero}</Header>
       <ScrollView
         style={ui.flex}
-        contentContainerStyle={{ paddingTop: 20, paddingBottom: bottom + 32 }}
+        contentContainerStyle={{ paddingTop: 16, paddingBottom: bottom + 32 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         {...scrollProps}
@@ -154,14 +156,15 @@ export function MenuRow({ icon: Icon, title, sub, subColor, onPress, first, dang
   )
 }
 
+// `soft` is for a search box that stands between cards.
 export const Field = forwardRef(function Field(
-  { label, hint, error, left, right, style, boxStyle, inputStyle, onFocus, onBlur, multiline, ...input }, ref,
+  { label, hint, error, left, right, style, boxStyle, inputStyle, onFocus, onBlur, multiline, soft, ...input }, ref,
 ) {
   const [focused, setFocused] = useState(false)
   return (
     <View style={[ui.fieldWrap, style]}>
       {label ? <Text style={ui.label}>{label}</Text> : null}
-      <View style={[ui.field, multiline && ui.fieldTall, focused && ui.fieldFocused, error && ui.fieldError, boxStyle]}>
+      <View style={[ui.field, multiline && ui.fieldTall, soft && ui.fieldSoft, focused && ui.fieldFocused, error && ui.fieldError, boxStyle]}>
         {left}
         <TextInput
           ref={ref}
@@ -260,6 +263,15 @@ export function Chip({ label, active, onPress, style }) {
   )
 }
 
+// A few short choices that fill the line from edge to edge, so none is cut off. options: { id, label }
+export function ChipRow({ options, value, onChange, style }) {
+  return (
+    <View style={[ui.chipRow, style]}>
+      {options.map(o => <Chip key={o.id} label={o.label} active={value === o.id} onPress={() => onChange(o.id)} style={ui.chipFill} />)}
+    </View>
+  )
+}
+
 export function SheetHeader({ title, onClose }) {
   return (
     <View style={ui.sheetHeader}>
@@ -276,9 +288,13 @@ export const ui = StyleSheet.create({
   page:   { flex: 1, backgroundColor: colors.page },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // Keeps lines readable when the app is open in a wide browser window.
-  column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
+  column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: SIDE },
 
-  header:      { backgroundColor: colors.deep, overflow: 'hidden', zIndex: 1, marginBottom: -14 },
+  // Every page starts 24 under the purple: 8 of its round edge and 16 here.
+  header:      { backgroundColor: colors.deep, overflow: 'hidden', zIndex: 1, marginBottom: -16 },
+  // A page with the bottom bar. The bar already stays clear of the phone's own buttons;
+  // 40 keeps the last line clear of the round QR button.
+  tabPage:     { paddingTop: 16, paddingBottom: 40 },
   lip:         { height: 24, marginTop: 16, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.page },
   topBar:      { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   topSide:     { flexGrow: 1, flexBasis: 0, minWidth: 44, alignItems: 'flex-start' },
@@ -298,7 +314,7 @@ export const ui = StyleSheet.create({
 
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, marginBottom: 12 },
 
-  card:         { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 6 },
+  card:         { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.edge, paddingHorizontal: 16, paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
   section:      { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 28, marginBottom: 10 },
   sectionFirst: { marginTop: 0 },
@@ -324,6 +340,7 @@ export const ui = StyleSheet.create({
   label:        { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 8 },
   field:        { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 50, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, overflow: 'hidden' },
   fieldTall:    { alignItems: 'stretch', paddingVertical: 12 },
+  fieldSoft:    { borderColor: colors.edge },
   fieldFocused: { borderColor: colors.primary },
   fieldError:   { borderColor: colors.bad },
   fieldHint:    { marginTop: 6 },
@@ -348,14 +365,16 @@ export const ui = StyleSheet.create({
   segmentText:       { fontSize: 14, fontWeight: '600', color: colors.textSoft },
   segmentTextActive: { color: colors.primary },
 
-  chip:           { minHeight: 44, maxWidth: 220, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  chip:           { minHeight: 44, maxWidth: 220, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: colors.edge, backgroundColor: colors.card },
+  chipRow:        { flexDirection: 'row', gap: 6 },
+  chipFill:       { flexGrow: 1, flexShrink: 1, alignItems: 'center', paddingHorizontal: 4 },
   chipActive:     { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText:       { fontSize: 14, fontWeight: '600', color: colors.text },
   chipTextActive: { color: colors.primary },
 
   overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet:       { width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8, paddingTop: 10, paddingBottom: 4 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: SIDE + 4, paddingRight: 4, paddingTop: 10, paddingBottom: 4 },
   sheetTitle:  { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
-  sheetScroll: { flexGrow: 0, flexShrink: 1, paddingHorizontal: 20 },
+  sheetScroll: { flexGrow: 0, flexShrink: 1, paddingHorizontal: SIDE },
 })

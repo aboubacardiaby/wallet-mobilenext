@@ -45,7 +45,7 @@ export default function NotificationsScreen() {
     })
     return (
       <TouchableOpacity
-        style={[s.card, !n.is_read && s.cardUnread]}
+        style={s.card}
         onPress={() => !n.is_read && markRead(n.id)}
         activeOpacity={n.is_read ? 1 : 0.7}
         accessibilityLabel={`${n.is_read ? '' : 'Unread. '}${n.title}. ${n.message}`}
@@ -73,7 +73,7 @@ export default function NotificationsScreen() {
           data={items}
           keyExtractor={n => String(n.id)}
           renderItem={renderItem}
-          contentContainerStyle={[ui.column, s.list]}
+          contentContainerStyle={[ui.column, ui.tabPage, s.list]}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={<MoneyRequests requests={requests} onChange={refresh} />}
           ListEmptyComponent={requests.length ? null : <EmptyState icon={Bell} title="No notifications yet" sub="Messages about your money and account appear here" />}
@@ -84,9 +84,8 @@ export default function NotificationsScreen() {
 }
 
 const s = StyleSheet.create({
-  list:       { paddingVertical: 20, gap: 10 },
-  card:       { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
-  cardUnread: { borderColor: colors.primary },
+  list:       { gap: 12 },
+  card:       { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.edge, backgroundColor: colors.card },
   icon:       { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   titleRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   title:      { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.text },

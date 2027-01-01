@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native'
-import { SheetHeader, ui } from './ui'
+import { SheetHeader, ui, SIDE } from './ui'
 import { MONTHS, WEEKDAYS, fromIso, longDate, monthRows, toIso, today } from '../utils/dates'
 import { colors } from '../theme/colors'
 
@@ -69,7 +69,7 @@ function Calendar({ title, value, min, max, firstYear, onPick, onClose }) {
   return (
     <View style={ui.overlay}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-      <View style={[ui.sheet, { paddingBottom: insets.bottom + 16 }]}>
+      <View style={[ui.sheet, { paddingBottom: insets.bottom + 20 }]}>
         <SheetHeader title={title} onClose={onClose} />
 
         <View style={s.parts}>
@@ -163,7 +163,7 @@ const s = StyleSheet.create({
   value:       { flex: 1, fontSize: 16, color: colors.text },
   placeholder: { color: colors.textSoft },
 
-  parts:          { flexDirection: 'row', gap: 4, marginHorizontal: 20, marginTop: 4, padding: 4, borderRadius: 26, backgroundColor: colors.line },
+  parts:          { flexDirection: 'row', gap: 4, marginHorizontal: SIDE, marginTop: 4, padding: 4, borderRadius: 26, backgroundColor: colors.line },
   part:           { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderRadius: 22 },
   partActive:     { backgroundColor: colors.card },
   partText:       { fontSize: 14, fontWeight: '600', color: colors.textSoft },

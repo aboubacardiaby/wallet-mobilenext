@@ -11,7 +11,7 @@ import { useAuth } from '../context/AuthContext'
 import TransactionItem from '../components/TransactionItem'
 import { transactionView } from '../utils/transactionView'
 import { updateWave } from '../utils/waveStatus'
-import { Button, Card, Chip, Field, Header, Row, SheetHeader, ui } from '../components/ui'
+import { Button, Card, ChipRow, Field, Header, Row, SheetHeader, ui, SIDE } from '../components/ui'
 import { colors } from '../theme/colors'
 
 const TYPE_LABEL = { send: 'Sent', receive: 'Received', cash_in: 'Cash In', cash_out: 'Cash Out' }
@@ -144,20 +144,11 @@ export default function TransactionsScreen() {
           value={query}
           onChangeText={setQuery}
           autoCorrect={false}
+          soft
           left={<Search size={18} color={colors.textSoft} />}
           style={s.search}
         />
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={s.chipsScroll}
-          contentContainerStyle={s.chips}
-          keyboardShouldPersistTaps="handled"
-        >
-          {FILTERS.map(f => (
-            <Chip key={f.id} label={f.label} active={filter === f.id} onPress={() => setFilter(f.id)} />
-          ))}
-        </ScrollView>
+        <ChipRow options={FILTERS} value={filter} onChange={setFilter} />
       </View>
 
       {loading ? (
@@ -201,7 +192,7 @@ export default function TransactionsScreen() {
         <View style={ui.overlay}>
           <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={() => setSelectedTx(null)} accessibilityLabel="Close details" />
           {tx && (
-            <View style={[ui.sheet, { paddingBottom: insets.bottom + 16 }]}>
+            <View style={[ui.sheet, { paddingBottom: insets.bottom + 20 }]}>
               <SheetHeader title={TYPE_LABEL[tx.kind]} onClose={() => setSelectedTx(null)} />
               <ScrollView style={ui.sheetScroll} showsVerticalScrollIndicator={false}>
                 <Text style={[s.amount, !isSend && { color: colors.good }]}>
@@ -247,18 +238,16 @@ export default function TransactionsScreen() {
 const s = StyleSheet.create({
   tools:       { paddingTop: 16 },
   search:      { marginBottom: 12 },
-  chipsScroll: { flexGrow: 0, marginHorizontal: -20 },
-  chips:       { gap: 8, paddingHorizontal: 20 },
-  list:        { paddingBottom: 24 },
+  list:        { paddingBottom: 40 },
   dayRow:      { backgroundColor: colors.page, paddingTop: 20, paddingBottom: 8 },
   day:         { fontSize: 14, fontWeight: '600', color: colors.textSoft },
-  item:        { backgroundColor: colors.card, paddingHorizontal: 16, borderWidth: 1, borderTopWidth: 0, borderColor: colors.line },
-  itemFirst:   { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
-  itemLast:    { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  item:        { backgroundColor: colors.card, paddingHorizontal: 16, borderWidth: 1, borderTopWidth: 0, borderColor: colors.edge, borderBottomColor: colors.line },
+  itemFirst:   { borderTopWidth: 1, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
+  itemLast:    { borderBottomColor: colors.edge, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
   more:        { paddingVertical: 16, alignItems: 'center' },
   amount:      { fontSize: 32, fontWeight: '700', color: colors.text, textAlign: 'center', marginTop: 8, fontVariant: ['tabular-nums'] },
   amountCcy:   { fontSize: 18, fontWeight: '600' },
   date:        { textAlign: 'center', marginTop: 4, marginBottom: 20 },
   status:      { textTransform: 'capitalize', fontWeight: '700' },
-  actions:     { gap: 10, paddingHorizontal: 20, paddingTop: 16 },
+  actions:     { gap: 12, paddingHorizontal: SIDE, paddingTop: 16 },
 })

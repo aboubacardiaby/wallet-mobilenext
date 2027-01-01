@@ -6,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker'
 import * as DocumentPicker from 'expo-document-picker'
 import { Camera, CheckCircle, FolderOpen, Images, RefreshCw } from 'lucide-react-native'
 import Spinner from './Spinner'
-import { Card, MenuRow, SheetHeader, ui } from './ui'
+import { Card, MenuRow, SheetHeader, ui, SIDE } from './ui'
 import { colors } from '../theme/colors'
 
 // What the server accepts.
@@ -137,7 +137,7 @@ const CORNERS = [
 ]
 
 const s = StyleSheet.create({
-  box:      { borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, overflow: 'hidden' },
+  box:      { borderRadius: 18, borderWidth: 1, borderColor: colors.edge, backgroundColor: colors.card, overflow: 'hidden' },
   boxEmpty: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
   boxDone:  { borderColor: colors.primary },
   boxBad:   { borderColor: colors.bad },
@@ -146,5 +146,5 @@ const s = StyleSheet.create({
   add:      { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   photo:    { width: '100%', height: 180, backgroundColor: colors.line },
   bar:      { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, paddingHorizontal: 16 },
-  sheetCard: { marginHorizontal: 20, marginTop: 8 },
+  sheetCard: { marginHorizontal: SIDE, marginTop: 8 },
 })
