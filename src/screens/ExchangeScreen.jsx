@@ -1,14 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
-import {
-  View, Text, TouchableOpacity, StyleSheet,
-  ScrollView, TextInput, FlatList, ActivityIndicator,
-  RefreshControl,
-} from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Toast from 'react-native-toast-message'
-import { ArrowLeftRight, RefreshCw, TrendingUp, TrendingDown, Search } from 'lucide-react-native'
+import { ArrowUpDown, RefreshCw, Search, TrendingDown, TrendingUp } from 'lucide-react-native'
 import api from '../api/client'
 import Spinner from '../components/Spinner'
+import PickerModal from '../components/PickerModal'
+import { Card, Field, Header, SectionTitle, ui } from '../components/ui'
+import { colors } from '../theme/colors'
 
 const TABLE_CURRENCIES = [
   { code: 'EUR', name: 'Euro',            flag: '🇪🇺' },
@@ -48,7 +46,6 @@ function timeAgo(ts) {
 }
 
 export default function ExchangeScreen() {
-  const insets = useSafeAreaInsets()
   const [rates, setRates] = useState({})
   const [prevRates, setPrevRates] = useState({})
   const [fetchedAt, setFetchedAt] = useState(null)
@@ -109,189 +106,148 @@ export default function ExchangeScreen() {
   )
 
   return (
-    <ScrollView
-      style={[s.container, { paddingTop: insets.top }]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadRates(true)} tintColor="#4F46E5" />}
-    >
-      <View style={s.header}>
-        <Text style={s.title}>Exchange Rates</Text>
-        <View style={s.headerRight}>
-          <Text style={s.updatedText}>{fetchedAt ? `Updated ${timeAgo(fetchedAt)}` : 'Loading…'}</Text>
-          <TouchableOpacity onPress={() => loadRates(true)} disabled={refreshing} style={s.refreshBtn}>
-            {refreshing ? <ActivityIndicator size="small" color="#4F46E5" /> : <RefreshCw size={14} color="#4F46E5" />}
+    <View style={ui.page}>
+      <Header
+        title="Exchange rates"
+        back={false}
+        right={
+          <TouchableOpacity
+            style={s.refresh}
+            onPress={() => loadRates(true)}
+            disabled={refreshing}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh rates"
+          >
+            {refreshing
+              ? <ActivityIndicator size="small" color={colors.onDark} />
+              : <RefreshCw size={20} color={colors.onDark} />}
           </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Converter */}
-      <View style={[s.card, s.px]}>
-        <View style={s.converterHeader}>
-          <TrendingUp size={15} color="#4F46E5" />
-          <Text style={s.converterTitle}>Currency Converter</Text>
-        </View>
-
-        <Text style={s.inputLabel}>From</Text>
-        <View style={s.converterRow}>
-          <CurrencyPicker value={fromCcy} onChange={setFromCcy} exclude={toCcy} />
-          <TextInput
-            style={[s.input, { flex: 1, textAlign: 'right', fontFamily: 'monospace' }]}
-            value={fromAmt}
-            onChangeText={setFromAmt}
-            keyboardType="numeric"
-            placeholder="Amount"
-            placeholderTextColor="#9CA3AF"
-          />
-        </View>
-
-        <View style={s.swapRow}>
-          <TouchableOpacity style={s.swapBtn} onPress={swap}>
-            <ArrowLeftRight size={15} color="#4F46E5" />
-          </TouchableOpacity>
-        </View>
-
-        <Text style={s.inputLabel}>To</Text>
-        <View style={s.converterRow}>
-          <CurrencyPicker value={toCcy} onChange={setToCcy} exclude={fromCcy} />
-          <View style={[s.input, s.resultBox, { flex: 1 }]}>
-            {converting ? <Spinner size="sm" /> : <Text style={s.resultText}>{toAmt || '—'}</Text>}
-          </View>
-        </View>
-
-        {!converting && toValue > 0 && fromValue > 0 ? (
-          <Text style={s.rateHint}>1 {fromCcy} = {fmt(toValue / fromValue)} {toCcy}</Text>
-        ) : null}
-      </View>
-
-      {/* Rates table */}
-      <View style={[s.px, { marginTop: 20 }]}>
-        <View style={s.tableHeader}>
-          <Text style={s.tableTitle}>1 XOF =</Text>
-          <View style={s.searchBox}>
-            <Search size={12} color="#9CA3AF" />
-            <TextInput
-              style={s.searchInput}
-              placeholder="Search…"
-              placeholderTextColor="#9CA3AF"
-              value={search}
-              onChangeText={setSearch}
+        }
+      />
+      <ScrollView
+        contentContainerStyle={[ui.column, s.content]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadRates(true)} tintColor={colors.primary} />}
+      >
+        <Card style={s.converter}>
+          <View style={s.line}>
+            <CurrencyPicker label="Change from" value={fromCcy} onChange={setFromCcy} exclude={toCcy} />
+            <Field
+              style={s.amountField}
+              inputStyle={s.amountInput}
+              value={fromAmt}
+              onChangeText={setFromAmt}
+              keyboardType="numeric"
+              placeholder="0"
+              accessibilityLabel="Amount"
             />
           </View>
-        </View>
+
+          <TouchableOpacity style={s.swap} onPress={swap} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Swap currencies">
+            <ArrowUpDown size={20} color={colors.primary} />
+          </TouchableOpacity>
+
+          <View style={s.line}>
+            <CurrencyPicker label="Change to" value={toCcy} onChange={setToCcy} exclude={fromCcy} />
+            <View style={s.result}>
+              {converting
+                ? <Spinner size="sm" />
+                : <Text style={s.resultText} numberOfLines={1} adjustsFontSizeToFit>{toAmt === 'error' ? 'Not available' : toAmt || '—'}</Text>}
+            </View>
+          </View>
+
+          {toValue > 0 && fromValue > 0 ? (
+            <Text style={[ui.hint, s.rateHint]}>1 {fromCcy} = {fmt(toValue / fromValue)} {toCcy}</Text>
+          ) : null}
+        </Card>
+
+        <SectionTitle right={fetchedAt ? <Text style={ui.hint}>Updated {timeAgo(fetchedAt)}</Text> : null}>
+          Value of 1 XOF
+        </SectionTitle>
+        <Field
+          placeholder="Search currency"
+          value={search}
+          onChangeText={setSearch}
+          autoCorrect={false}
+          left={<Search size={18} color={colors.textSoft} />}
+          style={s.search}
+        />
 
         {loading ? (
-          <View style={{ paddingVertical: 40, alignItems: 'center' }}><Spinner /></View>
+          <View style={s.loading}><Spinner /></View>
+        ) : filtered.length === 0 ? (
+          <Text style={[ui.body, s.none]}>No currency found</Text>
         ) : (
-          <View style={s.card}>
+          <Card>
             {filtered.map((c, i) => {
               const rate = rates[c.code]
               const prev = prevRates[c.code]
               const change = prev != null ? rate - prev : 0
               const Direction = change > 0 ? TrendingUp : change < 0 ? TrendingDown : null
               return (
-                <View key={c.code}>
-                  {i > 0 && <View style={s.divider} />}
-                  <View style={s.rateRow}>
-                    <Text style={s.rateFlag}>{c.flag}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.rateCode}>{c.code}</Text>
-                      <Text style={s.rateName}>{c.name}</Text>
+                <View key={c.code} style={[s.rateRow, i > 0 && ui.line]}>
+                  <Text style={s.flag}>{c.flag}</Text>
+                  <View style={ui.flex}>
+                    <Text style={s.code}>{c.code}</Text>
+                    <Text style={ui.hint} numberOfLines={1}>{c.name}</Text>
+                  </View>
+                  <View style={s.rateRight}>
+                    <View style={s.rateValueRow}>
+                      {Direction && <Direction size={14} color={change > 0 ? colors.good : colors.bad} />}
+                      <Text style={s.rateValue}>{rate !== undefined ? fmt(rate) : '—'}</Text>
                     </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={s.rateValue}>{rate !== undefined ? fmt(rate) : '—'}</Text>
-                        {Direction && (
-                          <Direction size={14} color={change > 0 ? '#16A34A' : '#DC2626'} />
-                        )}
-                      </View>
-                      {rate && <Text style={s.rateInverse}>1 {c.code} = {fmt(1 / rate)} XOF</Text>}
-                    </View>
+                    {rate ? <Text style={ui.hint}>1 {c.code} = {fmt(1 / rate)} XOF</Text> : null}
                   </View>
                 </View>
               )
             })}
-          </View>
+          </Card>
         )}
-        <Text style={s.disclaimer}>Rates are indicative · Source: exchangerate-api.com</Text>
-      </View>
-      <View style={{ height: 24 }} />
-    </ScrollView>
+        <Text style={[ui.hint, s.disclaimer]}>Rates are indicative · Source: exchangerate-api.com</Text>
+      </ScrollView>
+    </View>
   )
 }
 
-function CurrencyPicker({ value, onChange, exclude }) {
-  const [open, setOpen] = useState(false)
-  const options = ALL_CURRENCIES.filter(c => c.code !== exclude)
-
-  if (open) {
-    return (
-      <View style={cp.modal}>
-        <FlatList
-          data={options}
-          keyExtractor={c => c.code}
-          style={{ maxHeight: 200 }}
-          renderItem={({ item: c }) => (
-            <TouchableOpacity
-              style={[cp.option, c.code === value && cp.optionActive]}
-              onPress={() => { onChange(c.code); setOpen(false) }}
-            >
-              <Text style={cp.optionFlag}>{c.flag}</Text>
-              <Text style={cp.optionCode}>{c.code}</Text>
-            </TouchableOpacity>
-          )}
-        />
-      </View>
-    )
-  }
-
-  const selected = ALL_CURRENCIES.find(c => c.code === value)
+function CurrencyPicker({ label, value, onChange, exclude }) {
   return (
-    <TouchableOpacity style={cp.trigger} onPress={() => setOpen(true)}>
-      <Text style={cp.triggerFlag}>{selected?.flag}</Text>
-      <Text style={cp.triggerCode}>{value}</Text>
-    </TouchableOpacity>
+    <View style={s.picker}>
+      <PickerModal
+        value={value}
+        onChange={c => onChange(c.code)}
+        options={ALL_CURRENCIES.filter(c => c.code !== exclude)}
+        placeholder={label}
+        labelField="code"
+        subField="name"
+        renderLeading={c => <Text style={s.pickerFlag}>{c.flag}</Text>}
+      />
+    </View>
   )
 }
-
-const cp = StyleSheet.create({
-  trigger:      { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F3F4F6', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 10, marginRight: 8 },
-  triggerFlag:  { fontSize: 16 },
-  triggerCode:  { fontSize: 14, fontWeight: '700', color: '#374151' },
-  modal:        { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#E5E7EB', marginRight: 8, overflow: 'hidden' },
-  option:       { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8 },
-  optionActive: { backgroundColor: '#EEF2FF' },
-  optionFlag:   { fontSize: 14 },
-  optionCode:   { fontSize: 13, fontWeight: '600', color: '#374151' },
-})
 
 const s = StyleSheet.create({
-  container:     { flex: 1, backgroundColor: '#F9FAFB' },
-  header:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 },
-  title:         { fontSize: 22, fontWeight: '700', color: '#111827' },
-  headerRight:   { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  updatedText:   { fontSize: 12, color: '#9CA3AF' },
-  refreshBtn:    { padding: 4 },
-  px:            { paddingHorizontal: 20 },
-  card:          { backgroundColor: '#fff', borderRadius: 20, padding: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2 },
-  converterHeader:{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 16 },
-  converterTitle: { fontSize: 16, fontWeight: '700', color: '#111827' },
-  inputLabel:    { fontSize: 13, fontWeight: '600', color: '#6B7280', marginBottom: 6 },
-  converterRow:  { flexDirection: 'row', alignItems: 'center' },
-  input:         { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 16, color: '#111827' },
-  resultBox:     { backgroundColor: '#F9FAFB', justifyContent: 'center', alignItems: 'flex-end' },
-  resultText:    { fontSize: 18, fontWeight: '700', color: '#374151' },
-  swapRow:       { alignItems: 'center', marginVertical: 14 },
-  swapBtn:       { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EEF2FF', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  rateHint:      { fontSize: 13, color: '#9CA3AF', textAlign: 'center', marginTop: 10 },
-  tableHeader:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  tableTitle:    { fontSize: 14, fontWeight: '700', color: '#111827' },
-  searchBox:     { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#F3F4F6', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
-  searchInput:   { fontSize: 12, color: '#374151', width: 100 },
-  divider:       { height: 1, backgroundColor: '#F9FAFB' },
-  rateRow:       { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  rateFlag:      { fontSize: 20, width: 28, textAlign: 'center' },
-  rateCode:      { fontSize: 15, fontWeight: '700', color: '#111827' },
-  rateName:      { fontSize: 13, color: '#6B7280' },
-  rateValue:     { fontSize: 16, fontWeight: '800', color: '#1F2937' },
-  rateInverse:   { fontSize: 13, color: '#9CA3AF', marginTop: 2 },
-  disclaimer:    { fontSize: 11, color: '#D1D5DB', textAlign: 'center', marginTop: 12, marginBottom: 4 },
+  refresh:      { width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
+  content:      { paddingTop: 20, paddingBottom: 32 },
+  converter:    { paddingVertical: 16 },
+  line:         { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  picker:       { width: 128 },
+  pickerFlag:   { fontSize: 18 },
+  amountField:  { flex: 1, minWidth: 0, marginBottom: 0 },
+  amountInput:  { fontSize: 20, fontWeight: '700', textAlign: 'right' },
+  swap:         { width: 44, height: 44, borderRadius: 22, alignSelf: 'center', marginVertical: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  result:       { flex: 1, minWidth: 0, minHeight: 50, paddingHorizontal: 14, alignItems: 'flex-end', justifyContent: 'center' },
+  resultText:   { fontSize: 20, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
+  rateHint:     { textAlign: 'center', marginTop: 12 },
+  search:       { marginBottom: 12 },
+  loading:      { paddingVertical: 40, alignItems: 'center' },
+  none:         { textAlign: 'center', paddingVertical: 24 },
+  rateRow:      { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  flag:         { fontSize: 20, width: 28, textAlign: 'center' },
+  code:         { fontSize: 15, fontWeight: '600', color: colors.text },
+  rateRight:    { alignItems: 'flex-end' },
+  rateValueRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rateValue:    { fontSize: 15, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
+  disclaimer:   { textAlign: 'center', marginTop: 16 },
 })

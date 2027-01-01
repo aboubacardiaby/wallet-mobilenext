@@ -1,24 +1,27 @@
 import { useState } from 'react'
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
+  View, Text, TouchableOpacity, StyleSheet,
   FlatList, Modal, SafeAreaView,
 } from 'react-native'
-import { ChevronDown, Search, X } from 'lucide-react-native'
+import { Check, ChevronDown, Search } from 'lucide-react-native'
+import { Field, SheetHeader, ui } from './ui'
+import { colors } from '../theme/colors'
 
 // Shared chrome for "compact trigger + full-screen searchable list" pickers.
 // `keyField`/`labelField` name the option's identity/display keys, and
 // `renderLeading(item)` renders optional per-row content (e.g. a flag emoji)
-// before the label, both in the trigger and in each list row.
+// before the label, both in the trigger and in each list row. `subField` is an
+// optional second line in the list, which the search also looks at.
 export default function PickerModal({
   value, onChange, options, placeholder = 'Select',
-  keyField = 'code', labelField = 'name', renderLeading,
+  keyField = 'code', labelField = 'name', renderLeading, subField,
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
 
   const selected = options.find(o => o[labelField] === value)
   const filtered = search
-    ? options.filter(o => o[labelField].toLowerCase().includes(search.toLowerCase()))
+    ? options.filter(o => `${o[labelField]} ${subField ? o[subField] : ''}`.toLowerCase().includes(search.toLowerCase()))
     : options
 
   const select = (o) => {
@@ -29,7 +32,7 @@ export default function PickerModal({
 
   return (
     <>
-      <TouchableOpacity style={pm.trigger} onPress={() => setOpen(true)}>
+      <TouchableOpacity style={pm.trigger} onPress={() => setOpen(true)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`${placeholder}: ${selected ? selected[labelField] : 'not chosen'}`}>
         {selected ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
             {renderLeading && renderLeading(selected)}
@@ -38,41 +41,39 @@ export default function PickerModal({
         ) : (
           <Text style={pm.placeholder} numberOfLines={1}>{placeholder}</Text>
         )}
-        <ChevronDown size={16} color="#9CA3AF" />
+        <ChevronDown size={18} color={colors.textSoft} />
       </TouchableOpacity>
 
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={pm.modal}>
-          <View style={pm.modalHeader}>
-            <Text style={pm.modalTitle}>{placeholder}</Text>
-            <TouchableOpacity onPress={() => setOpen(false)} style={pm.closeBtn}>
-              <X size={18} color="#374151" />
-            </TouchableOpacity>
-          </View>
-          <View style={pm.searchBox}>
-            <Search size={14} color="#9CA3AF" />
-            <TextInput
-              style={pm.searchInput}
-              placeholder="Search…"
-              placeholderTextColor="#9CA3AF"
+          <View style={pm.column}>
+            <SheetHeader title={placeholder} onClose={() => setOpen(false)} />
+            <Field
+              placeholder="Search"
               value={search}
               onChangeText={setSearch}
               autoFocus
+              autoCorrect={false}
+              left={<Search size={18} color={colors.textSoft} />}
+              style={pm.search}
+            />
+            <FlatList
+              data={filtered}
+              keyExtractor={o => o[keyField]}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item: o }) => (
+                <TouchableOpacity style={pm.option} onPress={() => select(o)} activeOpacity={0.7}>
+                  {renderLeading && renderLeading(o)}
+                  <View style={ui.flex}>
+                    <Text style={pm.optionText}>{o[labelField]}</Text>
+                    {subField ? <Text style={ui.hint}>{o[subField]}</Text> : null}
+                  </View>
+                  {o[labelField] === value && <Check size={20} color={colors.primary} />}
+                </TouchableOpacity>
+              )}
+              ListEmptyComponent={<Text style={pm.empty}>No results found</Text>}
             />
           </View>
-          <FlatList
-            data={filtered}
-            keyExtractor={o => o[keyField]}
-            keyboardShouldPersistTaps="handled"
-            renderItem={({ item: o }) => (
-              <TouchableOpacity style={pm.option} onPress={() => select(o)}>
-                {renderLeading && renderLeading(o)}
-                <Text style={pm.optionText}>{o[labelField]}</Text>
-                {o[labelField] === value && <Text style={pm.optionCheck}>✓</Text>}
-              </TouchableOpacity>
-            )}
-            ListEmptyComponent={<Text style={pm.empty}>No results found</Text>}
-          />
         </SafeAreaView>
       </Modal>
     </>
@@ -80,17 +81,13 @@ export default function PickerModal({
 }
 
 const pm = StyleSheet.create({
-  trigger:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
-  triggerText:  { fontSize: 14, color: '#111827', flexShrink: 1 },
-  placeholder:  { fontSize: 14, color: '#9CA3AF' },
-  modal:        { flex: 1, backgroundColor: '#fff' },
-  modalHeader:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
-  modalTitle:   { fontSize: 16, fontWeight: '700', color: '#111827' },
-  closeBtn:     { width: 32, height: 32, borderRadius: 10, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
-  searchBox:    { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginBottom: 8, backgroundColor: '#F3F4F6', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
-  searchInput:  { flex: 1, fontSize: 14, color: '#111827' },
-  option:       { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F9FAFB' },
-  optionText:   { fontSize: 14, fontWeight: '500', color: '#111827', flex: 1 },
-  optionCheck:  { fontSize: 14, fontWeight: '700', color: '#4F46E5' },
-  empty:        { textAlign: 'center', color: '#9CA3AF', marginTop: 40 },
+  trigger:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 50, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 12 },
+  triggerText: { fontSize: 16, fontWeight: '500', color: colors.text, flexShrink: 1 },
+  placeholder: { flex: 1, fontSize: 16, color: colors.textSoft },
+  modal:       { flex: 1, backgroundColor: colors.card },
+  column:      { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
+  search:      { marginHorizontal: 20, marginTop: 4, marginBottom: 8 },
+  option:      { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, marginHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
+  optionText:  { fontSize: 16, fontWeight: '500', color: colors.text },
+  empty:       { textAlign: 'center', fontSize: 15, color: colors.textSoft, marginTop: 40 },
 })
