@@ -15,6 +15,7 @@ import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 import TransactionItem from '../components/TransactionItem'
+import PinDialog from '../components/PinDialog'
 import PurpleGlow from '../components/PurpleGlow'
 import Avatar from '../components/Avatar'
 import ScanTab from '../components/ScanTab'
@@ -113,8 +114,8 @@ export default function SendMoneyScreen() {
   const [loading, setLoading]               = useState(false)
   const [confirming, setConfirming]         = useState(false)
   const [showConfirm, setShowConfirm]       = useState(false)
-  const [focused, setFocused]               = useState(null) // which field has the cursor
-  const [pin, setPin]                       = useState('')
+  const [askPin, setAskPin]                 = useState(false)
+  const [pinError, setPinError]             = useState('')
   const [result, setResult]                 = useState(null)
   const attempt = useRef({ transfer: null, key: null })
 
@@ -287,29 +288,30 @@ export default function SendMoneyScreen() {
     }
     Haptics.light()
     refreshWallet()
-    setPin('')
     setShowConfirm(true)
   }
 
-  const confirmTransfer = async () => {
+  const closePin = useCallback(() => setAskPin(false), [])
+
+  const confirmTransfer = async (pin) => {
+    setPinError('')
     setConfirming(true)
     try {
       await api.post('user/verify-pin', { pin })
     } catch (err) {
       Haptics.error()
-      setPin('')
       const detail = err.response?.data?.detail
-      Alert.alert('PIN not accepted', typeof detail === 'string' ? detail : 'Check your PIN and connection, then try again.')
+      setPinError(typeof detail === 'string' ? detail : 'Check your internet, then try again.')
       return
     } finally {
       setConfirming(false)
     }
 
-    await executeTransfer()
+    await executeTransfer(pin)
   }
 
   // The money always comes from the wallet.
-  const executeTransfer = async () => {
+  const executeTransfer = async (pin) => {
     setConfirming(true)
     try {
       try {
@@ -317,7 +319,7 @@ export default function SendMoneyScreen() {
         setWallet(freshWallet)
         if (parseFloat(freshWallet.balance) < sendAmt) {
           // The review sheet now shows what is missing.
-          setPin('')
+          setAskPin(false)
           return
         }
       } catch (balanceErr) {
@@ -404,8 +406,8 @@ export default function SendMoneyScreen() {
         recipient_name: resolvedName,
       }
 
+      setAskPin(false)
       setShowConfirm(false)
-      setPin('')
       Haptics.success()
       notifyRecipient(enriched.transaction_ref)
       const receiptSent = await sendReceipt(enriched.transaction_ref, user?.email)
@@ -427,6 +429,7 @@ export default function SendMoneyScreen() {
         (typeof err.response?.data === 'string' ? err.response.data : null) ||
         err.message ||
         'Transfer failed. Please try again.'
+      setAskPin(false)
       // Alert renders above the modal so the user always sees the error
       Alert.alert('Transfer Failed', String(msg))
     } finally {
@@ -573,7 +576,6 @@ export default function SendMoneyScreen() {
 
   // ── Main screen ───────────────────────────────────────────────────────────────
   const providers = getWalletProvidersForCountry(destCountry.name)
-  const canConfirm = pin.length === 4 && !confirming
   const rateText = `1 ${senderCcy} = ${price ? Number(price.exchange_rate).toFixed(4) : '—'} ${receivedCcy}`
   const priceText = price ? `Fee ${money(price.fee, senderCcy)} · They get ${money(receivedAmt, receivedCcy)}`
     : priceFailed ? 'Could not get the fee. Check your internet.' : 'Checking the fee…'
@@ -663,7 +665,7 @@ export default function SendMoneyScreen() {
         visible={showConfirm}
         animationType="slide"
         transparent
-        onRequestClose={() => setShowConfirm(false)}
+        onRequestClose={() => { if (confirming) return; askPin ? setAskPin(false) : setShowConfirm(false) }}
       >
         <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]}>
@@ -708,40 +710,26 @@ export default function SendMoneyScreen() {
                 </TouchableOpacity>
               )
               : (
-                <>
-                  <View style={s.pinRow}>
-                    <Text style={s.pinLabel}>Enter your PIN</Text>
-                    <TextInput
-                      style={[s.pinInput, noOutline, focused === 'pin' && s.fieldFocused]}
-                      placeholder="••••"
-                      placeholderTextColor={colors.textSoft}
-                      accessibilityLabel="PIN"
-                      secureTextEntry
-                      autoComplete="new-password" // or the browser fills in a saved login
-                      keyboardType="number-pad"
-                      maxLength={4}
-                      value={pin}
-                      onChangeText={v => setPin(v.replace(/\D/g, ''))}
-                      onFocus={() => setFocused('pin')}
-                      onBlur={() => setFocused(null)}
-                    />
-                  </View>
                 <TouchableOpacity
-                  style={[s.primaryBtn, s.sheetBtn, !canConfirm && !confirming && s.btnOff]}
-                  onPress={confirmTransfer}
-                  disabled={!canConfirm}
+                  style={[s.primaryBtn, s.sheetBtn]}
+                  onPress={() => { setPinError(''); setAskPin(true) }}
                   activeOpacity={0.85}
                   accessibilityRole="button"
                 >
-                  {confirming
-                    ? <Spinner size="sm" color={colors.onDark} />
-                    : <Text style={[s.primaryBtnText, !canConfirm && s.btnOffText]}>Send {money(sendAmt, senderCcy)}</Text>
-                  }
+                  <Text style={s.primaryBtnText}>Send {money(sendAmt, senderCcy)}</Text>
                 </TouchableOpacity>
-                </>
               )}
           </View>
         </KeyboardAvoidingView>
+        <PinDialog
+          visible={askPin}
+          sub={`To send ${money(sendAmt, senderCcy)} to ${quote?.recipient_name || recipientName.trim() || toPhone}`}
+          action="Send"
+          error={pinError}
+          busy={confirming}
+          onConfirm={confirmTransfer}
+          onClose={closePin}
+        />
       </Modal>
     </View>
   )
@@ -769,9 +757,6 @@ function Row({ label, value, sub, strong, first, color }) {
     </View>
   )
 }
-
-// The page draws its own focus border, so the browser's black box is not needed.
-const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 
 const s = StyleSheet.create({
   flex:        { flex: 1, minWidth: 0 },
@@ -801,14 +786,11 @@ const s = StyleSheet.create({
   rowSub:       { fontSize: 13, color: colors.textSoft, marginTop: 2, textAlign: 'right' },
 
   // ── Labels ───────────────────────────────────────────────────────────────────
-  fieldFocused: { borderColor: colors.primary, backgroundColor: colors.card },
   fieldLabel:   { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 20, marginBottom: 8 },
 
   // ── Buttons ──────────────────────────────────────────────────────────────────
   primaryBtn:       { minHeight: 52, marginTop: 24, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   primaryBtnText:   { fontSize: 16, fontWeight: '600', color: colors.onDark },
-  btnOff:           { backgroundColor: colors.primaryOff },
-  btnOffText:       { color: colors.textSoft },
   secondaryBtn:     { minHeight: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   secondaryBtnText: { fontSize: 16, fontWeight: '600', color: colors.text },
   textBtn:          { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
@@ -823,9 +805,6 @@ const s = StyleSheet.create({
   hero:             { paddingTop: 4, paddingBottom: 16 },
   heroAmount:       { fontSize: 32, lineHeight: 42, fontWeight: '700', color: colors.text, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   smallPrint:       { fontSize: 13, lineHeight: 17, color: colors.textSoft, marginTop: 12, marginBottom: 12 },
-  pinRow:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
-  pinLabel:         { fontSize: 15, fontWeight: '600', color: colors.text },
-  pinInput:         { width: 140, height: 50, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, textAlign: 'center', fontSize: 20, letterSpacing: 8, color: colors.text, paddingVertical: 0 },
 
   option:       { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   optionShort:  { borderColor: colors.bad },

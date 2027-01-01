@@ -50,7 +50,8 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 | List | `Header` + `FlatList` | `TransactionsScreen` |
 | Amount, or amount and person | `AmountPage` with its `who` prop | `SendMoneyScreen`, `RequestMoneyScreen` |
 | Phone, code, other number entry | `PadPage` + `PadButton` | `LoginScreen`, `VerifyOTPScreen` |
-| 4-digit PIN | `PinPad` | `EnterPINScreen` |
+| 4-digit PIN to sign in | `PinPad` | `EnterPINScreen` |
+| PIN before money moves | `PinDialog`, a small window over the page | `SendMoneyScreen`, `CashScreen` |
 | Short edit or choice | bottom sheet: `Modal` + `ui.overlay` + `ui.sheet` + `SheetHeader` | edit form in `ProfileScreen` |
 | Long list to choose from | `PickerModal` with search | country and currency pickers |
 
