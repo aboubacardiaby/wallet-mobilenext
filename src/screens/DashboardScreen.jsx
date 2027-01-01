@@ -249,9 +249,9 @@ export default function DashboardScreen() {
               <SeeAll onPress={() => navigation.navigate('Transactions')} />
             </View>
             {loadingTxs
-              ? <View style={s.card}>{[0, 1, 2].map(i => <TxSkeleton key={i} first={i === 0} />)}</View>
+              ? <View>{[0, 1, 2].map(i => <TxSkeleton key={i} first={i === 0} />)}</View>
               : txs.length === 0
-                ? <View style={s.card}>
+                ? <View>
                     <EmptyState
                       icon={Send}
                       title="No transactions yet"
@@ -273,7 +273,7 @@ export default function DashboardScreen() {
               <Text style={s.sectionNote}>Updated {formatTime(new Date(fetchedAt * 1000))}</Text>
             </View>
             <TouchableOpacity
-              style={[s.card, s.rates]}
+              style={s.rates}
               onPress={() => navigation.navigate('Exchange')}
               activeOpacity={0.7}
               accessibilityRole="button"
@@ -326,7 +326,7 @@ function SeeAll({ onPress }) {
 
 function TxList({ txs, userId }) {
   return (
-    <View style={s.card}>
+    <View>
       {txs.map((tx, i) => (
         <View key={tx.id} style={i > 0 && s.rowLine}>
           <TransactionItem tx={tx} userId={userId} />
@@ -390,7 +390,7 @@ const s = StyleSheet.create({
   promoBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDark },
 
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  sheet:   { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
+  sheet:   { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.page },
 
   section:           { marginTop: 24 },
   sectionHeader:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 },
@@ -399,7 +399,6 @@ const s = StyleSheet.create({
   sectionNote:       { fontSize: 13, color: colors.textSoft },
   seeAll:            { fontSize: 14, fontWeight: '600', color: colors.primary },
 
-  card:    { backgroundColor: colors.card },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
 
   skeletonRow:  { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },

@@ -88,7 +88,7 @@ const pm = StyleSheet.create({
   trigger:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 50, backgroundColor: colors.tint, borderRadius: 16, paddingHorizontal: 16 },
   triggerText: { fontSize: 16, fontWeight: '600', color: colors.text, flexShrink: 1 },
   placeholder: { flex: 1, fontSize: 16, color: colors.textSoft },
-  modal:       { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.card },
+  modal:       { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.page },
   column:      { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
   search:      { marginHorizontal: SIDE, marginTop: 4, marginBottom: 8 },
   option:      { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, marginHorizontal: SIDE, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },

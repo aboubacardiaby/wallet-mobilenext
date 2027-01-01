@@ -792,7 +792,7 @@ const s = StyleSheet.create({
   inviteBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDarkSoft },
 
   // ── Cards and rows ───────────────────────────────────────────────────────────
-  card:         { backgroundColor: colors.card, paddingVertical: 6 },
+  card:         { paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
   row:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, paddingVertical: 12 },
   rowLabel:     { fontSize: 14, lineHeight: 20, color: colors.textSoft },

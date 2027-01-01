@@ -223,7 +223,7 @@ const s = StyleSheet.create({
   switchTextOn: { color: colors.primary },
 
   overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  sheet:       { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
+  sheet:       { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.page },
   sheetBody:   { paddingHorizontal: SIDE },
   foundName:   { fontSize: 22, fontWeight: '700', color: colors.text },
   foundAmount: { fontSize: 32, fontWeight: '700', color: colors.text, marginTop: 12, fontVariant: ['tabular-nums'] },

@@ -17,11 +17,11 @@ export const colors = {
   glowLeft:    '#2F6F8F',
   glowRight:   '#8A4A5E',
   primary:     '#6D2FE0',
-  primarySoft: '#F1EBFF',
+  primarySoft: '#E9E1FF',
   primaryOff:  '#E4DCF7', // a button that cannot be tapped yet
-  page:        '#FFFFFF', // the same as the cards, so a page is one even surface
-  tint:        '#F4F0FC', // the light fill of search boxes, fields, filters and second buttons
-  line:        '#EAE5F4', // the thin line between rows
+  page:        '#F7F4FD', // the light purple of every page; rows stand right on it, without a white box
+  tint:        '#ECE6FA', // the light fill of search boxes, fields, filters and second buttons
+  line:        '#E4DDF2', // the thin line between rows
   violet:      '#7F45F2', // filled shapes on the dark background
   onDarkSoft:  '#D9DCF2',
   cents:       '#BFA8F5',

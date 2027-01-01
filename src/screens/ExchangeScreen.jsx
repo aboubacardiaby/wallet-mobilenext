@@ -76,7 +76,7 @@ export default function ExchangeScreen() {
     const change = before ? now - before : 0
     const Direction = change > 0 ? TrendingUp : change < 0 ? TrendingDown : null
     return (
-      <View style={s.rowBox}>
+      <View>
         <View style={[s.rateRow, index > 0 && ui.line]}>
           <Text style={s.flag}>{c.flag}</Text>
           <View style={ui.flex}>
@@ -211,7 +211,6 @@ const s = StyleSheet.create({
   loading:      { paddingVertical: 40, alignItems: 'center' },
   none:         { textAlign: 'center', paddingVertical: 24 },
   old:          { marginBottom: 8, color: colors.warn },
-  rowBox:       { backgroundColor: colors.card },
   rateRow:      { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   flag:         { fontSize: 20, width: 28, textAlign: 'center' },
   code:         { fontSize: 15, fontWeight: '600', color: colors.text },

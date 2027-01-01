@@ -5,7 +5,7 @@ description: The design pattern of Kalipeh Wallet: its purple colours, page type
 
 # Kalipeh Wallet design
 
-Deep purple on top, a light page with round corners below, white cards, one clear button.
+Deep purple on top, a light purple page below, rows without boxes, one clear button.
 Every screen must look like it belongs with the others, so build from the shared parts before making anything new.
 
 ## Before you start
@@ -24,9 +24,9 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 | Dark background, start and end | `deep`, `deepEnd` | `#1B0B52`, `#4C1FB0` |
 | Lights in the dark background | `glow`, `glowLeft`, `glowRight` | `#7C3FFF`, `#2F6F8F`, `#8A4A5E` |
 | Accent: main button, links, active tab, icons | `primary` | `#6D2FE0` |
-| Behind accent icons, chosen chip, locked field | `primarySoft` | `#F1EBFF` |
+| Behind accent icons, chosen chip, locked field | `primarySoft` | `#E9E1FF` |
 | Button that cannot be tapped yet | `primaryOff` | `#E4DCF7` |
-| Page and card (the same white), lines between rows, light fill | `page`, `card`, `line`, `tint` | `#FFFFFF`, `#FFFFFF`, `#EAE5F4`, `#F4F0FC` |
+| Page, white card and alert, lines between rows, light fill | `page`, `card`, `line`, `tint` | `#F7F4FD`, `#FFFFFF`, `#E4DDF2`, `#ECE6FA` |
 | Text, quieter text | `text`, `textSoft` | `#111827`, `#5B6472` |
 | Text on dark, quieter text on dark | `onDark`, `onDarkSoft` | `#FFFFFF`, `#D9DCF2` |
 | Cents of the balance on dark | `cents` | `#BFA8F5` |
@@ -85,7 +85,7 @@ If a part is almost right, add a small prop to it. Do not copy it into a screen.
 - A page starts 24 under the purple (`Page`, or `ui.tabPage` on pages with the bottom bar). Between cards 12, sheets end 20 above the phone's buttons, a few short choices use `ChipRow`, which fills the line so none is cut off; only long lists of people or providers scroll sideways.
 - Pages with the bottom bar do not add `insets.bottom`: the bar already has it.
 - Corners: cards 18, fields 16, sheets and the light page 24, buttons fully round (52 high, 26).
-- No borders, except around the Top up card on Home, which stands half on the purple and half on the page. The page and the cards are the same white, and what a card holds stands on the same left line as the titles. Thin `line` only between rows. Search boxes, fields, filters and second buttons have the light `tint` fill; a field gets a purple border while it is used.
+- No borders, except around the Top up card on Home, which stands half on the purple and half on the page. Rows stand right on the light purple page without a white box, and what a card holds stands on the same left line as the titles. Thin `line` only between rows. Search boxes, fields, filters and second buttons have the light `tint` fill; a field gets a purple border while it is used.
 - Everything tappable is at least 44 high.
 - Icons come from `lucide-react-native`, 18 to 22. No emoji as icons.
 

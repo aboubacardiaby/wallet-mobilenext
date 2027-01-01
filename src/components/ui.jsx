@@ -314,7 +314,7 @@ export const ui = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, marginBottom: 12 },
 
   // No border and no side space: the words stand on the same line as the titles.
-  card:         { backgroundColor: colors.card, paddingVertical: 6 },
+  card:         { paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
   section:      { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 24, marginBottom: 4 },
   sectionFirst: { marginTop: 0 },
