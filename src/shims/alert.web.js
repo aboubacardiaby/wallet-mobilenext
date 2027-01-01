@@ -2,7 +2,7 @@
 // appear in a browser. This shows them in a <dialog>, using the same arguments.
 import { Alert } from 'react-native'
 
-const COLORS = { destructive: '#DC2626', cancel: '#5B6472', default: '#4F46E5' }
+const COLORS = { destructive: '#DC2626', cancel: '#5B6472', default: '#6D2FE0' }
 
 Alert.alert = (title, message, buttons) => {
   const list = buttons?.length ? buttons : [{ text: 'OK' }]

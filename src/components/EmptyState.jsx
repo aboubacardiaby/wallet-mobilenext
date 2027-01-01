@@ -5,7 +5,7 @@ export default function EmptyState({ icon: Icon, title, sub, cta, onCta }) {
     <View style={s.wrap}>
       {Icon && (
         <View style={s.iconWrap}>
-          <Icon size={32} color="#4F46E5" />
+          <Icon size={32} color="#6D2FE0" />
         </View>
       )}
       <Text style={s.title}>{title}</Text>
@@ -21,9 +21,9 @@ export default function EmptyState({ icon: Icon, title, sub, cta, onCta }) {
 
 const s = StyleSheet.create({
   wrap:     { alignItems: 'center', padding: 32 },
-  iconWrap: { width: 72, height: 72, borderRadius: 24, backgroundColor: '#EEF2FF', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  iconWrap: { width: 72, height: 72, borderRadius: 24, backgroundColor: '#F1EBFF', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   title:    { fontSize: 16, fontWeight: '700', color: '#111827' },
   sub:      { fontSize: 13, color: '#5B6472', textAlign: 'center', marginTop: 6 },
-  cta:      { marginTop: 18, backgroundColor: '#4F46E5', borderRadius: 14, paddingHorizontal: 20, paddingVertical: 12 },
+  cta:      { marginTop: 18, backgroundColor: '#6D2FE0', borderRadius: 14, paddingHorizontal: 20, paddingVertical: 12 },
   ctaText:  { color: '#fff', fontSize: 14, fontWeight: '700' },
 })

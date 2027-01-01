@@ -33,8 +33,8 @@ export function Header({ title, back = true, onBack, right }) {
             <ArrowLeft size={22} color={colors.onDark} />
           </TouchableOpacity>
         )}
-        <Text style={ui.headerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
-        {right}
+        <Text style={[ui.headerTitle, back && ui.headerTitleMid]} numberOfLines={1} accessibilityRole="header">{title}</Text>
+        {right ?? (back ? <View style={ui.headerGap} /> : null)}
       </View>
     </View>
   )
@@ -292,7 +292,9 @@ export const ui = StyleSheet.create({
   header:      { backgroundColor: colors.deep, paddingBottom: 12, overflow: 'hidden' },
   headerRow:   { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
   headerTitle: { flex: 1, fontSize: 20, fontWeight: '700', color: colors.onDark },
-  backBtn:     { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' },
+  headerTitleMid: { fontSize: 17, textAlign: 'center' },
+  headerGap:   { width: 44 },
+  backBtn:     { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
 
   auth:      { flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 24 },
   authTop:   { alignItems: 'center', marginBottom: 32 },

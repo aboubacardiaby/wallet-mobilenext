@@ -6,6 +6,13 @@ import { StatusBar } from 'expo-status-bar'
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { colors } from '../theme/colors'
 
+// Soft lights over the purple: violet in the middle, a cool one left, a warm one right.
+const LIGHTS = [
+  { key: 'v', color: colors.glow, opacity: '0.6',  cx: '0.55', cy: '0.35', rx: '0.7', ry: '0.45' },
+  { key: 'c', color: '#2F6F8F',   opacity: '0.55', cx: '0',    cy: '0.7',  rx: '0.6', ry: '0.35' },
+  { key: 'w', color: '#8A4A5E',   opacity: '0.6',  cx: '1',    cy: '0.75', rx: '0.6', ry: '0.35' },
+]
+
 export default function PurpleGlow() {
   // Several screens stay open at once in the tabs, so each drawing needs its own ids.
   const id = useId().replace(/:/g, '')
@@ -14,17 +21,19 @@ export default function PurpleGlow() {
       <StatusBar style="light" />
       <Svg width="100%" height="100%">
         <Defs>
-          <LinearGradient id={`a${id}`} x1="0" y1="0" x2="1" y2="1">
+          <LinearGradient id={`a${id}`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={colors.deep} />
             <Stop offset="1" stopColor={colors.deepEnd} />
           </LinearGradient>
-          <RadialGradient id={`b${id}`} cx="0.9" cy="0" rx="0.8" ry="0.9" fx="0.9" fy="0">
-            <Stop offset="0" stopColor={colors.glow} stopOpacity="0.55" />
-            <Stop offset="1" stopColor={colors.glow} stopOpacity="0" />
-          </RadialGradient>
+          {LIGHTS.map(({ key, color, opacity, ...shape }) => (
+            <RadialGradient key={key} id={`${key}${id}`} {...shape} fx={shape.cx} fy={shape.cy}>
+              <Stop offset="0" stopColor={color} stopOpacity={opacity} />
+              <Stop offset="1" stopColor={color} stopOpacity="0" />
+            </RadialGradient>
+          ))}
         </Defs>
         <Rect width="100%" height="100%" fill={`url(#a${id})`} />
-        <Rect width="100%" height="100%" fill={`url(#b${id})`} />
+        {LIGHTS.map(({ key }) => <Rect key={key} width="100%" height="100%" fill={`url(#${key}${id})`} />)}
       </Svg>
     </View>
   )

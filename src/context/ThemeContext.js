@@ -17,7 +17,7 @@ export const themes = {
     sub: '#6B7280',
     muted: '#9CA3AF',
     border: '#E5E7EB',
-    primary: '#4F46E5',
+    primary: '#6D2FE0',
   },
   dark: {
     background: '#0A1628',

@@ -68,5 +68,5 @@ const s = StyleSheet.create({
   message: { backgroundColor: '#F3F4F6', padding: 20, gap: 12 },
   text:    { fontSize: 14, color: '#374151', textAlign: 'center' },
   close:   { alignItems: 'center', paddingTop: 12 },
-  link:    { fontSize: 14, fontWeight: '700', color: '#4F46E5' },
+  link:    { fontSize: 14, fontWeight: '700', color: '#6D2FE0' },
 })
