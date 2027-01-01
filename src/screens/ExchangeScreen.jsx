@@ -228,7 +228,7 @@ function CurrencyPicker({ label, value, onChange, exclude }) {
 }
 
 const s = StyleSheet.create({
-  refresh:      { width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
+  refresh:      { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   content:      { paddingTop: 20, paddingBottom: 32 },
   converter:    { paddingVertical: 16 },
   line:         { flexDirection: 'row', alignItems: 'center', gap: 10 },

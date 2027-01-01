@@ -73,7 +73,7 @@ export default function NotificationsScreen() {
 
 const s = StyleSheet.create({
   list:       { paddingVertical: 20, gap: 10 },
-  card:       { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  card:       { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   cardUnread: { borderColor: colors.primary },
   icon:       { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   titleRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },

@@ -152,6 +152,6 @@ const s = StyleSheet.create({
   top:       { flexDirection: 'row', gap: 12 },
   status:    { fontSize: 13, fontWeight: '600', color: colors.warn, marginTop: 6 },
   actions:   { flexDirection: 'row', gap: 10, marginTop: 14 },
-  action:    { flex: 1, minHeight: 44 },
+  action:    { flex: 1, paddingHorizontal: 8, minHeight: 44 },
   removeAll: { marginTop: 24 },
 })

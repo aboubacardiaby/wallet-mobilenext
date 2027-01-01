@@ -372,7 +372,7 @@ const s = StyleSheet.create({
   sectionNote:       { fontSize: 12, color: colors.textSoft },
   seeAll:            { fontSize: 14, fontWeight: '600', color: colors.primary },
 
-  card:    { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16 },
+  card:    { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16 },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
 
   skeletonRow:  { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },

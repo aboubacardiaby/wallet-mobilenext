@@ -17,7 +17,7 @@ const CARD_FIELD_STYLE = {
   backgroundColor: colors.card,
   borderWidth: 1.5,
   borderColor: colors.line,
-  borderRadius: 12,
+  borderRadius: 16,
   fontSize: 16,
   textColor: colors.text,
   placeholderColor: colors.textSoft,

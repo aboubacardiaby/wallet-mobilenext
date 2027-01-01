@@ -7,7 +7,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import { ArrowLeft, ChevronRight, Eye, EyeOff, X } from 'lucide-react-native'
-import { StatusBar } from 'expo-status-bar'
 import Spinner from './Spinner'
 import PurpleGlow from './PurpleGlow'
 import { colors } from '../theme/colors'
@@ -15,7 +14,11 @@ import { colors } from '../theme/colors'
 // Each field draws its own focus border, so the browser's black box is not needed.
 export const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 
-export function Header({ title, back = true, onBack, right }) {
+// The light page starts with round corners on top of the purple. Put it last in a purple header.
+export const Lip = () => <View style={ui.lip} />
+
+// `children` show under the title, still on the purple.
+export function Header({ title, back = true, onBack, right, children }) {
   const { top } = useSafeAreaInsets()
   const navigation = useNavigation()
   return (
@@ -36,16 +39,40 @@ export function Header({ title, back = true, onBack, right }) {
         <Text style={[ui.headerTitle, back && ui.headerTitleMid]} numberOfLines={1} accessibilityRole="header">{title}</Text>
         {right ?? (back ? <View style={ui.headerGap} /> : null)}
       </View>
+      {children ? <View style={ui.column}>{children}</View> : null}
+      <Lip />
+    </View>
+  )
+}
+
+// The big amount on the purple part of a page, like on Send money.
+export function AmountHero({ value, onChangeText, currency, hint, editable = true, placeholder = '0', ...input }) {
+  return (
+    <View style={ui.hero}>
+      <TextInput
+        style={[ui.heroInput, String(value).length > 7 && ui.heroInputLong, !editable && ui.heroLocked]}
+        placeholder={placeholder}
+        placeholderTextColor={colors.onDarkSoft}
+        selectionColor={colors.onDark}
+        accessibilityLabel={`Amount${currency ? ` in ${currency}` : ''}`}
+        keyboardType="decimal-pad"
+        value={value}
+        onChangeText={onChangeText}
+        editable={editable}
+        {...input}
+      />
+      {currency ? <Text style={ui.heroCcy}>{currency}</Text> : null}
+      {hint ? <Text style={ui.heroHint}>{hint}</Text> : null}
     </View>
   )
 }
 
 // Header plus a scrolling page that stays clear of the keyboard.
-export function Page({ title, back, onBack, right, children, ...scrollProps }) {
+export function Page({ title, back, onBack, right, hero, children, ...scrollProps }) {
   const { bottom } = useSafeAreaInsets()
   return (
     <KeyboardAvoidingView style={ui.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Header title={title} back={back} onBack={onBack} right={right} />
+      <Header title={title} back={back} onBack={onBack} right={right}>{hero}</Header>
       <ScrollView
         style={ui.flex}
         contentContainerStyle={{ paddingTop: 20, paddingBottom: bottom + 32 }}
@@ -59,23 +86,21 @@ export function Page({ title, back, onBack, right, children, ...scrollProps }) {
   )
 }
 
-// The screens before sign-in: no header, content in the middle.
+// The screens before sign-in: purple top like Welcome, the form on a light sheet.
 export function AuthPage({ icon: Icon, title, sub, children }) {
   const { top, bottom } = useSafeAreaInsets()
   return (
-    <KeyboardAvoidingView style={ui.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <StatusBar style="dark" />
-      <ScrollView
-        contentContainerStyle={[ui.auth, { paddingTop: top + 32, paddingBottom: bottom + 24 }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={ui.authTop}>
-          <View style={ui.authIcon}><Icon size={30} color={colors.onDark} /></View>
+    <KeyboardAvoidingView style={ui.authPage} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <PurpleGlow />
+      <ScrollView contentContainerStyle={ui.grow} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={[ui.authTop, { paddingTop: top + 32 }]}>
+          <View style={ui.authIcon}><Icon size={28} color={colors.onDark} /></View>
           <Text style={ui.authTitle} accessibilityRole="header">{title}</Text>
-          {sub ? <Text style={[ui.body, ui.authSub]}>{sub}</Text> : null}
+          {sub ? <Text style={ui.authSub}>{sub}</Text> : null}
         </View>
-        {children}
+        <View style={ui.authSheet}>
+          <View style={[ui.auth, { paddingBottom: bottom + 24 }]}>{children}</View>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   )
@@ -289,18 +314,29 @@ export const ui = StyleSheet.create({
   // Keeps lines readable when the app is open in a wide browser window.
   column: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
 
-  header:      { backgroundColor: colors.deep, paddingBottom: 12, overflow: 'hidden' },
+  header:      { backgroundColor: colors.deep, overflow: 'hidden', zIndex: 1, marginBottom: -14 },
+  lip:         { height: 24, marginTop: 16, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.page },
   headerRow:   { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
   headerTitle: { flex: 1, fontSize: 20, fontWeight: '700', color: colors.onDark },
   headerTitleMid: { fontSize: 17, textAlign: 'center' },
   headerGap:   { width: 44 },
   backBtn:     { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
 
-  auth:      { flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 24 },
-  authTop:   { alignItems: 'center', marginBottom: 32 },
-  authIcon:  { width: 64, height: 64, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  authTitle: { fontSize: 26, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  authSub:   { textAlign: 'center', marginTop: 6 },
+  hero:          { alignItems: 'center', paddingTop: 16, paddingBottom: 4 },
+  heroInput:     { width: '100%', height: 64, fontSize: 50, fontWeight: '600', textAlign: 'center', color: colors.onDark, paddingVertical: 0, fontVariant: ['tabular-nums'], ...noOutline },
+  heroInputLong: { fontSize: 36 },
+  heroLocked:    { opacity: 0.7 },
+  heroCcy:       { fontSize: 16, fontWeight: '600', color: colors.onDark },
+  heroHint:      { marginTop: 8, maxWidth: 320, fontSize: 13, lineHeight: 18, color: colors.onDarkSoft, textAlign: 'center' },
+
+  grow:      { flexGrow: 1 },
+  authPage:  { flex: 1, backgroundColor: colors.deep, overflow: 'hidden' },
+  authTop:   { alignItems: 'center', paddingHorizontal: 24, paddingBottom: 28 },
+  authIcon:  { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.violet, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  authTitle: { fontSize: 26, fontWeight: '700', color: colors.onDark, textAlign: 'center' },
+  authSub:   { maxWidth: 340, marginTop: 6, fontSize: 15, lineHeight: 22, color: colors.onDarkSoft, textAlign: 'center' },
+  authSheet: { flexGrow: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.page },
+  auth:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 28 },
 
   steps:     { marginBottom: 20 },
   track:     { height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 8, overflow: 'hidden' },
@@ -310,7 +346,7 @@ export const ui = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, marginBottom: 12 },
   eye:       { width: 44, height: 46, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
 
-  card:         { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 6 },
+  card:         { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
   section:      { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 28, marginBottom: 10 },
   sectionFirst: { marginTop: 0 },
@@ -334,7 +370,7 @@ export const ui = StyleSheet.create({
 
   fieldWrap:    { marginBottom: 16 },
   label:        { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 8 },
-  field:        { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 50, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, overflow: 'hidden' },
+  field:        { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 50, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, overflow: 'hidden' },
   fieldTall:    { alignItems: 'stretch', paddingVertical: 12 },
   fieldFocused: { borderColor: colors.primary },
   fieldError:   { borderColor: colors.bad },
@@ -345,7 +381,7 @@ export const ui = StyleSheet.create({
   pin:          { fontSize: 22, letterSpacing: 8 },
   unit:         { fontSize: 15, fontWeight: '600', color: colors.textSoft },
 
-  btn:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, borderRadius: 14, paddingHorizontal: 16 },
+  btn:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, borderRadius: 26, paddingHorizontal: 20 },
   btn_primary:   { backgroundColor: colors.primary },
   btn_secondary: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   btn_danger:    { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
@@ -354,13 +390,13 @@ export const ui = StyleSheet.create({
   btnText:       { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   btnTextSmall:  { fontSize: 15 },
 
-  segments:          { flexDirection: 'row', backgroundColor: colors.line, borderRadius: 14, padding: 4, marginBottom: 20 },
-  segment:           { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  segments:          { flexDirection: 'row', backgroundColor: colors.line, borderRadius: 26, padding: 4, marginBottom: 20 },
+  segment:           { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   segmentActive:     { backgroundColor: colors.card },
   segmentText:       { fontSize: 14, fontWeight: '600', color: colors.textSoft },
   segmentTextActive: { color: colors.primary },
 
-  chip:           { minHeight: 40, maxWidth: 220, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  chip:           { minHeight: 40, maxWidth: 220, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   chipActive:     { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText:       { fontSize: 14, fontWeight: '500', color: colors.text },
   chipTextActive: { color: colors.primary },

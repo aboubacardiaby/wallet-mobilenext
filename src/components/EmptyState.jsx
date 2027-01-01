@@ -24,6 +24,6 @@ const s = StyleSheet.create({
   iconWrap: { width: 72, height: 72, borderRadius: 24, backgroundColor: '#F1EBFF', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   title:    { fontSize: 16, fontWeight: '700', color: '#111827' },
   sub:      { fontSize: 13, color: '#5B6472', textAlign: 'center', marginTop: 6 },
-  cta:      { marginTop: 18, backgroundColor: '#6D2FE0', borderRadius: 14, paddingHorizontal: 20, paddingVertical: 12 },
+  cta:      { marginTop: 18, backgroundColor: '#6D2FE0', borderRadius: 24, paddingHorizontal: 20, paddingVertical: 12 },
   ctaText:  { color: '#fff', fontSize: 14, fontWeight: '700' },
 })

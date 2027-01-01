@@ -202,7 +202,7 @@ export default function VerifyOTPScreen() {
 
 const s = StyleSheet.create({
   boxes:      { flexDirection: 'row', justifyContent: 'center', gap: 8 },
-  box:        { flex: 1, minWidth: 0, maxWidth: 54, height: 58, borderWidth: 1.5, borderColor: colors.line, borderRadius: 12, fontSize: 24, fontWeight: '700', color: colors.text, backgroundColor: colors.card, ...noOutline },
+  box:        { flex: 1, minWidth: 0, maxWidth: 54, height: 58, borderWidth: 1.5, borderColor: colors.line, borderRadius: 16, fontSize: 24, fontWeight: '700', color: colors.text, backgroundColor: colors.card, ...noOutline },
   boxFilled:  { borderColor: colors.primary },
   boxExpired: { borderColor: colors.bad },
   expiry:     { textAlign: 'center', marginTop: 14, marginBottom: 24 },
