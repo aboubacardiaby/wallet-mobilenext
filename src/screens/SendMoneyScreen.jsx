@@ -1,15 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, KeyboardAvoidingView, Platform, Modal, Alert, Switch,
+  ScrollView, KeyboardAvoidingView, Platform, Modal, Alert,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
-import { CardField, useStripe } from '@stripe/stripe-react-native'
 import Toast from 'react-native-toast-message'
 import {
-  Building2, Check, CheckCircle, ChevronRight, 
-  CreditCard, Mail, Plus, Shield, Smartphone, Trash2, UserPlus, Wallet, X,
+  Building2, Check, Mail, Smartphone, UserPlus, Wallet, X,
 } from 'lucide-react-native'
 import { Haptics } from '../utils/haptics'
 import { inviteFriend } from '../utils/invite'
@@ -30,22 +28,9 @@ import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
 import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
 import useDeviceCurrency from '../hooks/useDeviceCurrency'
-import usePaymentMethods from '../hooks/usePaymentMethods'
 import useRecipients from '../hooks/useRecipients'
 import useWalletBalance from '../hooks/useWalletBalance'
 import useTransferQuote from '../hooks/useTransferQuote'
-
-// CardField's `cardStyle` prop is native-only config, not RN's `style` — it
-// must be a plain object; StyleSheet.create() refs resolve only for `style`.
-const CARD_FIELD_STYLE = {
-  backgroundColor: colors.card,
-  borderWidth: 1.5,
-  borderColor: colors.line,
-  borderRadius: 16,
-  fontSize: 16,
-  textColor: colors.text,
-  placeholderColor: colors.textSoft,
-}
 
 const DEST_COUNTRIES = [
   { name: 'Senegal',       flag: '🇸🇳', currency: 'XOF', dial: '+221' },
@@ -80,39 +65,17 @@ const DELIVERY_OPTIONS = [
 
 const FEE_RATE = 0.015
 
-// Stripe CardField crashes if the publishable key is not configured.
-const STRIPE_PK = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY
-
 // Backend endpoint for sending the receipt email. Set in .env / EAS if different.
 const RECEIPT_EMAIL_ENDPOINT = process.env.EXPO_PUBLIC_RECEIPT_EMAIL_ENDPOINT || 'email/send'
-
-const BRAND_LOGO = {
-  visa:       { text: 'VISA', bg: '#1D4ED8', fg: '#fff' },
-  mastercard: { text: 'MC',   bg: '#DC2626', fg: '#fff' },
-  amex:       { text: 'AMEX', bg: '#2563EB', fg: '#fff' },
-  discover:   { text: 'DISC', bg: '#EA580C', fg: '#fff' },
-}
-
-function mapStripeBrand(brand) {
-  const k = (brand || '').toLowerCase()
-  if (k.includes('visa')) return 'visa'
-  if (k.includes('master')) return 'mastercard'
-  if (k.includes('american') || k === 'amex') return 'amex'
-  if (k.includes('discover')) return 'discover'
-  return 'unknown'
-}
-
-const TYPE_BADGE = {
-  paypal:       { text: 'PP', bg: '#003087', fg: '#fff' },
-  apple_pay:    { text: 'Pay', bg: '#000',    fg: '#fff' },
-  google_pay:   { text: 'G',  bg: '#4285F4', fg: '#fff' },
-}
 
 const DELIVERY_NAMES = { wave: 'Wave Mobile Money', cash: 'Cash Pickup', mobile_wallet: 'Mobile Money' }
 const deliveryName = (id) => DELIVERY_NAMES[id] || 'Kalipeh Wallet'
 
 const money = (n, ccy) =>
   n == null || isNaN(n) ? '—' : `${Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${ccy}`
+
+// One transfer keeps one key, however often it is tried. The server pays a wallet transfer only once per key.
+const newKey = () => `send-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
 
 // The server writes the alert and the receipt itself from the saved transfer.
 async function notifyRecipient(transactionRef) {
@@ -142,7 +105,6 @@ export default function SendMoneyScreen() {
   const route = useRoute()
   const insets = useSafeAreaInsets()
   const { user } = useAuth()
-  const { createPaymentMethod } = useStripe()
 
   const [toPhone, setToPhone]               = useState(route.params?.to_phone || '')
   const [delivery, setDelivery]             = useState(route.params?.delivery || 'wallet')
@@ -159,21 +121,14 @@ export default function SendMoneyScreen() {
   const [focused, setFocused]               = useState(null) // which field has the cursor
   const [pin, setPin]                       = useState('')
   const [result, setResult]                 = useState(null)
-  const [selectedPayMethod, setSelectedPayMethod] = useState(null) // null = wallet
-  const [paymentChosen, setPaymentChosen]         = useState(false)
-  const [showPayPicker, setShowPayPicker]         = useState(false)
-  const [showInsufficientModal, setShowInsufficientModal] = useState(false)
-  const [showCardEntry, setShowCardEntry]         = useState(false)
-  const [cardDetails, setCardDetails]             = useState(null)
-  const [cardHolderName, setCardHolderName]       = useState('')
-  const [saveCard, setSaveCard]                   = useState(true)
+  const attempt = useRef({ transfer: null, key: null })
 
   const deviceCcy = useDeviceCurrency()
   const { wallet, setWallet, refresh: refreshWallet } = useWalletBalance()
-  const { paymentMethods, setPaymentMethods, refresh: refreshPaymentMethods } = usePaymentMethods()
   const { recipients: savedRecipients, setRecipients: setSavedRecipients, refresh: refreshRecipients } = useRecipients()
   const countryCcy   = getCurrencyByCountryName(user?.country || user?.home_country)
-  const senderCcy    = countryCcy || user?.home_currency || deviceCcy || wallet?.currency || 'USD'
+  // The money leaves the wallet, so the wallet decides the currency. The others only fill in until it has loaded.
+  const senderCcy    = wallet?.currency || countryCcy || user?.home_currency || deviceCcy || 'USD'
   const destCcy      = destCountry.currency
   // Empty when the number is complete. The recipient is only looked up then.
   const destCode     = COUNTRIES.find(c => c.dial === destCountry.dial)?.code
@@ -189,9 +144,6 @@ export default function SendMoneyScreen() {
   const receivedAmt  = effectiveRate && netAmt > 0
     ? parseFloat((netAmt * effectiveRate).toFixed(2))
     : null
-  const savedCards = paymentMethods.filter(m => m.type === 'card')
-  const savedACH   = paymentMethods.filter(m => m.type === 'ach' || m.type === 'bank_transfer')
-  const savedMobileWallets = paymentMethods.filter(m => getProviderById(m.type))
 
   const autoConfirmTriggered = useRef(false)
 
@@ -247,11 +199,11 @@ export default function SendMoneyScreen() {
     if (quote?.recipient_found && quote?.exchange_rate) setLiveRate(quote.exchange_rate)
   }, [quote])
 
-  // Refresh payment methods and recipients when the screen is focused
+  // Refresh the wallet and recipients when the screen is focused
   useFocusEffect(useCallback(() => {
-    refreshPaymentMethods()
+    refreshWallet()
     refreshRecipients()
-  }, [refreshPaymentMethods, refreshRecipients]))
+  }, [refreshWallet, refreshRecipients]))
 
   // Pull the name from a saved recipient when the phone matches one; otherwise
   // clear it so unknown numbers still require manual entry.
@@ -300,60 +252,12 @@ export default function SendMoneyScreen() {
   const walletBalance = parseFloat(wallet?.balance || 0)
   const shortfall     = Math.max(0, parseFloat((sendAmt - walletBalance).toFixed(2)))
 
-  // Phase 1: verify wallet has enough — throws typed error on shortfall
-  // Insufficient-balance modal chose a card — select it and stay on confirm sheet
-  const selectMethodAndConfirm = (method) => {
-    setSelectedPayMethod(method)
-    setPaymentChosen(true)
-    setShowInsufficientModal(false)
-  }
+  const notEnough     = !!wallet && shortfall > 0
 
-  const goAddPaymentMethod = () => {
-    setShowPayPicker(false)
+  // Only USD wallets can be topped up by card. The others add cash with an agent.
+  const addMoney = () => {
     setShowConfirm(false)
-    navigation.navigate('PaymentMethods')
-  }
-
-  // Show card entry modal for adding a new card during payment
-  const showAddCardDuringPayment = () => {
-    if (!STRIPE_PK) {
-      Toast.show({ type: 'error', text1: 'Card payments are not configured in this build' })
-      return
-    }
-    setShowPayPicker(false)
-    setShowCardEntry(true)
-  }
-
-  // Delete a saved payment method
-  const deletePaymentMethod = (method) => {
-    Alert.alert(
-      'Delete Payment Method',
-      `Are you sure you want to delete ${method.label || 'this payment method'}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.delete(`/payment-methods/${method.id}`)
-              // Refresh payment methods list
-              const { data } = await api.get('payment-methods')
-              setPaymentMethods(data.payment_methods || [])
-              // Clear selection if deleted method was selected
-              if (selectedPayMethod?.id === method.id) {
-                setSelectedPayMethod(null)
-                setPaymentChosen(false)
-              }
-              Toast.show({ type: 'success', text1: 'Payment method deleted' })
-            } catch (err) {
-              const msg = err.response?.data?.detail || err.message || 'Failed to delete'
-              Toast.show({ type: 'error', text1: 'Delete failed', text2: msg })
-            }
-          },
-        },
-      ]
-    )
+    navigation.navigate(senderCcy === 'USD' ? 'TopUp' : 'CashIn')
   }
 
   // "Continue to send" — validate fields then open confirmation sheet
@@ -394,18 +298,13 @@ export default function SendMoneyScreen() {
       Haptics.error()
       return Toast.show({ type: 'error', text1: 'Select a mobile wallet provider' })
     }
-    // Reset payment selection so user must choose on confirm sheet
     Haptics.light()
-    setSelectedPayMethod(null)
-    setPaymentChosen(false)
+    refreshWallet()
     setPin('')
     setShowConfirm(true)
   }
 
-  // "Confirm transfer" — routes to the correct backend endpoint per delivery method
   const confirmTransfer = async () => {
-
-    // Check the PIN first, so a card is never charged for a transfer that will be refused.
     setConfirming(true)
     try {
       await api.post('user/verify-pin', { pin })
@@ -419,131 +318,28 @@ export default function SendMoneyScreen() {
       setConfirming(false)
     }
 
-    // If card payment method is selected but no ID (new card), show card entry modal
-    if (selectedPayMethod?.type === 'card' && !selectedPayMethod?.id) {
-      if (!STRIPE_PK) {
-        Toast.show({ type: 'error', text1: 'Card payments are not configured in this build' })
-        return
-      }
-      setShowCardEntry(true)
-      return
-    }
-
-    // If saved card is selected, process payment via card/pay endpoint first
-    if (selectedPayMethod?.type === 'card' && selectedPayMethod?.id) {
-      setConfirming(true)
-      try {
-        const payload = {
-          payment_method_id: selectedPayMethod.stripe_payment_method_id || selectedPayMethod.id,
-          payment_type: 'debit_card',
-          amount: sendAmt,
-          currency: senderCcy.toLowerCase(),
-          description: `Transfer to ${toPhone}`,
-        }
-        await api.post('stripe/pay', payload)
-        // Card payment successful, now execute transfer
-        await executeTransfer(true) // skip balance check, payment already processed
-      } catch (err) {
-        const detail = err.response?.data?.detail
-        let msg
-        if (Array.isArray(detail)) {
-          msg = detail.map(d => `${d.loc?.join('.')}: ${d.msg}` || JSON.stringify(d)).join('\n')
-        } else if (typeof detail === 'string') {
-          msg = detail
-        } else {
-          msg = err.response?.data?.message || err.message || 'Card payment failed. Please try again.'
-        }
-        Alert.alert('Card Payment Failed', msg)
-        setConfirming(false)
-      }
-      return
-    }
-
-    // For wallet or other payment methods, execute transfer directly
     await executeTransfer()
   }
 
-  // Tokenize the card client-side (raw PAN/CVC never reach our backend),
-  // then process the payment and execute the transfer.
-  const processCardAndTransfer = async () => {
-    if (!cardDetails?.complete) {
-      Toast.show({ type: 'error', text1: 'Please fill in all card details' })
-      return
-    }
-
+  // The money always comes from the wallet.
+  const executeTransfer = async () => {
     setConfirming(true)
     try {
-      const { paymentMethod, error } = await createPaymentMethod({
-        paymentMethodType: 'Card',
-        paymentMethodData: cardHolderName ? { billingDetails: { name: cardHolderName } } : undefined,
-      })
-      if (error) throw new Error(error.message)
-
-      await api.post('stripe/pay', {
-        payment_method_id: paymentMethod.id,
-        payment_type: 'debit_card',
-        amount: sendAmt,
-        currency: senderCcy.toLowerCase(),
-        description: `Transfer to ${toPhone}`,
-      })
-
-      // Persist the card for future use — best-effort, doesn't block the transfer
-      if (saveCard) {
-        try {
-          await api.post('payment-methods/card', {
-            payment_method_id: paymentMethod.id,
-            card_brand: mapStripeBrand(paymentMethod.Card?.brand),
-            last4: paymentMethod.Card?.last4,
-            expiry_month: paymentMethod.Card?.expiryMonth,
-            expiry_year: paymentMethod.Card?.expiryYear,
-            holder_name: cardHolderName || undefined,
-          })
-        } catch { /* non-critical — the transfer already succeeded */ }
-      }
-
-      // Close card entry modal
-      setShowCardEntry(false)
-      setCardDetails(null)
-      setCardHolderName('')
-
-      // Now execute the transfer (wallet will have the funds)
-      await executeTransfer(true) // true = skip balance check, we just funded it
-    } catch (err) {
-      const msg =
-        err.response?.data?.detail ||
-        err.response?.data?.message ||
-        err.message ||
-        'Card payment failed. Please try again.'
-      Alert.alert('Card Payment Failed', String(msg))
-      setConfirming(false)
-    }
-  }
-
-  // Execute the actual transfer
-  const executeTransfer = async (skipBalanceCheck = false) => {
-    setConfirming(true)
-    try {
-      // Wallet selected — pre-check balance (skip if using saved payment method or explicit skip)
-      const usingSavedPaymentMethod = selectedPayMethod?.id != null
-      if (!skipBalanceCheck && !usingSavedPaymentMethod && selectedPayMethod === null) {
-        try {
-          const { data: freshWallet } = await api.get('wallet/balance')
-          setWallet(freshWallet)
-          if (parseFloat(freshWallet.balance) < sendAmt) {
-            setShowInsufficientModal(true)
-            return
-          }
-        } catch (balanceErr) {
-          // If balance check itself fails due to network, proceed — backend will reject if needed
-          console.warn('Balance pre-check failed, proceeding to API:', balanceErr.message)
+      try {
+        const { data: freshWallet } = await api.get('wallet/balance')
+        setWallet(freshWallet)
+        if (parseFloat(freshWallet.balance) < sendAmt) {
+          // The review sheet now shows what is missing.
+          setPin('')
+          return
         }
+      } catch (balanceErr) {
+        // The server checks the balance again, so go on.
+        console.warn('Balance pre-check failed, proceeding to API:', balanceErr.message)
       }
 
       let responseData
       const resolvedRecipientName = quote?.recipient_name || recipientName.trim() || null
-
-      // Include payment_method_id if a saved payment method is selected
-      const paymentMethodId = selectedPayMethod?.id || null
 
       if (delivery === 'wave') {
         const { data } = await api.post('transfer/wave', {
@@ -554,7 +350,6 @@ export default function SendMoneyScreen() {
           recv_currency:     destCcy,
           description,
           recipient_name:    resolvedRecipientName,
-          payment_method_id: paymentMethodId,
         })
         responseData = data
 
@@ -569,7 +364,6 @@ export default function SendMoneyScreen() {
           recv_currency:     destCcy,
           description,
           recipient_name:    resolvedRecipientName,
-          payment_method_id: paymentMethodId,
           provider:          provider.id,
         })
         responseData = data
@@ -588,12 +382,13 @@ export default function SendMoneyScreen() {
           recv_currency:     destCcy,
           agent_id:          agents[0].id,
           description,
-          payment_method_id: paymentMethodId,
           pickup_code:       pickupCode,
         })
         responseData = { ...(data || {}), pickup_code: data?.pickup_code || pickupCode }
 
       } else {
+        const transfer = [toPhone, sendAmt, senderCcy, description].join('|')
+        if (attempt.current.transfer !== transfer) attempt.current = { transfer, key: newKey() }
         const { data } = await api.post('transfer/send', {
           pin,
           to_phone:          toPhone,
@@ -601,8 +396,8 @@ export default function SendMoneyScreen() {
           send_currency:     senderCcy,
           recv_currency:     destCcy,
           description,
-          payment_method_id: paymentMethodId,
-        })
+        }, { headers: { 'Idempotency-Key': attempt.current.key } })
+        attempt.current = { transfer: null, key: null }
         responseData = data
       }
 
@@ -627,6 +422,13 @@ export default function SendMoneyScreen() {
 
     } catch (err) {
       Haptics.error()
+      if (err.request && !err.response) {
+        // The transfer may have gone through: only the answer is missing.
+        Alert.alert('No answer yet', delivery === 'wallet'
+          ? 'Check your internet, then tap Send again. Your money will only be sent once.'
+          : 'Your money may already be on its way. Look in History before you send again.')
+        return
+      }
       const msg =
         err.response?.data?.detail ||
         err.response?.data?.message ||
@@ -732,8 +534,6 @@ export default function SendMoneyScreen() {
               setAmount('')
               setToPhone('')
               setDescription('')
-              setSelectedPayMethod(null)
-              setPaymentChosen(false)
             }}
             activeOpacity={0.7}
             accessibilityRole="button"
@@ -757,49 +557,8 @@ export default function SendMoneyScreen() {
 
   // ── Main screen ───────────────────────────────────────────────────────────────
   const providers = getWalletProvidersForCountry(destCountry.name)
-  const canConfirm = paymentChosen && pin.length === 4 && !confirming
+  const canConfirm = pin.length === 4 && !confirming
   const rateText = `1 ${senderCcy} = ${effectiveRate ? effectiveRate.toFixed(4) : '—'} ${destCcy}`
-
-  const pick = (method) => {
-    setSelectedPayMethod(method)
-    setPaymentChosen(true)
-    setShowPayPicker(false)
-  }
-  const isPicked = (method) => paymentChosen && (method ? selectedPayMethod?.id === method.id : !selectedPayMethod)
-
-  const savedMethodRow = (m, sub) => (
-    <View key={m.id} style={[s.option, isPicked(m) && s.optionActive]}>
-      <TouchableOpacity style={s.optionMain} onPress={() => pick(m)} activeOpacity={0.7} accessibilityRole="button">
-        <PayMethodBadge method={m} />
-        <View style={s.flex}>
-          <Text style={s.optionTitle} numberOfLines={2}>{String(m.label || '')}</Text>
-          <Text style={s.hint}>{m.is_default ? `${sub} · Default` : sub}</Text>
-        </View>
-        {isPicked(m) && <CheckCircle size={20} color={colors.primary} />}
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={s.iconBtn}
-        onPress={() => deletePaymentMethod(m)}
-        activeOpacity={0.6}
-        accessibilityRole="button"
-        accessibilityLabel={`Delete ${m.label || 'payment method'}`}
-      >
-        <Trash2 size={18} color={colors.textSoft} />
-      </TouchableOpacity>
-    </View>
-  )
-
-  const addRow = (title, sub, onPress) => (
-    <TouchableOpacity style={s.option} onPress={onPress} activeOpacity={0.7} accessibilityRole="button">
-      <View style={s.optionMain}>
-        <View style={s.badge}><Plus size={18} color={colors.primary} /></View>
-        <View style={s.flex}>
-          <Text style={[s.optionTitle, { color: colors.primary }]}>{title}</Text>
-          <Text style={s.hint}>{sub}</Text>
-        </View>
-      </View>
-    </TouchableOpacity>
-  )
 
   const newPerson = !quoteLoading && phoneOk && quote && !quote.recipient_found
   const status = !phoneOk ? ''
@@ -883,13 +642,9 @@ export default function SendMoneyScreen() {
         </View>
       </AmountPage>
 
-      {/* ── Review sheet ──
-          Hidden (not unmounted) while the card-entry overlay shows: it's a
-          plain in-tree View, not a Modal, so it can't paint above this
-          Modal's separate native window — hiding this one avoids the clash,
-          and showConfirm itself stays true so it reappears once card entry closes. */}
+      {/* ── Review sheet ── */}
       <Modal
-        visible={showConfirm && !showCardEntry}
+        visible={showConfirm}
         animationType="slide"
         transparent
         onRequestClose={() => setShowConfirm(false)}
@@ -913,29 +668,16 @@ export default function SendMoneyScreen() {
                 <Row label="Total charged" value={money(sendAmt, senderCcy)} strong />
               </View>
 
-              <Text style={s.fieldLabel}>Pay with</Text>
-              <TouchableOpacity
-                style={[s.option, s.optionOnPage, !paymentChosen && s.optionNeeded]}
-                onPress={() => setShowPayPicker(true)}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-              >
-                <View style={s.optionMain}>
-                  {!paymentChosen
-                    ? <Text style={[s.optionTitle, s.flex, { color: colors.primary }]}>Choose how to pay</Text>
-                    : <>
-                        {selectedPayMethod ? <PayMethodBadge method={selectedPayMethod} /> : <WalletBadge />}
-                        <View style={s.flex}>
-                          <Text style={s.optionTitle} numberOfLines={1}>{selectedPayMethod ? selectedPayMethod.label : 'Wallet'}</Text>
-                          {selectedPayMethod
-                            ? selectedPayMethod.last_four ? <Text style={s.hint}>•••{selectedPayMethod.last_four}</Text> : null
-                            : wallet ? <Text style={s.hint}>{money(wallet.balance, senderCcy)}</Text> : null}
-                        </View>
-                      </>
-                  }
-                  <ChevronRight size={18} color={paymentChosen ? colors.textSoft : colors.primary} />
+              <Text style={s.fieldLabel}>From your wallet</Text>
+              <View style={[s.option, notEnough && s.optionShort]}>
+                <View style={s.badge}><Wallet size={18} color={colors.primary} /></View>
+                <View style={s.flex}>
+                  <Text style={s.optionTitle}>{wallet ? money(wallet.balance, senderCcy) : 'Wallet'}</Text>
+                  <Text style={[s.hint, notEnough && { color: colors.bad }]}>
+                    {notEnough ? `Not enough. You need ${money(shortfall, senderCcy)} more.` : 'Your balance'}
+                  </Text>
                 </View>
-              </TouchableOpacity>
+              </View>
 
               <Text style={s.smallPrint}>
                 Recipient may receive less due to provider fees or foreign taxes. Please be sure you know your recipient.
@@ -943,198 +685,48 @@ export default function SendMoneyScreen() {
               </Text>
             </ScrollView>
 
-            {paymentChosen && (
-              <View style={s.pinRow}>
-                <Text style={s.pinLabel}>Enter your PIN</Text>
-                <TextInput
-                  style={[s.pinInput, noOutline, focused === 'pin' && s.fieldFocused]}
-                  placeholder="••••"
-                  placeholderTextColor={colors.textSoft}
-                  accessibilityLabel="PIN"
-                  secureTextEntry
-                  autoComplete="new-password" // or the browser fills in a saved login
-                  keyboardType="number-pad"
-                  maxLength={4}
-                  value={pin}
-                  onChangeText={v => setPin(v.replace(/\D/g, ''))}
-                  onFocus={() => setFocused('pin')}
-                  onBlur={() => setFocused(null)}
-                />
-              </View>
-            )}
-
-            <TouchableOpacity
-              style={[s.primaryBtn, s.sheetBtn, !canConfirm && !confirming && s.btnOff]}
-              onPress={confirmTransfer}
-              disabled={!canConfirm}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-            >
-              {confirming
-                ? <Spinner size="sm" color={colors.onDark} />
-                : <Text style={[s.primaryBtnText, !canConfirm && s.btnOffText]}>Send {money(sendAmt, senderCcy)}</Text>
-              }
-            </TouchableOpacity>
-
-            {/* ── Payment picker ── */}
-            {showPayPicker && (
-              <View style={s.pickerOverlay}>
-                <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowPayPicker(false)} accessibilityRole="button" accessibilityLabel="Close" />
-                <View style={[s.pickerSheet, { paddingBottom: insets.bottom + 12 }]}>
-                  <SheetHeader title="Pay with" onClose={() => setShowPayPicker(false)} />
-                  <ScrollView style={s.pickerScroll} showsVerticalScrollIndicator={false}>
-                    <TouchableOpacity
-                      style={[s.option, isPicked(null) && s.optionActive]}
-                      onPress={() => pick(null)}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                    >
-                      <View style={s.optionMain}>
-                        <WalletBadge />
-                        <View style={s.flex}>
-                          <Text style={s.optionTitle}>Wallet</Text>
-                          <Text style={s.hint}>{wallet ? money(wallet.balance, senderCcy) : 'Balance'}</Text>
-                        </View>
-                        {isPicked(null) && <CheckCircle size={20} color={colors.primary} />}
-                      </View>
-                    </TouchableOpacity>
-
-                    {(savedCards.length > 0 || STRIPE_PK) && <Text style={s.fieldLabel}>Cards</Text>}
-                    {savedCards.map(m => savedMethodRow(m,
-                      m.last_four ? `•••${m.last_four}`
-                      : m.expiry_month ? `Expires ${String(m.expiry_month).padStart(2, '0')}/${m.expiry_year}`
-                      : 'Card'))}
-                    {STRIPE_PK && addRow('Add new card', 'Credit or debit card', showAddCardDuringPayment)}
-
-                    <Text style={s.fieldLabel}>Bank accounts</Text>
-                    {savedACH.map(m => savedMethodRow(m, 'Bank account'))}
-                    {addRow('Add bank account', 'ACH bank transfer', goAddPaymentMethod)}
-
-                    {savedMobileWallets.length > 0 && <Text style={s.fieldLabel}>Mobile Money</Text>}
-                    {savedMobileWallets.map(m => savedMethodRow(m, 'Mobile wallet'))}
-                  </ScrollView>
-                </View>
-              </View>
-            )}
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      {/* ── Not enough money ── */}
-      <Modal
-        visible={showInsufficientModal}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowInsufficientModal(false)}
-      >
-        <View style={s.overlay}>
-          <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowInsufficientModal(false)} accessibilityRole="button" accessibilityLabel="Close" />
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
-            <SheetHeader title="Not enough in your wallet" onClose={() => setShowInsufficientModal(false)} />
-            <ScrollView style={s.sheetScroll} showsVerticalScrollIndicator={false}>
-              <View style={s.card}>
-                <Row label="Your balance" value={money(walletBalance, senderCcy)} first />
-                <Row label="Transfer amount" value={money(sendAmt, senderCcy)} />
-                <Row label="You still need" value={money(shortfall, senderCcy)} strong color={colors.bad} />
-              </View>
-
-              {paymentMethods.length > 0 && <Text style={s.fieldLabel}>Pay with a saved method</Text>}
-              {paymentMethods.map(m => (
+            {notEnough
+              ? (
+                <TouchableOpacity style={[s.primaryBtn, s.sheetBtn]} onPress={addMoney} activeOpacity={0.85} accessibilityRole="button">
+                  <Text style={s.primaryBtnText}>Add money</Text>
+                </TouchableOpacity>
+              )
+              : (
+                <>
+                  <View style={s.pinRow}>
+                    <Text style={s.pinLabel}>Enter your PIN</Text>
+                    <TextInput
+                      style={[s.pinInput, noOutline, focused === 'pin' && s.fieldFocused]}
+                      placeholder="••••"
+                      placeholderTextColor={colors.textSoft}
+                      accessibilityLabel="PIN"
+                      secureTextEntry
+                      autoComplete="new-password" // or the browser fills in a saved login
+                      keyboardType="number-pad"
+                      maxLength={4}
+                      value={pin}
+                      onChangeText={v => setPin(v.replace(/\D/g, ''))}
+                      onFocus={() => setFocused('pin')}
+                      onBlur={() => setFocused(null)}
+                    />
+                  </View>
                 <TouchableOpacity
-                  key={m.id}
-                  style={[s.option, s.optionOnPage]}
-                  onPress={() => selectMethodAndConfirm(m)}
-                  activeOpacity={0.7}
+                  style={[s.primaryBtn, s.sheetBtn, !canConfirm && !confirming && s.btnOff]}
+                  onPress={confirmTransfer}
+                  disabled={!canConfirm}
+                  activeOpacity={0.85}
                   accessibilityRole="button"
                 >
-                  <View style={s.optionMain}>
-                    <PayMethodBadge method={m} />
-                    <View style={s.flex}>
-                      <Text style={s.optionTitle} numberOfLines={2}>{String(m.label || '')}</Text>
-                      <Text style={[s.hint, s.capital]}>
-                        {m.type === 'card' && m.expiry_month
-                          ? `Expires ${String(m.expiry_month).padStart(2, '0')}/${String(m.expiry_year || '')}`
-                          : String(m.type || '').replace(/_/g, ' ')}
-                      </Text>
-                    </View>
-                    <ChevronRight size={18} color={colors.textSoft} />
-                  </View>
+                  {confirming
+                    ? <Spinner size="sm" color={colors.onDark} />
+                    : <Text style={[s.primaryBtnText, !canConfirm && s.btnOffText]}>Send {money(sendAmt, senderCcy)}</Text>
+                  }
                 </TouchableOpacity>
-              ))}
-            </ScrollView>
-            <TouchableOpacity
-              style={[s.primaryBtn, s.sheetBtn]}
-              onPress={() => { setShowInsufficientModal(false); navigation.navigate('CashIn') }}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-            >
-              <Text style={s.primaryBtnText}>Add money to wallet</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.textBtn} onPress={() => setShowInsufficientModal(false)} activeOpacity={0.7} accessibilityRole="button">
-              <Text style={s.link}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ── Card entry overlay ──
-          Deliberately a plain View, not RN's <Modal>: Stripe's CardField uses
-          Jetpack Compose internally, and Modal hosts its content in a separate
-          Android Dialog window with no ViewTreeLifecycleOwner, which crashes
-          Compose on mount ("ViewTreeLifecycleOwner not found"). Rendering this
-          in-tree instead keeps it under the Activity's own lifecycle owner. */}
-      {showCardEntry && STRIPE_PK && (
-        <KeyboardAvoidingView style={s.cardEntryOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowCardEntry(false)} accessibilityRole="button" accessibilityLabel="Close" />
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
-            <SheetHeader title="Card details" onClose={() => setShowCardEntry(false)} />
-            <View style={s.sheetBody}>
-              {/* Entered directly into Stripe's field; the raw
-                  number/CVC are sent straight to Stripe and never touch our backend */}
-              <CardField
-                postalCodeEnabled={false}
-                placeholders={{ number: '1234 5678 9012 3456' }}
-                style={s.cardField}
-                cardStyle={CARD_FIELD_STYLE}
-                onCardChange={setCardDetails}
-              />
-              <Text style={s.fieldLabel}>Name on card (optional)</Text>
-              <View style={[s.field, s.fieldOnPage, focused === 'holder' && s.fieldFocused]}>
-                <TextInput
-                  style={s.input}
-                  accessibilityLabel="Name on card"
-                  value={cardHolderName}
-                  onChangeText={setCardHolderName}
-                  onFocus={() => setFocused('holder')}
-                  onBlur={() => setFocused(null)}
-                />
-              </View>
-              <View style={s.switchRow}>
-                <Text style={s.switchLabel}>Save card for future payments</Text>
-                <Switch value={saveCard} onValueChange={setSaveCard} trackColor={{ true: colors.primary }} />
-              </View>
-            </View>
-            <TouchableOpacity
-              style={[s.primaryBtn, s.sheetBtn, !confirming && !cardDetails?.complete && s.btnOff]}
-              onPress={processCardAndTransfer}
-              disabled={confirming || !cardDetails?.complete}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-            >
-              {confirming
-                ? <Spinner size="sm" color={colors.onDark} />
-                : <Text style={[s.primaryBtnText, !cardDetails?.complete && s.btnOffText]}>Pay {money(sendAmt, senderCcy)} and send</Text>
-              }
-            </TouchableOpacity>
-            <View style={s.trustRow}>
-              <Shield size={14} color={colors.textSoft} />
-              <Text style={s.hint}>Your card details are encrypted</Text>
-            </View>
+                </>
+              )}
           </View>
         </KeyboardAvoidingView>
-      )}
-
-      {/* ── Bottom bar, same look as the main tabs ── */}
+      </Modal>
     </View>
   )
 }
@@ -1162,24 +754,6 @@ function Row({ label, value, sub, strong, first, color }) {
   )
 }
 
-function WalletBadge() {
-  return <View style={s.badge}><Wallet size={18} color={colors.primary} /></View>
-}
-
-function PayMethodBadge({ method }) {
-  if (!method) return null
-  const brand = method.type === 'card' ? BRAND_LOGO[method.card_brand] : TYPE_BADGE[method.type]
-  if (brand) {
-    return (
-      <View style={[s.badge, { backgroundColor: brand.bg }]}>
-        <Text style={[s.badgeText, { color: brand.fg }]}>{brand.text}</Text>
-      </View>
-    )
-  }
-  const Icon = method.type === 'card' ? CreditCard : getProviderById(method.type) ? Smartphone : Building2
-  return <View style={s.badge}><Icon size={18} color={colors.primary} /></View>
-}
-
 // The page draws its own focus border, so the browser's black box is not needed.
 const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 
@@ -1187,7 +761,6 @@ const s = StyleSheet.create({
   flex:        { flex: 1, minWidth: 0 },
   page:        { flex: 1, backgroundColor: colors.page },
   column:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
-  capital:     { textTransform: 'capitalize' },
   hint:        { fontSize: 13, color: colors.textSoft },
   link:        { fontSize: 14, fontWeight: '600', color: colors.primary },
   iconBtn:     { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -1211,16 +784,9 @@ const s = StyleSheet.create({
   rowStrong:    { fontSize: 16, fontWeight: '700' },
   rowSub:       { fontSize: 13, color: colors.textSoft, marginTop: 2, textAlign: 'right' },
 
-  // ── Fields ───────────────────────────────────────────────────────────────────
-  field:        { flexDirection: 'row', alignItems: 'center', minHeight: 50, marginTop: 4, marginBottom: 8, paddingLeft: 14, paddingRight: 4, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.page },
-  fieldOnPage:  { backgroundColor: colors.card },
+  // ── Labels ───────────────────────────────────────────────────────────────────
   fieldFocused: { borderColor: colors.primary, backgroundColor: colors.card },
   fieldLabel:   { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 20, marginBottom: 8 },
-  input:        { flex: 1, minWidth: 0, alignSelf: 'stretch', fontSize: 16, color: colors.text, paddingVertical: 0, ...noOutline },
-
-  // ── Delivery ─────────────────────────────────────────────────────────────────
-
-  // ── Amount, in the header ───────────────────────────────────────────────────────────────────
 
   // ── Buttons ──────────────────────────────────────────────────────────────────
   primaryBtn:       { minHeight: 52, marginTop: 24, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
@@ -1230,16 +796,13 @@ const s = StyleSheet.create({
   secondaryBtn:     { minHeight: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   secondaryBtnText: { fontSize: 16, fontWeight: '600', color: colors.text },
   textBtn:          { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  trustRow:         { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 12 },
 
   // ── Sheets ───────────────────────────────────────────────────────────────────
   overlay:          { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  cardEntryOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: colors.overlay, zIndex: 1000, elevation: 20 },
   sheet:            { width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '94%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   sheetHeader:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8, paddingTop: 10, paddingBottom: 4 },
   sheetTitle:       { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
   sheetScroll:      { flexGrow: 0, flexShrink: 1, paddingHorizontal: 20 },
-  sheetBody:        { paddingHorizontal: 20, paddingTop: 8 },
   sheetBtn:         { marginHorizontal: 20, marginTop: 12 },
   hero:             { paddingTop: 4, paddingBottom: 16 },
   heroAmount:       { fontSize: 32, lineHeight: 42, fontWeight: '700', color: colors.text, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
@@ -1248,22 +811,10 @@ const s = StyleSheet.create({
   pinLabel:         { fontSize: 15, fontWeight: '600', color: colors.text },
   pinInput:         { width: 140, height: 50, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, textAlign: 'center', fontSize: 20, letterSpacing: 8, color: colors.text, paddingVertical: 0 },
 
-  option:       { flexDirection: 'row', alignItems: 'center', minHeight: 64, marginBottom: 8, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
-  optionOnPage: { marginBottom: 0 },
-  optionActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  optionNeeded: { borderColor: colors.primary },
-  optionMain:   { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  option:       { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  optionShort:  { borderColor: colors.bad },
   optionTitle:  { fontSize: 15, fontWeight: '600', color: colors.text },
   badge:        { width: 44, height: 32, borderRadius: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  badgeText:    { fontSize: 12, fontWeight: '700' },
-
-  pickerOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  pickerSheet:   { maxHeight: '92%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
-  pickerScroll:  { flexGrow: 0, flexShrink: 1, paddingHorizontal: 20, paddingTop: 4 },
-
-  cardField:   { width: '100%', height: 52 },
-  switchRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
-  switchLabel: { flex: 1, fontSize: 15, color: colors.text },
 
   // ── Receipt ──────────────────────────────────────────────────────────────────
   receiptContent: { paddingBottom: 32, gap: 20 },
@@ -1280,6 +831,4 @@ const s = StyleSheet.create({
   emailRow:       { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 },
   emailText:      { flexShrink: 1, fontSize: 13, color: colors.textSoft },
   footer:         { fontSize: 13, color: colors.textSoft, textAlign: 'center' },
-
-  // ── Bottom bar ───────────────────────────────────────────────────────────────
 })
