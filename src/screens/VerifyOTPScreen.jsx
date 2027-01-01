@@ -1,14 +1,11 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import {
-  View, Text, TextInput, TouchableOpacity,
-  StyleSheet, KeyboardAvoidingView, Platform, ScrollView,
-} from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
-import { ShieldCheck, ChevronDown, ChevronUp } from 'lucide-react-native'
+import { ChevronDown, ChevronUp, MessageSquare } from 'lucide-react-native'
 import api from '../api/client'
-import Spinner from '../components/Spinner'
+import { AuthPage, Button, Card, noOutline, ui } from '../components/ui'
+import { colors } from '../theme/colors'
 
 const RESEND_COOLDOWN = 60
 const CODE_TTL = 300
@@ -26,7 +23,6 @@ function fmtSeconds(total) {
 }
 
 export default function VerifyOTPScreen() {
-  const insets = useSafeAreaInsets()
   const navigation = useNavigation()
   const route = useRoute()
   const params = route.params || {}
@@ -147,100 +143,70 @@ export default function VerifyOTPScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#F9FAFB' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[s.container, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={s.iconWrap}>
-          <View style={s.iconBox}>
-            <ShieldCheck size={32} color="#fff" />
-          </View>
-          <Text style={s.title}>Verify OTP</Text>
-          <Text style={s.sub}>Enter the 6-digit code sent to</Text>
-          <Text style={s.phone}>{maskPhone(params.phone_number)}</Text>
-          <Text style={[s.expiry, expiry <= 0 && s.expiryExpired]}>
-            {expiry > 0 ? `Code expires in ${fmtSeconds(expiry)}` : 'Code expired. Resend for a new one.'}
-          </Text>
-        </View>
+    <AuthPage icon={MessageSquare} title="Enter your code" sub={`We sent 6 digits to ${maskPhone(params.phone_number)}`}>
+      <View style={s.boxes}>
+        {digits.map((d, i) => (
+          <TextInput
+            key={i}
+            ref={el => inputs.current[i] = el}
+            style={[s.box, d ? s.boxFilled : null, expiry <= 0 && s.boxExpired]}
+            value={d}
+            onChangeText={v => handleDigit(i, v)}
+            onKeyPress={e => handleKey(i, e)}
+            keyboardType="number-pad"
+            maxLength={1}
+            textAlign="center"
+            selectTextOnFocus
+            editable={expiry > 0}
+            accessibilityLabel={`Digit ${i + 1} of 6`}
+          />
+        ))}
+      </View>
+      <Text style={[ui.hint, s.expiry, expiry <= 0 && { color: colors.bad }]}>
+        {expiry > 0 ? `Code expires in ${fmtSeconds(expiry)}` : 'Code expired. Resend for a new one.'}
+      </Text>
 
-        <View style={s.otpRow}>
-          {digits.map((d, i) => (
-            <TextInput
-              key={i}
-              ref={el => inputs.current[i] = el}
-              style={[s.otpBox, d ? s.otpBoxFilled : null, expiry <= 0 && s.otpBoxExpired]}
-              value={d}
-              onChangeText={v => handleDigit(i, v)}
-              onKeyPress={e => handleKey(i, e)}
-              keyboardType="number-pad"
-              maxLength={1}
-              textAlign="center"
-              selectTextOnFocus
-              editable={expiry > 0}
-            />
-          ))}
-        </View>
+      <Button title="Verify" onPress={() => submit()} loading={loading} disabled={expiry <= 0} />
+      <Button
+        title={cooldown > 0 ? `Send a new code in ${cooldown}s` : 'Send a new code'}
+        kind="text"
+        onPress={resend}
+        loading={resending}
+        disabled={cooldown > 0}
+        style={s.resend}
+      />
 
-        <TouchableOpacity style={[s.btn, loading && s.btnDisabled]} onPress={() => submit()} disabled={loading || expiry <= 0}>
-          {loading ? <Spinner size="sm" color="#fff" /> : <Text style={s.btnText}>Verify</Text>}
-        </TouchableOpacity>
+      <TouchableOpacity
+        style={s.help}
+        onPress={() => setShowHelp(v => !v)}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showHelp }}
+      >
+        <Text style={ui.link}>Didn't receive the code?</Text>
+        {showHelp ? <ChevronUp size={18} color={colors.primary} /> : <ChevronDown size={18} color={colors.primary} />}
+      </TouchableOpacity>
 
-        <View style={s.resendWrap}>
-          {resending ? (
-            <Spinner size="sm" color="#4F46E5" />
-          ) : cooldown > 0 ? (
-            <Text style={s.cooldownText}>Resend code in {cooldown}s</Text>
-          ) : (
-            <TouchableOpacity style={s.resendBtn} onPress={resend} activeOpacity={0.8}>
-              <Text style={s.resendBtnText}>Resend Code</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <TouchableOpacity style={s.helpToggle} onPress={() => setShowHelp(v => !v)} activeOpacity={0.7}>
-          <Text style={s.helpToggleText}>Didn't receive the code?</Text>
-          {showHelp ? <ChevronUp size={16} color="#4F46E5" /> : <ChevronDown size={16} color="#4F46E5" />}
-        </TouchableOpacity>
-
-        {showHelp && (
-          <View style={s.helpCard}>
-            <Text style={s.helpItem}>Make sure your phone has signal and can receive SMS.</Text>
-            <Text style={s.helpItem}>Double-check that the number {maskPhone(params.phone_number)} is correct.</Text>
-            <Text style={s.helpItem}>Wait a few seconds — some carriers can delay messages.</Text>
-            <Text style={s.helpItem}>Still nothing? Use Resend Code or contact support.</Text>
-
-            <TouchableOpacity onPress={() => navigation.goBack()} style={s.wrongNumber} activeOpacity={0.7}>
-              <Text style={s.wrongNumberText}>Wrong number? Go back and edit it</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      {showHelp && (
+        <Card style={s.helpCard}>
+          <Text style={ui.body}>Make sure your phone has signal and can receive SMS.</Text>
+          <Text style={ui.body}>Double-check that the number {maskPhone(params.phone_number)} is correct.</Text>
+          <Text style={ui.body}>Wait a few seconds. Some carriers can delay messages.</Text>
+          <Text style={ui.body}>Still nothing? Send a new code or contact support.</Text>
+          <Button title="Change my number" kind="secondary" onPress={() => navigation.goBack()} />
+        </Card>
+      )}
+    </AuthPage>
   )
 }
 
 const s = StyleSheet.create({
-  container:      { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24 },
-  iconWrap:       { alignItems: 'center', marginBottom: 40 },
-  iconBox:        { width: 64, height: 64, backgroundColor: '#22C55E', borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  title:          { fontSize: 24, fontWeight: '700', color: '#111827' },
-  sub:            { fontSize: 14, color: '#6B7280', marginTop: 4, textAlign: 'center' },
-  phone:          { fontSize: 15, fontWeight: '700', color: '#374151', marginTop: 4 },
-  expiry:         { fontSize: 12, fontWeight: '600', color: '#9CA3AF', marginTop: 8 },
-  expiryExpired:  { color: '#EF4444' },
-  otpRow:         { flexDirection: 'row', justifyContent: 'center', gap: 10, marginBottom: 32 },
-  otpBox:         { width: 48, height: 56, borderWidth: 2, borderColor: '#E5E7EB', borderRadius: 14, fontSize: 22, fontWeight: '700', color: '#111827', backgroundColor: '#fff' },
-  otpBoxFilled:   { borderColor: '#4F46E5' },
-  otpBoxExpired:  { borderColor: '#FECACA', backgroundColor: '#FEF2F2' },
-  btn:            { backgroundColor: '#4F46E5', borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  btnDisabled:    { opacity: 0.5 },
-  btnText:        { color: '#fff', fontSize: 16, fontWeight: '700' },
-  resendWrap:     { alignItems: 'center', marginTop: 24, minHeight: 40 },
-  cooldownText:   { fontSize: 14, color: '#9CA3AF' },
-  resendBtn:      { borderWidth: 1.5, borderColor: '#4F46E5', borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 },
-  resendBtnText:  { fontSize: 14, fontWeight: '700', color: '#4F46E5' },
-  helpToggle:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 20 },
-  helpToggleText: { fontSize: 14, fontWeight: '600', color: '#4F46E5' },
-  helpCard:       { backgroundColor: '#fff', borderRadius: 16, padding: 18, marginTop: 16, borderWidth: 1.5, borderColor: '#E5E7EB' },
-  helpItem:       { fontSize: 13, color: '#4B5563', marginBottom: 10, lineHeight: 20 },
-  wrongNumber:    { marginTop: 8, alignSelf: 'center' },
-  wrongNumberText:{ fontSize: 13, fontWeight: '700', color: '#4F46E5' },
+  boxes:      { flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  box:        { flex: 1, minWidth: 0, maxWidth: 54, height: 58, borderWidth: 1.5, borderColor: colors.line, borderRadius: 12, fontSize: 24, fontWeight: '700', color: colors.text, backgroundColor: colors.card, ...noOutline },
+  boxFilled:  { borderColor: colors.primary },
+  boxExpired: { borderColor: colors.bad },
+  expiry:     { textAlign: 'center', marginTop: 14, marginBottom: 24 },
+  resend:     { marginTop: 4 },
+  help:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44 },
+  helpCard:   { gap: 10, paddingVertical: 16, marginTop: 8 },
 })
