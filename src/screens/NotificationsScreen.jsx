@@ -1,22 +1,15 @@
 import { useState, useEffect } from 'react'
-import {
-  View, Text, TouchableOpacity, StyleSheet,
-  FlatList, ActivityIndicator,
-} from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Toast from 'react-native-toast-message'
-import { BellOff } from 'lucide-react-native'
+import { ArrowLeftRight, Bell, Gift, Info, ShieldAlert } from 'lucide-react-native'
 import api from '../api/client'
+import EmptyState from '../components/EmptyState'
+import { Header, ui } from '../components/ui'
+import { colors } from '../theme/colors'
 
-const TYPE_COLOR = {
-  transaction: { bg: '#F0FDF4', text: '#16A34A' },
-  security:    { bg: '#FEF2F2', text: '#DC2626' },
-  promotion:   { bg: '#F5F3FF', text: '#7C3AED' },
-  system:      { bg: '#F3F4F6', text: '#6B7280' },
-}
+const TYPE_ICON = { transaction: ArrowLeftRight, security: ShieldAlert, promotion: Gift, system: Info }
 
 export default function NotificationsScreen() {
-  const insets = useSafeAreaInsets()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -35,7 +28,7 @@ export default function NotificationsScreen() {
   }
 
   const renderItem = ({ item: n }) => {
-    const tc = TYPE_COLOR[n.type] ?? TYPE_COLOR.system
+    const Icon = TYPE_ICON[n.type] ?? Info
     const date = new Date(n.created_at).toLocaleString('en', {
       month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
     })
@@ -43,40 +36,35 @@ export default function NotificationsScreen() {
       <TouchableOpacity
         style={[s.card, !n.is_read && s.cardUnread]}
         onPress={() => !n.is_read && markRead(n.id)}
-        activeOpacity={0.85}
+        activeOpacity={n.is_read ? 1 : 0.7}
+        accessibilityLabel={`${n.is_read ? '' : 'Unread. '}${n.title}. ${n.message}`}
       >
-        <View style={s.cardTop}>
-          <View style={[s.typeBadge, { backgroundColor: tc.bg }]}>
-            <Text style={[s.typeText, { color: tc.text }]}>{n.type}</Text>
+        <View style={s.icon}><Icon size={20} color={colors.primary} /></View>
+        <View style={ui.flex}>
+          <View style={s.titleRow}>
+            <Text style={[s.title, n.is_read && s.titleRead]}>{n.title}</Text>
+            {!n.is_read && <View style={s.dot} />}
           </View>
-          {!n.is_read && <View style={s.unreadDot} />}
+          <Text style={s.message}>{n.message}</Text>
+          <Text style={s.date}>{date}</Text>
         </View>
-        <Text style={s.notifTitle}>{n.title}</Text>
-        <Text style={s.notifMsg}>{n.message}</Text>
-        <Text style={s.notifDate}>{date}</Text>
       </TouchableOpacity>
     )
   }
 
   return (
-    <View style={[s.container, { paddingTop: insets.top }]}>
-      <View style={s.topBar}>
-        <Text style={s.title}>Notifications</Text>
-      </View>
-
+    <View style={ui.page}>
+      <Header title="Alerts" back={false} />
       {loading ? (
-        <View style={s.center}><ActivityIndicator size="large" color="#4F46E5" /></View>
-      ) : items.length === 0 ? (
-        <View style={s.center}>
-          <BellOff size={40} color="#D1D5DB" />
-          <Text style={s.emptyText}>No notifications</Text>
-        </View>
+        <View style={ui.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : (
         <FlatList
           data={items}
           keyExtractor={n => String(n.id)}
           renderItem={renderItem}
-          contentContainerStyle={s.list}
+          contentContainerStyle={[ui.column, s.list]}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={<EmptyState icon={Bell} title="No alerts yet" sub="Messages about your money and account appear here" />}
         />
       )}
     </View>
@@ -84,19 +72,14 @@ export default function NotificationsScreen() {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F9FAFB' },
-  topBar:    { paddingHorizontal: 20, paddingVertical: 16 },
-  title:     { fontSize: 22, fontWeight: '700', color: '#111827' },
-  list:      { padding: 20, gap: 10 },
-  card:      { backgroundColor: '#fff', borderRadius: 16, padding: 14, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2 },
-  cardUnread:{ borderLeftWidth: 4, borderLeftColor: '#4F46E5' },
-  cardTop:   { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  typeBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  typeText:  { fontSize: 11, fontWeight: '600', textTransform: 'capitalize' },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#4F46E5' },
-  notifTitle:{ fontSize: 14, fontWeight: '700', color: '#1F2937' },
-  notifMsg:  { fontSize: 13, color: '#6B7280', marginTop: 3 },
-  notifDate: { fontSize: 11, color: '#D1D5DB', marginTop: 8 },
-  center:    { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
-  emptyText: { fontSize: 16, fontWeight: '500', color: '#9CA3AF' },
+  list:       { paddingVertical: 20, gap: 10 },
+  card:       { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  cardUnread: { borderColor: colors.primary },
+  icon:       { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  titleRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  title:      { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.text },
+  titleRead:  { fontWeight: '500' },
+  dot:        { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: colors.primary },
+  message:    { fontSize: 14, lineHeight: 20, color: colors.textSoft, marginTop: 4 },
+  date:       { fontSize: 12, color: colors.textSoft, marginTop: 8 },
 })
