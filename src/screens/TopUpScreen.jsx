@@ -1,13 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import {
-  View, Text, TextInput, TouchableOpacity,
-  StyleSheet, ScrollView, KeyboardAvoidingView, Platform,
-} from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { StyleSheet, Text, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { CardField, useStripe } from '@stripe/stripe-react-native'
-import { ArrowLeft, Landmark, CheckCircle2 } from 'lucide-react-native'
+import { AlertCircle, CheckCircle2, Landmark } from 'lucide-react-native'
 import api from '../api/client'
 import Spinner from '../components/Spinner'
 import useWalletBalance from '../hooks/useWalletBalance'
@@ -15,6 +11,8 @@ import { BANK_FLOW_AVAILABLE } from '../config/bankFlow'
 import {
   stripClientSecret, takeClientSecret, confirmErrorMessage, isInFlight, walletCreditRow, showRetryNotice,
 } from '../utils/topUpFlow'
+import { Button, Card, Field, MenuRow, Page, Row, ui } from '../components/ui'
+import { colors } from '../theme/colors'
 
 // Wallet top-up by card (spec 001-wallet-top-up, T033/T034f).
 //
@@ -35,18 +33,17 @@ const STRIPE_PK = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY
 const AMOUNT_RE = /^\d{1,9}(\.\d{1,2})?$/
 const POLL_MS = 3000
 const POLL_MAX = 20
-const BTN = '#16A34A'
 
 // CardField's `cardStyle` prop is native-only config, not RN's `style` — it must be a
 // plain object; StyleSheet.create() refs resolve only for `style`.
 const CARD_FIELD_STYLE = {
   backgroundColor: '#FFFFFF',
   borderWidth: 1.5,
-  borderColor: '#E5E7EB',
-  borderRadius: 14,
-  fontSize: 15,
-  textColor: '#111827',
-  placeholderColor: '#9CA3AF',
+  borderColor: colors.line,
+  borderRadius: 12,
+  fontSize: 16,
+  textColor: colors.text,
+  placeholderColor: colors.textSoft,
 }
 
 const STATUS_COPY = {
@@ -71,7 +68,6 @@ const apiMessage = (err, fallback) =>
 
 export default function TopUpScreen() {
   const navigation = useNavigation()
-  const insets = useSafeAreaInsets()
   const { confirmPayment } = useStripe()
   const { wallet, loading: walletLoading, refresh: refreshWallet } = useWalletBalance()
 
@@ -222,169 +218,112 @@ export default function TopUpScreen() {
   const canSubmit = amountValid && cardComplete && !!STRIPE_PK && !busy
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={s.container} keyboardShouldPersistTaps="handled">
-        <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn}>
-            <ArrowLeft size={20} color="#374151" />
-          </TouchableOpacity>
-          <Text style={s.title}>Add Money</Text>
-          <View style={{ width: 36 }} />
-        </View>
-
-        <View style={s.content}>
-          {showPanel ? (
-            <View style={s.card}>
-              <View style={s.statusRow}>
-                {inFlight && !stalled
-                  ? <Spinner size="sm" color={BTN} />
-                  : <CheckCircle2 size={20} color={topUp.status === 'Completed' ? BTN : '#9CA3AF'} />}
-                <Text style={s.statusLabel}>{status.label}</Text>
-              </View>
-              <Text style={s.hint}>{inFlight && stalled ? STALLED_HINT : status.hint}</Text>
-              {topUp.next_action?.instructions
-                ? <Text style={[s.hint, { color: '#111827' }]}>{topUp.next_action.instructions}</Text>
-                : null}
-
-              <View style={s.divider} />
-              <Row label="You pay" value={money(topUp.gross_amount, topUp.currency)} />
-              <Row label="Fee" value={money(topUp.fee_amount, topUp.currency)} />
-              {creditRow
-                ? <Row label={creditRow.label} value={money(topUp.net_amount, topUp.currency)} bold />
-                : null}
-              <Row label="Reference" value={topUp.reference} mono />
-
-              {/* No cancel here on purpose: once the card has been submitted to Stripe the payment
-                  can still succeed, and cancelling our record would leave it with nothing to credit. */}
-              {!inFlight && (
-                <TouchableOpacity style={[s.btn, { backgroundColor: BTN }]} onPress={reset}>
-                  <Text style={s.btnText}>Done</Text>
-                </TouchableOpacity>
-              )}
+    <Page title="Add money">
+      {showPanel ? (
+        <>
+          <Card style={s.panel}>
+            <View style={s.statusRow}>
+              {inFlight && !stalled
+                ? <Spinner size="sm" color={colors.primary} />
+                : topUp.status === 'Completed'
+                  ? <CheckCircle2 size={24} color={colors.good} />
+                  : <AlertCircle size={24} color={colors.textSoft} />}
+              <Text style={s.statusLabel}>{status.label}</Text>
             </View>
+            <Text style={ui.body}>{inFlight && stalled ? STALLED_HINT : status.hint}</Text>
+            {topUp.next_action?.instructions
+              ? <Text style={[ui.body, { color: colors.text }]}>{topUp.next_action.instructions}</Text>
+              : null}
+          </Card>
+          <Card style={s.details}>
+            <Row first label="You pay" value={money(topUp.gross_amount, topUp.currency)} />
+            <Row label="Fee" value={money(topUp.fee_amount, topUp.currency)} />
+            {creditRow
+              ? <Row label={creditRow.label} value={money(topUp.net_amount, topUp.currency)} strong />
+              : null}
+            <Row label="Reference" value={topUp.reference} />
+          </Card>
+
+          {/* No cancel here on purpose: once the card has been submitted to Stripe the payment
+              can still succeed, and cancelling our record would leave it with nothing to credit. */}
+          {!inFlight && <Button title="Done" onPress={reset} style={s.done} />}
+        </>
+      ) : (
+        <>
+          <Field
+            label="Amount"
+            placeholder="25.00"
+            keyboardType="decimal-pad"
+            value={amount}
+            onChangeText={setAmount}
+            editable={!hasSession && !busy}
+            maxLength={12}
+            boxStyle={hasSession && s.locked}
+            right={<Text style={ui.unit}>{currency}</Text>}
+            hint="The fee, if any, is shown after you confirm, before any money is added."
+          />
+
+          <Text style={ui.label}>Card</Text>
+          {STRIPE_PK ? (
+            <CardField
+              postalCodeEnabled
+              placeholders={{ number: '1234 5678 9012 3456' }}
+              style={s.cardField}
+              cardStyle={CARD_FIELD_STYLE}
+              onCardChange={(details) => setCardComplete(!!details?.complete)}
+            />
           ) : (
-            <>
-              <Text style={s.label}>Amount ({currency})</Text>
-              <TextInput
-                style={[s.input, hasSession && s.inputLocked]}
-                placeholder="25.00"
-                placeholderTextColor="#9CA3AF"
-                keyboardType="decimal-pad"
-                value={amount}
-                onChangeText={setAmount}
-                editable={!hasSession && !busy}
-                maxLength={12}
-              />
-              <Text style={s.note}>The fee, if any, is shown after you confirm, before any money is added.</Text>
+            <Text style={ui.body}>Card payments are not available in this build.</Text>
+          )}
+          <Text style={[ui.hint, s.cardHint]}>
+            {STRIPE_PK ? 'Debit or credit. Your card details go straight to Stripe and are never stored by this app.' : ''}
+          </Text>
 
-              <Text style={[s.label, { marginTop: 22 }]}>Card</Text>
-              {STRIPE_PK ? (
-                <CardField
-                  postalCodeEnabled
-                  placeholders={{ number: '1234 5678 9012 3456' }}
-                  style={s.cardField}
-                  cardStyle={CARD_FIELD_STYLE}
-                  onCardChange={(details) => setCardComplete(!!details?.complete)}
-                />
-              ) : (
-                <Text style={s.note}>Card payments are not available in this build.</Text>
-              )}
-              <Text style={s.note}>Debit or credit. Your card details go straight to Stripe and are never stored by this app.</Text>
-
-              {BANK_FLOW_AVAILABLE ? (
-                // Bank (ACH) has its own screen: Stripe links and verifies the account, and the
-                // customer accepts the debit authorization there (T034d).
-                <TouchableOpacity
-                  style={s.method}
-                  onPress={() => navigation.navigate('BankTopUp')}
-                  disabled={hasSession || busy}
-                  activeOpacity={0.8}
-                >
-                  <View style={s.methodIcon}><Landmark size={18} color="#374151" /></View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.methodName}>Bank account (ACH)</Text>
-                    <Text style={s.methodSub}>Up to 4 business days</Text>
-                  </View>
-                </TouchableOpacity>
-              ) : (
-                <View style={[s.method, s.methodDisabled]}>
-                  <View style={s.methodIcon}><Landmark size={18} color="#9CA3AF" /></View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[s.methodName, { color: '#9CA3AF' }]}>Bank account (ACH)</Text>
-                    <Text style={s.methodSub}>Coming soon</Text>
-                  </View>
-                </View>
-              )}
-
-              {showRetryNotice({ hasSession, busy }) && (
-                <Text style={[s.note, { color: '#B45309', marginTop: 14 }]}>
-                  Your payment did not go through. Check your card or use another one, then try again.
-                </Text>
-              )}
-
-              <TouchableOpacity
-                style={[s.btn, { backgroundColor: BTN }, !canSubmit && s.btnDisabled]}
-                onPress={submit}
-                disabled={!canSubmit}
-              >
-                {busy
-                  ? <Spinner size="sm" color="#fff" />
-                  : <Text style={s.btnText}>
-                      {hasSession ? 'Try again' : amountValid ? `Add ${money(amount, currency)}` : 'Add money'}
-                    </Text>}
-              </TouchableOpacity>
-
-              {hasSession && !busy && (
-                <TouchableOpacity style={s.secondaryBtn} onPress={abandon}>
-                  <Text style={s.secondaryBtnText}>Cancel this top-up</Text>
-                </TouchableOpacity>
-              )}
-            </>
+          {showRetryNotice({ hasSession, busy }) && (
+            <Text style={s.retry}>
+              Your payment did not go through. Check your card or use another one, then try again.
+            </Text>
           )}
 
-          {walletLoading && !wallet ? <View style={{ paddingVertical: 12 }}><Spinner color={BTN} /></View> : null}
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  )
-}
+          <Button
+            title={hasSession ? 'Try again' : amountValid ? `Add ${money(amount, currency)}` : 'Add money'}
+            onPress={submit}
+            disabled={!canSubmit}
+            loading={busy}
+          />
+          {hasSession && !busy && <Button title="Cancel this top-up" kind="text" onPress={abandon} style={s.cancel} />}
 
-function Row({ label, value, bold, mono }) {
-  return (
-    <View style={s.row}>
-      <Text style={s.rowLabel}>{label}</Text>
-      <Text style={[s.rowValue, bold && { fontWeight: '800' }, mono && { fontFamily: 'monospace', fontSize: 12 }]}>{value}</Text>
-    </View>
+          <Text style={[ui.sectionTitle, s.other]}>Other ways</Text>
+          <Card>
+            {/* Bank (ACH) has its own screen: Stripe links and verifies the account, and the
+                customer accepts the debit authorization there (T034d). */}
+            <MenuRow
+              first
+              icon={Landmark}
+              title="Bank account (ACH)"
+              sub={BANK_FLOW_AVAILABLE ? 'Up to 4 business days' : 'Coming soon'}
+              onPress={BANK_FLOW_AVAILABLE && !hasSession && !busy ? () => navigation.navigate('BankTopUp') : null}
+            />
+          </Card>
+        </>
+      )}
+
+      {walletLoading && !wallet ? <View style={s.loading}><Spinner /></View> : null}
+    </Page>
   )
 }
 
 const s = StyleSheet.create({
-  container:  { flex: 1, backgroundColor: '#F9FAFB' },
-  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12 },
-  backBtn:    { width: 36, height: 36, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  title:      { fontSize: 18, fontWeight: '700', color: '#111827' },
-  content:    { paddingHorizontal: 20, paddingBottom: 40 },
-  label:      { fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 6 },
-  note:       { fontSize: 12, color: '#6B7280', marginTop: 6 },
-  input:      { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13, fontSize: 15, color: '#111827' },
-  inputLocked:{ backgroundColor: '#F3F4F6', color: '#6B7280' },
-  cardField:  { height: 50, width: '100%' },
-  method:     { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, padding: 14, marginTop: 18 },
-  methodDisabled: { opacity: 0.6 },
-  methodIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
-  methodName: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  methodSub:  { fontSize: 12, color: '#9CA3AF', marginTop: 1 },
-  btn:        { borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 20 },
-  btnDisabled:{ opacity: 0.5 },
-  btnText:    { color: '#fff', fontSize: 16, fontWeight: '700' },
-  secondaryBtn:     { borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 12, borderWidth: 1.5, borderColor: '#E5E7EB' },
-  secondaryBtnText: { color: '#374151', fontSize: 15, fontWeight: '600' },
-  card:       { backgroundColor: '#fff', borderRadius: 18, padding: 18 },
-  statusRow:  { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  statusLabel:{ fontSize: 18, fontWeight: '800', color: '#111827' },
-  hint:       { fontSize: 13, color: '#6B7280', lineHeight: 19, marginBottom: 6 },
-  divider:    { height: 1, backgroundColor: '#F3F4F6', marginVertical: 12 },
-  row:        { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 },
-  rowLabel:   { fontSize: 14, color: '#6B7280' },
-  rowValue:   { fontSize: 14, color: '#111827', fontWeight: '600' },
+  panel:       { paddingVertical: 18, gap: 8 },
+  statusRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  statusLabel: { flex: 1, fontSize: 20, fontWeight: '700', color: colors.text },
+  details:     { marginTop: 12 },
+  done:        { marginTop: 24 },
+  locked:      { backgroundColor: colors.page },
+  cardField:   { width: '100%', height: 52 },
+  cardHint:    { marginTop: 8, marginBottom: 24 },
+  retry:       { fontSize: 14, lineHeight: 20, color: colors.bad, marginBottom: 16 },
+  cancel:      { marginTop: 8 },
+  other:       { marginTop: 32, marginBottom: 10 },
+  loading:     { paddingVertical: 12 },
 })
