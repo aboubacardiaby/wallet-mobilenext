@@ -61,7 +61,7 @@ export default function NotificationsScreen() {
 
   return (
     <View style={ui.page}>
-      <Header title="Alerts" />
+      <Header title="Notifications" />
       {loading ? (
         <View style={ui.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : (
@@ -72,7 +72,7 @@ export default function NotificationsScreen() {
           contentContainerStyle={[ui.column, s.list]}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={<MoneyRequests requests={requests} onChange={refresh} />}
-          ListEmptyComponent={requests.length ? null : <EmptyState icon={Bell} title="No alerts yet" sub="Messages about your money and account appear here" />}
+          ListEmptyComponent={requests.length ? null : <EmptyState icon={Bell} title="No notifications yet" sub="Messages about your money and account appear here" />}
         />
       )}
     </View>

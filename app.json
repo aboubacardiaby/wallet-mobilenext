@@ -28,6 +28,12 @@
     },
     "plugins": [
       [
+        "expo-notifications",
+        {
+          "color": "#6D2FE0"
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Allow Kalipeh to access your photos for KYC verification.",

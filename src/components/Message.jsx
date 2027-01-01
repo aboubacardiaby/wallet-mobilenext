@@ -2,7 +2,7 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
-import { Check, Info, X } from 'lucide-react-native'
+import { Bell, Check, Info, X } from 'lucide-react-native'
 import { useAppWidth } from './AppFrame'
 import { colors } from '../theme/colors'
 
@@ -10,13 +10,14 @@ const LOOKS = {
   success: { Icon: Check, color: colors.good },
   error:   { Icon: X, color: colors.bad },
   info:    { Icon: Info, color: colors.primary },
+  alert:   { Icon: Bell, color: colors.primary },
 }
 
-function Message({ type, text1, text2, hide }) {
+function Message({ type, text1, text2, hide, onPress }) {
   const width = useAppWidth()
   const { Icon, color } = LOOKS[type]
   return (
-    <TouchableOpacity style={[s.box, { width: width - 32 }]} onPress={() => hide()} activeOpacity={0.9} accessibilityRole="alert" accessibilityLiveRegion="polite">
+    <TouchableOpacity style={[s.box, { width: width - 32 }]} onPress={() => { hide(); onPress?.() }} activeOpacity={0.9} accessibilityRole="alert" accessibilityLiveRegion="polite">
       <View style={[s.icon, { backgroundColor: color }]}><Icon size={18} color={colors.onDark} strokeWidth={3} /></View>
       <View style={s.texts}>
         <Text style={s.title} numberOfLines={3}>{text1}</Text>

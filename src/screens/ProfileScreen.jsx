@@ -7,9 +7,10 @@ import { Clock, CreditCard, HelpCircle, LogOut, Pencil, QrCode, ShieldAlert, Shi
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import Avatar from '../components/Avatar'
-import { Button, Card, Field, Header, MenuRow, Row, SectionTitle, SheetHeader, ui } from '../components/ui'
+import { Button, Card, Field, Header, MenuRow, Row, SectionTitle, SheetHeader, SwitchRow, ui } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
 import { openHelp } from '../utils/help'
+import { popups, setPopups } from '../utils/popups'
 import { countryOfPhone } from '../utils/phone'
 import COUNTRIES from '../data/countries'
 import { CURRENCY_NAMES } from '../data/currencyNames'
@@ -20,7 +21,7 @@ const KYC_CONFIG = {
   verified:     { Icon: ShieldCheck, label: 'Verified',      color: colors.good },
   not_started:  { Icon: ShieldAlert, label: 'Not started',   color: colors.warn, title: 'Verify your identity', sub: 'Verify your identity to send higher amounts.', cta: 'Start' },
   pending:      { Icon: ShieldAlert, label: 'Not verified',  color: colors.warn, title: 'Verify your identity', sub: 'Send your ID, then you can send money.', cta: 'Start' },
-  under_review: { Icon: Clock,       label: 'Under review',  color: colors.warn, title: 'We are checking your documents', sub: 'You will see Verified here when it is done.' },
+  under_review: { Icon: Clock,       label: 'Under review',  color: colors.warn, title: 'We are checking your documents', sub: 'We will tell you when it is done.' },
   rejected:     { Icon: ShieldAlert, label: 'Action needed', color: colors.bad,  title: 'Verification failed', sub: 'Your submission was rejected. Please try again.', cta: 'Try again' },
 }
 
@@ -30,8 +31,14 @@ export default function ProfileScreen() {
   const { user, logout, refreshProfile } = useAuth()
   const currency = useHomeCurrency()
   const [editing, setEditing] = useState(false)
+  const [popupsOn, setPopupsOn] = useState(popups.on)
 
   useEffect(() => { refreshProfile() }, [refreshProfile])
+
+  const changePopups = (on) => {
+    setPopupsOn(on)
+    setPopups(on)
+  }
 
   const handleLogout = () => {
     Alert.alert('Sign out', 'Are you sure you want to sign out?', [
@@ -90,6 +97,16 @@ export default function ProfileScreen() {
             {user?.user_type === 'sender' && (
               <MenuRow icon={CreditCard} title="Payment methods" sub="Cards, bank and wallets" onPress={() => navigation.navigate('PaymentMethods')} />
             )}
+          </Card>
+
+          <SectionTitle>Notifications</SectionTitle>
+          <Card>
+            <SwitchRow
+              label="Push notifications"
+              sub="When money moves or your account changes"
+              value={popupsOn}
+              onValueChange={changePopups}
+            />
           </Card>
 
           <SectionTitle>Security and help</SectionTitle>

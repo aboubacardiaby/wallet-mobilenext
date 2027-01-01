@@ -6,6 +6,7 @@ import { ActivityIndicator, View } from 'react-native'
 import { Home, ArrowLeftRight, TrendingUp } from 'lucide-react-native'
 
 import { useAuth } from '../context/AuthContext'
+import useAlertPopups from '../hooks/useAlertPopups'
 import Avatar from '../components/Avatar'
 import ScanTab from '../components/ScanTab'
 import { colors } from '../theme/colors'
@@ -46,6 +47,7 @@ const NoScreen = () => null
 
 function MainTabs({ navigation }) {
   const { bottom } = useSafeAreaInsets()
+  useAlertPopups(() => navigation.navigate('Main', { screen: 'Notifications' }))
   return (
     <Tab.Navigator
       screenOptions={{
