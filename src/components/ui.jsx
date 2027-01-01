@@ -21,7 +21,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const style = document.createElement('style')
   style.textContent = `
     input:-webkit-autofill { transition: background-color 999999s, color 999999s; }
-    :focus-visible:not(input):not(textarea) { outline: 2px solid #A987FF; outline-offset: 2px; }`
+    :focus-visible:not(input):not(textarea) { outline: 2px solid ${colors.lit}; outline-offset: 2px; }`
   document.head.appendChild(style)
 }
 
@@ -188,7 +188,7 @@ export function SwitchRow({ label, sub, value, onValueChange, style, onDark }) {
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={onDark ? { true: '#A987FF', false: 'rgba(255,255,255,0.3)' } : { true: colors.primary, false: '#C3C8D6' }}
+        trackColor={onDark ? { true: colors.lit, false: 'rgba(255,255,255,0.3)' } : { true: colors.primary, false: '#C3C8D6' }}
         thumbColor="#fff"
         activeThumbColor="#fff"
         accessibilityLabel={label}
@@ -332,7 +332,7 @@ export const ui = StyleSheet.create({
   btn_secondary: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   btn_danger:    { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   btn_text:      { minHeight: 48 },
-  btnOff:        { backgroundColor: '#E4DCF7', borderColor: '#E4DCF7' },
+  btnOff:        { backgroundColor: colors.primaryOff, borderColor: colors.primaryOff },
   btnText:       { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   btnTextSmall:  { fontSize: 15 },
 

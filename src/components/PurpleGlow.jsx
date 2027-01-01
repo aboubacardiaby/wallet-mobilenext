@@ -10,8 +10,8 @@ import { colors } from '../theme/colors'
 // Soft lights over the purple: violet in the middle, a cool one left, a warm one right.
 const LIGHTS = [
   { key: 'v', color: colors.glow, opacity: '0.6',  cx: '0.55', cy: '0.2', rx: '0.75', ry: '0.5' },
-  { key: 'c', color: '#2F6F8F',   opacity: '0.55', cx: '0',    cy: '0.7',  rx: '0.6', ry: '0.35' },
-  { key: 'w', color: '#8A4A5E',   opacity: '0.6',  cx: '1',    cy: '0.75', rx: '0.6', ry: '0.35' },
+  { key: 'c', color: colors.glowLeft,   opacity: '0.55', cx: '0',    cy: '0.7',  rx: '0.6', ry: '0.35' },
+  { key: 'w', color: colors.glowRight,   opacity: '0.6',  cx: '1',    cy: '0.75', rx: '0.6', ry: '0.35' },
 ]
 
 export default function PurpleGlow() {

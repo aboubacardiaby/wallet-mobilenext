@@ -1233,7 +1233,7 @@ const s = StyleSheet.create({
   // ── Buttons ──────────────────────────────────────────────────────────────────
   primaryBtn:       { minHeight: 52, marginTop: 24, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   primaryBtnText:   { fontSize: 16, fontWeight: '600', color: colors.onDark },
-  btnOff:           { backgroundColor: '#E4DCF7' },
+  btnOff:           { backgroundColor: colors.primaryOff },
   btnOffText:       { color: colors.textSoft },
   secondaryBtn:     { minHeight: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   secondaryBtnText: { fontSize: 16, fontWeight: '600', color: colors.text },

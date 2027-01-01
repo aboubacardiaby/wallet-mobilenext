@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { useColorScheme, Appearance } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { colors } from '../theme/colors'
 
 export const ThemeContext = createContext({
   theme: 'light',
@@ -17,7 +18,7 @@ export const themes = {
     sub: '#6B7280',
     muted: '#9CA3AF',
     border: '#E5E7EB',
-    primary: '#6D2FE0',
+    primary: colors.primary,
   },
   dark: {
     background: '#0A1628',

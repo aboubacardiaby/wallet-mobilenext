@@ -284,7 +284,7 @@ export default function DashboardScreen() {
 function RoundAction({ label, icon: Icon, onPress }) {
   return (
     <TouchableOpacity style={s.mainItem} onPress={onPress} activeOpacity={0.8} accessibilityRole="button">
-      <View style={s.mainIcon}><Icon size={22} color={colors.onDark} /></View>
+      <View style={s.mainIcon}><Icon size={22} color={colors.onAction} /></View>
       <Text style={s.mainLabel} numberOfLines={1}>{label}</Text>
     </TouchableOpacity>
   )
@@ -342,13 +342,13 @@ const s = StyleSheet.create({
   balanceRow:        { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, minHeight: 50 },
   balanceAmount:     { fontSize: 40, lineHeight: 50, fontWeight: '700', color: colors.onDark, letterSpacing: -0.8, flexShrink: 1, fontVariant: ['tabular-nums'] },
   balanceAmountLong: { fontSize: 32 },
-  balanceCents:      { color: '#BFA8F5' },
+  balanceCents:      { color: colors.cents },
   hideBtn:           { alignSelf: 'center', minHeight: 36, marginTop: 8, paddingHorizontal: 18, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' },
   hideText:          { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   mainActions:    { flexDirection: 'row', marginTop: 24 },
   mainItem:       { flex: 1, alignItems: 'center', gap: 8 },
-  mainIcon:       { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  mainIcon:       { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center' },
   mainLabel:      { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   // ── Body ─────────────────────────────────────────────────────────────────────

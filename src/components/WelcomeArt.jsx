@@ -108,7 +108,7 @@ const s = StyleSheet.create({
 
   squiggle:  { position: 'absolute', top: 18, left: 4 },
   card:      { position: 'absolute', width: 196, height: 152, borderRadius: 16, padding: 14, justifyContent: 'space-between' },
-  cardBack:  { top: 0, right: -34, backgroundColor: 'rgba(190,160,255,0.28)' },
+  cardBack:  { top: 0, right: -34, backgroundColor: colors.artBack },
   cardFront: { top: 108, left: 26, backgroundColor: colors.violet },
   chip:      { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingLeft: 4, paddingRight: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)' },
   chipText:  { fontSize: 11, fontWeight: '600', color: colors.onDark },
@@ -120,7 +120,7 @@ const s = StyleSheet.create({
   amount:    { fontSize: 21, fontWeight: '600', color: colors.onDark },
   eye:       { width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
   phone:     { fontSize: 11, fontWeight: '700', color: colors.onDark },
-  pill:      { position: 'absolute', right: 2, top: 240, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingLeft: 10, paddingRight: 16, borderRadius: 20, backgroundColor: '#8F74D8', transform: [{ rotate: '18deg' }] },
+  pill:      { position: 'absolute', right: 2, top: 240, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingLeft: 10, paddingRight: 16, borderRadius: 20, backgroundColor: colors.artLabel, transform: [{ rotate: '18deg' }] },
   pillIcon:  { width: 22, height: 22, borderRadius: 7, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   pillText:  { fontSize: 13, fontWeight: '600', color: colors.onDark },
 

@@ -216,7 +216,7 @@ const s = StyleSheet.create({
   setAmount:     { minHeight: 44, marginTop: 16, paddingHorizontal: 24, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', justifyContent: 'center' },
   setAmountText: { fontSize: 15, fontWeight: '600', color: colors.onDark },
 
-  switch:       { flexDirection: 'row', alignSelf: 'center', marginTop: 12, padding: 4, borderRadius: 30, backgroundColor: '#3A2479' },
+  switch:       { flexDirection: 'row', alignSelf: 'center', marginTop: 12, padding: 4, borderRadius: 30, backgroundColor: colors.track },
   switchBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, width: 130, minHeight: 48, borderRadius: 26 },
   switchOn:     { backgroundColor: colors.card },
   switchText:   { fontSize: 15, fontWeight: '600', color: colors.onDark },

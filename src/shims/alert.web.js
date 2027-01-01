@@ -1,8 +1,9 @@
 // react-native-web's Alert.alert does nothing, so confirmations such as Sign Out never
 // appear in a browser. This shows them in a <dialog>, using the same arguments.
 import { Alert } from 'react-native'
+import { colors } from '../theme/colors'
 
-const COLORS = { destructive: '#DC2626', cancel: '#5B6472', default: '#6D2FE0' }
+const COLORS = { destructive: '#DC2626', cancel: '#5B6472', default: colors.primary }
 
 Alert.alert = (title, message, buttons) => {
   const list = buttons?.length ? buttons : [{ text: 'OK' }]

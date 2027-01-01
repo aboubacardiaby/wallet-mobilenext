@@ -98,9 +98,9 @@ export const pad = StyleSheet.create({
   // Lies over drawn digits, so a real keyboard, paste and SMS fill-in still work.
   hidden:  { ...StyleSheet.absoluteFillObject, opacity: 0, ...noOutline },
 
-  btn:        { height: 52, borderRadius: 26, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  btn:        { height: 52, borderRadius: 26, backgroundColor: colors.padCta, alignItems: 'center', justifyContent: 'center' },
   btnOff:     { backgroundColor: 'rgba(255,255,255,0.3)' },
-  btnText:    { fontSize: 16, fontWeight: '700', color: colors.text },
+  btnText:    { fontSize: 16, fontWeight: '700', color: colors.onPadCta },
   btnTextOff: { color: colors.onDark },
   link:       { alignSelf: 'center', minHeight: 44, paddingHorizontal: 20, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' },
   linkText:   { fontSize: 15, fontWeight: '600', color: colors.onDark },

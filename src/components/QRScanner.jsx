@@ -85,7 +85,7 @@ const FRAME = 250
 const s = StyleSheet.create({
   flex:    { flex: 1 },
   noTouch: { pointerEvents: 'none' },
-  shade:   { backgroundColor: 'rgba(20,8,60,0.62)' },
+  shade:   { backgroundColor: colors.shade },
   middle:  { flexDirection: 'row', height: FRAME },
   below:   { flex: 1.5, alignItems: 'center', paddingTop: 24 },
   frame:   { width: FRAME, height: FRAME },
