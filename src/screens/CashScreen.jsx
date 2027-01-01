@@ -1,11 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ShieldCheck } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import { AmountHero, Button, Card, Field, Page, ui } from '../components/ui'
+import AmountPage from '../components/AmountPage'
+import { PadLink } from '../components/PadPage'
+import useStepBack from '../hooks/useStepBack'
+import { AmountTop, Button, Card, Field, Page, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 
 export default function CashScreen() {
@@ -14,12 +17,16 @@ export default function CashScreen() {
   const { user } = useAuth()
   const isCashIn = route.params?.type === 'in'
 
+  // First the amount, then the rest.
+  const [step, setStep] = useState('amount')
+  const backToAmount = useCallback(() => setStep('amount'), [])
   const [agentId, setAgentId] = useState('')
   const [amount, setAmount] = useState('')
   const [pin, setPin] = useState('')
   const [loading, setLoading] = useState(false)
   const [waiting, setWaiting] = useState(null) // cash out waiting for the agent
   const [isAgent, setIsAgent] = useState(false)
+  useStepBack(step === 'details' && !waiting, backToAmount)
 
   useEffect(() => {
     if (isCashIn) return
@@ -75,10 +82,28 @@ export default function CashScreen() {
     } finally { setLoading(false) }
   }
 
+  const title = isCashIn ? 'Cash In' : 'Cash Out'
+  if (step === 'amount' && !waiting) {
+    return (
+      <AmountPage
+        title={title}
+        amount={amount}
+        onChange={setAmount}
+        currency={user?.home_currency}
+        hint={isCashIn ? 'Give this amount to an agent' : 'Collect this amount from an agent'}
+        onNext={() => setStep('details')}
+        onBack={() => navigation.goBack()}
+        extra={isAgent ? <PadLink title="I am the agent" onPress={() => navigation.navigate('AgentCashOut')} /> : null}
+      />
+    )
+  }
+
   return (
     <Page
-      hero={waiting ? null : <AmountHero value={amount} onChangeText={setAmount} currency={user?.home_currency} />}
-      title={isCashIn ? 'Cash In' : 'Cash Out'}>
+      title={title}
+      onBack={waiting ? undefined : backToAmount}
+      hero={waiting ? null : <AmountTop text={`${Number(amount).toLocaleString()} ${user?.home_currency || ''}`} onPress={backToAmount} />}
+    >
       {waiting ? (
         <>
           <Card style={s.codeCard}>
@@ -106,12 +131,14 @@ export default function CashScreen() {
             onChangeText={setAgentId}
             autoCapitalize="none"
             autoCorrect={false}
+            autoComplete="off"
           />
           {!isCashIn && (
             <Field
               label="Your PIN"
               placeholder="••••"
               secureTextEntry
+              autoComplete="new-password" // or the browser fills in a saved login
               keyboardType="number-pad"
               maxLength={4}
               value={pin}
@@ -120,14 +147,6 @@ export default function CashScreen() {
             />
           )}
           <Button title={isCashIn ? 'Add cash' : 'Get a code'} onPress={submit} loading={loading} />
-          {isAgent && (
-            <Button
-              title="I am the agent: enter a customer's code"
-              kind="text"
-              onPress={() => navigation.navigate('AgentCashOut')}
-              style={s.agentLink}
-            />
-          )}
         </>
       )}
     </Page>
@@ -139,5 +158,4 @@ const s = StyleSheet.create({
   code:       { fontSize: 44, lineHeight: 60, fontWeight: '700', letterSpacing: 8, color: colors.primary, fontVariant: ['tabular-nums'], marginVertical: 4 },
   codeAmount: { fontSize: 18, fontWeight: '700', color: colors.text, marginBottom: 4 },
   note:       { flexDirection: 'row', gap: 10, marginTop: 16, marginBottom: 24 },
-  agentLink:  { marginTop: 8 },
 })

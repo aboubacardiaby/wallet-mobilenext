@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import QRCode from 'react-native-qrcode-svg'
-import { ArrowLeft, Keyboard, QrCode, ScanLine } from 'lucide-react-native'
+import { Keyboard, QrCode, ScanLine } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import PurpleGlow from '../components/PurpleGlow'
@@ -14,7 +14,7 @@ import QRScanner from '../components/QRScanner'
 import Spinner from '../components/Spinner'
 import COUNTRIES from '../data/countries'
 import { qrPayment } from '../utils/qrPayment'
-import { Button, Field, SheetHeader, ui } from '../components/ui'
+import { Button, Field, SheetHeader, TopBar, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 
 const TABS = [
@@ -90,24 +90,16 @@ export default function QRScreen() {
       <PurpleGlow />
       {scanning && <QRScanner active={focused && !sheet && !loading} onScan={scan} />}
 
-      <View style={[ui.column, s.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity
-          style={ui.backBtn}
-          onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'))}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <ArrowLeft size={22} color={colors.onDark} />
-        </TouchableOpacity>
-        <Text style={s.title} accessibilityRole="header">{scanning ? 'Scan to pay' : 'My QR'}</Text>
-        {scanning
-          ? (
+      <View style={[ui.column, { paddingTop: insets.top + 12 }]}>
+        <TopBar
+          title={scanning ? 'Scan to pay' : 'My QR'}
+          onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'))}
+          right={scanning ? (
             <TouchableOpacity style={ui.backBtn} onPress={() => setSheet('text')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Type the code instead">
               <Keyboard size={22} color={colors.onDark} />
             </TouchableOpacity>
-          )
-          : <View style={ui.headerGap} />}
+          ) : null}
+        />
       </View>
 
       {scanning
@@ -211,8 +203,6 @@ export default function QRScreen() {
 
 const s = StyleSheet.create({
   page:   { flex: 1, backgroundColor: colors.deep, overflow: 'hidden' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  title:  { flex: 1, fontSize: 17, fontWeight: '700', textAlign: 'center', color: colors.onDark },
   fill:   { flex: 1, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
 
   mine:          { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 20 },
@@ -231,7 +221,7 @@ const s = StyleSheet.create({
   switchTextOn: { color: colors.primary },
 
   overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,10,45,0.5)' },
-  sheet:       { width: '100%', maxWidth: 600, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
+  sheet:       { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
   sheetBody:   { paddingHorizontal: 20 },
   foundName:   { fontSize: 22, fontWeight: '700', color: colors.text },
   foundAmount: { fontSize: 32, fontWeight: '700', color: colors.text, marginTop: 12, fontVariant: ['tabular-nums'] },

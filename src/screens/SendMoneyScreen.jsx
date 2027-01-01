@@ -1,19 +1,18 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, KeyboardAvoidingView, Platform, Modal, Alert, Switch, BackHandler,
+  ScrollView, KeyboardAvoidingView, Platform, Modal, Alert, Switch,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
 import { CardField, useStripe } from '@stripe/stripe-react-native'
 import Toast from 'react-native-toast-message'
 import {
-  ArrowLeft, ArrowLeftRight, Building2, Check, CheckCircle, ChevronDown, ChevronRight, ChevronUp,
+  ArrowLeftRight, Building2, Check, CheckCircle, ChevronDown, ChevronRight, ChevronUp,
   CreditCard, Home, Mail, Plus, Shield, Smartphone, Trash2, TrendingUp, UserPlus, Wallet, X,
 } from 'lucide-react-native'
 import { Haptics } from '../utils/haptics'
 import { inviteFriend } from '../utils/invite'
-import { pressKey } from '../utils/amountKeys'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
@@ -21,8 +20,10 @@ import TransactionItem from '../components/TransactionItem'
 import PurpleGlow from '../components/PurpleGlow'
 import Avatar from '../components/Avatar'
 import ScanTab from '../components/ScanTab'
-import Keypad from '../components/Keypad'
-import { Lip } from '../components/ui'
+import AmountPage from '../components/AmountPage'
+import Enter from '../components/Enter'
+import useStepBack from '../hooks/useStepBack'
+import { AmountTop, Header, Lip } from '../components/ui'
 import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
 import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
@@ -244,15 +245,8 @@ export default function SendMoneyScreen() {
     if (quote?.recipient_found && quote?.exchange_rate) setLiveRate(quote.exchange_rate)
   }, [quote])
 
-  // The phone's own back button returns to the amount first, like the arrow does.
-  useFocusEffect(useCallback(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (step !== 'details' || result) return false
-      setStep('amount')
-      return true
-    })
-    return () => sub.remove()
-  }, [step, result]))
+  const backToAmount = useCallback(() => setStep('amount'), [])
+  useStepBack(step === 'details' && !result, backToAmount)
 
   // Refresh payment methods and recipients when the screen is focused
   useFocusEffect(useCallback(() => {
@@ -821,112 +815,42 @@ export default function SendMoneyScreen() {
   )
 
   if (step === 'amount') {
-    const canGoOn = sendAmt > 0
     return (
-      <KeyboardAvoidingView style={s.amountPage} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <PurpleGlow />
-        <ScrollView
-          contentContainerStyle={[s.column, s.amountContent, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={s.headerRow}>
-            <TouchableOpacity
-              style={s.backBtn}
-              onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'))}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-            >
-              <ArrowLeft size={22} color={colors.onDark} />
-            </TouchableOpacity>
-            <Text style={s.title} accessibilityRole="header">Send money</Text>
-            <View style={s.headerGap} />
-          </View>
-
-          <View style={s.sendHero}>
-            <TextInput
-              style={[s.heroInput, amount.length > 7 && s.heroInputLong]}
-              placeholder="0"
-              placeholderTextColor={colors.onDarkSoft}
-              selectionColor={colors.onDark}
-              accessibilityLabel={`Amount to send in ${senderCcy}`}
-              // The number pad below types here, so the phone's keyboard stays closed.
-              showSoftInputOnFocus={false}
-              inputMode={Platform.OS === 'web' ? 'none' : undefined}
-              value={amount}
-              onChangeText={setAmount}
-              autoFocus
-            />
-            <Text style={s.heroCcy}>{senderCcy}</Text>
-            <Text style={s.heroFee}>{canGoOn ? `Fee ${money(fee, senderCcy)} (1.5%)` : 'Fee 1.5%'}</Text>
-            <View style={s.walletPill}>
-              <Wallet size={16} color={colors.onDark} />
-              <Text style={s.walletPillText} numberOfLines={1}>{wallet ? `Wallet • ${money(wallet.balance, wallet.currency || senderCcy)}` : 'Wallet'}</Text>
-            </View>
-          </View>
-
-          <TextInput
-            style={s.noteInput}
-            placeholder="Add note"
-            placeholderTextColor={colors.onDarkSoft}
-            selectionColor={colors.onDark}
-            accessibilityLabel="Add note"
-            value={description}
-            onChangeText={setDescription}
-            maxLength={140}
-            returnKeyType="done"
-          />
-          <TouchableOpacity
-            style={[s.nextBtn, !canGoOn && s.nextBtnOff]}
-            onPress={() => setStep('details')}
-            disabled={!canGoOn}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canGoOn }}
-          >
-            <Text style={[s.nextText, !canGoOn && s.nextTextOff]}>Send</Text>
-          </TouchableOpacity>
-          <Keypad onKey={key => setAmount(a => pressKey(String(a), key))} />
-        </ScrollView>
-      </KeyboardAvoidingView>
+      <AmountPage
+        title="Send money"
+        amount={amount}
+        onChange={setAmount}
+        currency={senderCcy}
+        hint={sendAmt > 0 ? `Fee ${money(fee, senderCcy)} (1.5%)` : 'Fee 1.5%'}
+        balance={wallet ? `Wallet • ${money(wallet.balance, wallet.currency || senderCcy)}` : 'Wallet'}
+        note={description}
+        onNote={setDescription}
+        onNext={() => setStep('details')}
+        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'))}
+      />
     )
   }
 
   return (
     <KeyboardAvoidingView style={s.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Header
+        title="Send money"
+        onBack={backToAmount}
+        right={(
+          <TouchableOpacity style={s.inviteBtn} onPress={inviteFriend} activeOpacity={0.7} accessibilityRole="button">
+            <Text style={s.inviteBtnText}>Invite friends</Text>
+          </TouchableOpacity>
+        )}
+      >
+        <AmountTop text={money(sendAmt, senderCcy)} onPress={backToAmount} />
+      </Header>
       <ScrollView
         style={s.flex}
         contentContainerStyle={s.pageContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-          <PurpleGlow />
-          <View style={[s.column, s.headerRow]}>
-            <TouchableOpacity
-              style={s.backBtn}
-              onPress={() => setStep('amount')}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-            >
-              <ArrowLeft size={22} color={colors.onDark} />
-            </TouchableOpacity>
-            <Text style={s.title}>Send money</Text>
-            <TouchableOpacity style={s.inviteBtn} onPress={inviteFriend} activeOpacity={0.7} accessibilityRole="button">
-              <Text style={s.inviteBtnText}>Invite friends</Text>
-            </TouchableOpacity>
-          </View>
-
-          <TouchableOpacity style={s.editAmount} onPress={() => setStep('amount')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Change amount">
-            <Text style={s.editAmountText} numberOfLines={1} adjustsFontSizeToFit>{money(sendAmt, senderCcy)}</Text>
-            <Text style={s.editAmountHint}>Change amount</Text>
-          </TouchableOpacity>
-          <Lip />
-        </View>
-
-        <View style={s.column}>
+        <Enter style={s.column}>
 
           {/* ── Who ── */}
           <Text style={s.sectionTitle}>Recipient</Text>
@@ -1132,14 +1056,14 @@ export default function SendMoneyScreen() {
 
           {/* ── Recent ── */}
           <View style={s.recentHeader}>
-            <Text style={s.recentTitle}>Recent</Text>
+            <Text style={s.recentTitle}>Last transactions</Text>
             <TouchableOpacity
               onPress={() => navigation.navigate('Main', { screen: 'Transactions' })}
               hitSlop={14}
               activeOpacity={0.7}
               accessibilityRole="button"
             >
-              <Text style={s.link}>See all</Text>
+              <Text style={s.link}>Show all</Text>
             </TouchableOpacity>
           </View>
           <View style={[s.card, s.listCard]}>
@@ -1152,7 +1076,7 @@ export default function SendMoneyScreen() {
                 ))
             }
           </View>
-        </View>
+        </Enter>
       </ScrollView>
 
       {/* ── Review sheet ──
@@ -1224,6 +1148,7 @@ export default function SendMoneyScreen() {
                   placeholderTextColor={colors.textSoft}
                   accessibilityLabel="PIN"
                   secureTextEntry
+                  autoComplete="new-password" // or the browser fills in a saved login
                   keyboardType="number-pad"
                   maxLength={4}
                   value={pin}
@@ -1475,18 +1400,13 @@ const s = StyleSheet.create({
   flex:        { flex: 1, minWidth: 0 },
   page:        { flex: 1, backgroundColor: colors.page },
   pageContent: { paddingBottom: 32 },
-  column:      { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
+  column:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
   capital:     { textTransform: 'capitalize' },
   hint:        { fontSize: 13, color: colors.textSoft },
   link:        { fontSize: 14, fontWeight: '600', color: colors.primary },
   iconBtn:     { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
   // ── Header ───────────────────────────────────────────────────────────────────
-  header:        { backgroundColor: colors.deep, overflow: 'hidden', marginBottom: -24 },
-  headerRow:     { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  backBtn:       { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  headerGap:     { width: 44 },
-  title:         { flex: 1, fontSize: 17, fontWeight: '700', textAlign: 'center', color: colors.onDark },
   inviteBtn:     { height: 44, justifyContent: 'center' },
   inviteBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDarkSoft },
 
@@ -1539,29 +1459,12 @@ const s = StyleSheet.create({
   providers:      { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
 
   // ── Amount, in the header ───────────────────────────────────────────────────────────────────
-  amountPage:     { flex: 1, backgroundColor: colors.deep, overflow: 'hidden' },
-  amountContent:  { flexGrow: 1 },
-  sendHero:       { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 20 },
-  heroInput:      { width: '100%', height: 68, fontSize: 56, fontWeight: '600', textAlign: 'center', color: colors.onDark, paddingVertical: 0, fontVariant: ['tabular-nums'], ...noOutline },
-  heroInputLong:  { fontSize: 38 },
-  heroCcy:        { fontSize: 16, fontWeight: '600', color: colors.onDark },
-  heroFee:        { marginTop: 8, fontSize: 14, color: colors.onDarkSoft },
-  walletPill:     { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 36, marginTop: 14, paddingHorizontal: 16, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)' },
-  walletPillText: { flexShrink: 1, fontSize: 14, fontWeight: '600', color: colors.onDark },
-  noteInput:      { height: 50, paddingHorizontal: 16, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', fontSize: 16, color: colors.onDark, ...noOutline },
-  nextBtn:        { height: 52, marginTop: 12, marginBottom: 20, borderRadius: 26, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  nextBtnOff:     { backgroundColor: 'rgba(255,255,255,0.3)' },
-  nextText:       { fontSize: 16, fontWeight: '700', color: colors.text },
-  nextTextOff:    { color: colors.onDark },
-  editAmount:     { alignItems: 'center', paddingTop: 12, paddingHorizontal: 20 },
-  editAmountText: { fontSize: 34, fontWeight: '700', color: colors.onDark, fontVariant: ['tabular-nums'] },
-  editAmountHint: { marginTop: 2, fontSize: 14, color: colors.onDarkSoft },
   costCard:        { marginTop: 24 },
 
   // ── Buttons ──────────────────────────────────────────────────────────────────
   primaryBtn:       { minHeight: 52, marginTop: 24, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   primaryBtnText:   { fontSize: 16, fontWeight: '600', color: colors.onDark },
-  btnOff:           { backgroundColor: '#DFE2EB' },
+  btnOff:           { backgroundColor: '#E4DCF7' },
   btnOffText:       { color: colors.textSoft },
   secondaryBtn:     { minHeight: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   secondaryBtnText: { fontSize: 16, fontWeight: '600', color: colors.text },
@@ -1576,7 +1479,7 @@ const s = StyleSheet.create({
   // ── Sheets ───────────────────────────────────────────────────────────────────
   overlay:          { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.55)' },
   cardEntryOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.55)', zIndex: 1000, elevation: 20 },
-  sheet:            { width: '100%', maxWidth: 600, alignSelf: 'center', maxHeight: '94%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  sheet:            { width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '94%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   sheetHeader:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8, paddingTop: 10, paddingBottom: 4 },
   sheetTitle:       { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
   sheetScroll:      { flexGrow: 0, flexShrink: 1, paddingHorizontal: 20 },

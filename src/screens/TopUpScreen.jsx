@@ -11,7 +11,9 @@ import { BANK_FLOW_AVAILABLE } from '../config/bankFlow'
 import {
   stripClientSecret, takeClientSecret, confirmErrorMessage, isInFlight, walletCreditRow, showRetryNotice,
 } from '../utils/topUpFlow'
-import { AmountHero, Button, Card, Field, MenuRow, Page, Row, ui } from '../components/ui'
+import AmountPage from '../components/AmountPage'
+import useStepBack from '../hooks/useStepBack'
+import { AmountTop, Button, Card, MenuRow, Page, Row, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 
 // Wallet top-up by card (spec 001-wallet-top-up, T033/T034f).
@@ -71,6 +73,9 @@ export default function TopUpScreen() {
   const { confirmPayment } = useStripe()
   const { wallet, loading: walletLoading, refresh: refreshWallet } = useWalletBalance()
 
+  // First the amount, then the rest.
+  const [step, setStep] = useState('amount')
+  const backToAmount = useCallback(() => setStep('amount'), [])
   const [amount, setAmount] = useState('')
   const [cardComplete, setCardComplete] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -89,6 +94,7 @@ export default function TopUpScreen() {
   const currency = wallet?.currency || 'USD'
   const amountValid = AMOUNT_RE.test(amount) && Number(amount) > 0
   const showPanel = topUp && !hasSession
+  useStepBack(step === 'details' && !showPanel && !hasSession && !busy, backToAmount)
 
   useEffect(() => {
     mounted.current = true
@@ -210,6 +216,7 @@ export default function TopUpScreen() {
     setTopUp(null)
     setStalled(false)
     setAmount('')
+    setStep('amount')
   }
 
   const status = topUp ? (STATUS_COPY[topUp.status] || { label: topUp.status, hint: '' }) : null
@@ -217,19 +224,29 @@ export default function TopUpScreen() {
   const creditRow = topUp ? walletCreditRow(topUp.status) : null
   const canSubmit = amountValid && cardComplete && !!STRIPE_PK && !busy
 
+  // A started payment keeps its amount, so the first step is closed until it is done or cancelled.
+  const locked = hasSession || busy
+  if (step === 'amount' && !showPanel && !locked) {
+    return (
+      <AmountPage
+        title="Add money"
+        amount={amount}
+        onChange={setAmount}
+        currency={currency}
+        hint="The fee, if any, is shown before any money is added."
+        canGoOn={amountValid}
+        onNext={() => setStep('details')}
+        onBack={() => navigation.goBack()}
+      />
+    )
+  }
+
   return (
     <Page
-      hero={showPanel ? null : (
-        <AmountHero
-          value={amount}
-          onChangeText={setAmount}
-          currency={currency}
-          editable={!hasSession && !busy}
-          maxLength={12}
-          hint="The fee, if any, is shown after you confirm, before any money is added."
-        />
-      )}
-      title="Add money">
+      title="Add money"
+      onBack={showPanel || locked ? undefined : backToAmount}
+      hero={showPanel ? null : <AmountTop text={money(amount, currency)} onPress={locked ? undefined : backToAmount} />}
+    >
       {showPanel ? (
         <>
           <Card style={s.panel}>
@@ -261,7 +278,6 @@ export default function TopUpScreen() {
         </>
       ) : (
         <>
-
           <Text style={ui.label}>Card</Text>
           {STRIPE_PK ? (
             <CardField
@@ -318,7 +334,6 @@ const s = StyleSheet.create({
   statusLabel: { flex: 1, fontSize: 20, fontWeight: '700', color: colors.text },
   details:     { marginTop: 12 },
   done:        { marginTop: 24 },
-  locked:      { backgroundColor: colors.page },
   cardField:   { width: '100%', height: 52 },
   cardHint:    { marginTop: 8, marginBottom: 24 },
   retry:       { fontSize: 14, lineHeight: 20, color: colors.bad, marginBottom: 16 },

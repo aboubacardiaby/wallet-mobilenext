@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import { ArrowLeft, ChevronRight, X } from 'lucide-react-native'
 import Spinner from './Spinner'
+import Enter from './Enter'
 import PurpleGlow from './PurpleGlow'
 import { colors } from '../theme/colors'
 
@@ -15,9 +16,12 @@ import { colors } from '../theme/colors'
 export const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 
 // Browsers paint a blue patch behind saved details they fill in. This delays that colour forever.
+// Keyboard users see a purple ring instead of the browser's black box.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const style = document.createElement('style')
-  style.textContent = 'input:-webkit-autofill { transition: background-color 999999s, color 999999s; }'
+  style.textContent = `
+    input:-webkit-autofill { transition: background-color 999999s, color 999999s; }
+    :focus-visible:not(input):not(textarea) { outline: 2px solid #A987FF; outline-offset: 2px; }`
   document.head.appendChild(style)
 }
 
@@ -28,49 +32,41 @@ export const Lip = () => <View style={ui.lip} />
 export function Header({ title, back = true, onBack, right, children }) {
   const { top } = useSafeAreaInsets()
   const navigation = useNavigation()
+  const goBack = onBack ?? (() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main')))
   return (
     <View style={[ui.header, { paddingTop: top + 12 }]}>
       <PurpleGlow />
-      <View style={[ui.column, ui.headerRow]}>
-        {back && (
-          <TouchableOpacity
-            style={ui.backBtn}
-            onPress={onBack ?? (() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main')))}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <ArrowLeft size={22} color={colors.onDark} />
-          </TouchableOpacity>
-        )}
-        <Text style={[ui.headerTitle, back && ui.headerTitleMid]} numberOfLines={1} accessibilityRole="header">{title}</Text>
-        {right ?? (back ? <View style={ui.headerGap} /> : null)}
-      </View>
+      <View style={ui.column}><TopBar title={title} onBack={back ? goBack : null} right={right} /></View>
       {children ? <View style={ui.column}>{children}</View> : null}
       <Lip />
     </View>
   )
 }
 
-// The big amount on the purple part of a page, like on Send money.
-export function AmountHero({ value, onChangeText, currency, hint, editable = true, placeholder = '0', ...input }) {
+// The title line of every purple page: always centred, whatever stands left and right of it.
+export function TopBar({ title, onBack, right }) {
   return (
-    <View style={ui.hero}>
-      <TextInput
-        style={[ui.heroInput, String(value).length > 7 && ui.heroInputLong, !editable && ui.heroLocked]}
-        placeholder={placeholder}
-        placeholderTextColor={colors.onDarkSoft}
-        selectionColor={colors.onDark}
-        accessibilityLabel={`Amount${currency ? ` in ${currency}` : ''}`}
-        keyboardType="decimal-pad"
-        value={value}
-        onChangeText={onChangeText}
-        editable={editable}
-        {...input}
-      />
-      {currency ? <Text style={ui.heroCcy}>{currency}</Text> : null}
-      {hint ? <Text style={ui.heroHint}>{hint}</Text> : null}
+    <View style={ui.topBar}>
+      <View style={ui.topSide}>
+        {onBack && (
+          <TouchableOpacity style={ui.backBtn} onPress={onBack} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Go back">
+            <ArrowLeft size={22} color={colors.onDark} />
+          </TouchableOpacity>
+        )}
+      </View>
+      {title ? <Text style={ui.headerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text> : null}
+      <View style={[ui.topSide, ui.topRight]}>{right}</View>
     </View>
+  )
+}
+
+// The chosen amount at the top of the second step. Without onPress it cannot be changed.
+export function AmountTop({ text, onPress }) {
+  return (
+    <TouchableOpacity style={ui.amountTop} onPress={onPress} disabled={!onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`${text}. Change amount`}>
+      <Text style={ui.amountTopText} numberOfLines={1} adjustsFontSizeToFit>{text}</Text>
+      {onPress ? <Text style={ui.amountTopHint}>Change amount</Text> : null}
+    </TouchableOpacity>
   )
 }
 
@@ -87,7 +83,7 @@ export function Page({ title, back, onBack, right, hero, children, ...scrollProp
         showsVerticalScrollIndicator={false}
         {...scrollProps}
       >
-        <View style={ui.column}>{children}</View>
+        <Enter style={ui.column}>{children}</Enter>
       </ScrollView>
     </KeyboardAvoidingView>
   )
@@ -274,22 +270,20 @@ export const ui = StyleSheet.create({
   page:   { flex: 1, backgroundColor: colors.page },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // Keeps lines readable when the app is open in a wide browser window.
-  column: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
+  column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
 
   header:      { backgroundColor: colors.deep, overflow: 'hidden', zIndex: 1, marginBottom: -14 },
   lip:         { height: 24, marginTop: 16, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.page },
-  headerRow:   { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
-  headerTitle: { flex: 1, fontSize: 20, fontWeight: '700', color: colors.onDark },
-  headerTitleMid: { fontSize: 17, textAlign: 'center' },
+  topBar:      { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  topSide:     { flexGrow: 1, flexBasis: 0, minWidth: 44, alignItems: 'flex-start' },
+  topRight:    { alignItems: 'flex-end' },
+  headerTitle: { flexShrink: 1, fontSize: 17, fontWeight: '700', textAlign: 'center', color: colors.onDark },
   headerGap:   { width: 44 },
   backBtn:     { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
 
-  hero:          { alignItems: 'center', paddingTop: 16, paddingBottom: 4 },
-  heroInput:     { width: '100%', height: 64, fontSize: 50, fontWeight: '600', textAlign: 'center', color: colors.onDark, paddingVertical: 0, fontVariant: ['tabular-nums'], ...noOutline },
-  heroInputLong: { fontSize: 36 },
-  heroLocked:    { opacity: 0.7 },
-  heroCcy:       { fontSize: 16, fontWeight: '600', color: colors.onDark },
-  heroHint:      { marginTop: 8, maxWidth: 320, fontSize: 13, lineHeight: 18, color: colors.onDarkSoft, textAlign: 'center' },
+  amountTop:     { alignItems: 'center', paddingTop: 12 },
+  amountTopText: { fontSize: 34, fontWeight: '700', color: colors.onDark, fontVariant: ['tabular-nums'] },
+  amountTopHint: { marginTop: 2, fontSize: 14, color: colors.onDarkSoft },
 
   steps:     { marginBottom: 20 },
   track:     { height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 8, overflow: 'hidden' },
@@ -338,7 +332,7 @@ export const ui = StyleSheet.create({
   btn_secondary: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   btn_danger:    { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   btn_text:      { minHeight: 48 },
-  btnOff:        { backgroundColor: '#DFE2EB', borderColor: '#DFE2EB' },
+  btnOff:        { backgroundColor: '#E4DCF7', borderColor: '#E4DCF7' },
   btnText:       { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   btnTextSmall:  { fontSize: 15 },
 
@@ -354,7 +348,7 @@ export const ui = StyleSheet.create({
   chipTextActive: { color: colors.primary },
 
   overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.55)' },
-  sheet:       { width: '100%', maxWidth: 600, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  sheet:       { width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8, paddingTop: 10, paddingBottom: 4 },
   sheetTitle:  { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
   sheetScroll: { flexGrow: 0, flexShrink: 1, paddingHorizontal: 20 },

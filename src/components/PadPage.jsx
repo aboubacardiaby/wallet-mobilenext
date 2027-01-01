@@ -2,11 +2,11 @@
 // title and input in the middle, `below` under them, and the number pad at the bottom.
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ArrowLeft } from 'lucide-react-native'
+import Enter from './Enter'
 import Keypad from './Keypad'
 import PurpleGlow from './PurpleGlow'
 import Spinner from './Spinner'
-import { noOutline, ui } from './ui'
+import { TopBar, noOutline } from './ui'
 import { colors } from '../theme/colors'
 
 // For inputs filled by the number pad: the phone's own keyboard stays closed.
@@ -15,7 +15,8 @@ export const padInput = {
   inputMode: Platform.OS === 'web' ? 'none' : undefined,
 }
 
-export default function PadPage({ title, sub, error, busy, onBack, onKey, children, below }) {
+// `bar` puts the title in the top line instead, as on the pages inside the app.
+export default function PadPage({ bar, title, sub, error, busy, onBack, onKey, decimal = false, children, below }) {
   const insets = useSafeAreaInsets()
   return (
     <KeyboardAvoidingView style={pad.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -25,25 +26,19 @@ export default function PadPage({ title, sub, error, busy, onBack, onKey, childr
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={pad.top}>
-          {onBack && (
-            <TouchableOpacity style={ui.backBtn} onPress={onBack} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Go back">
-              <ArrowLeft size={22} color={colors.onDark} />
-            </TouchableOpacity>
-          )}
-        </View>
-        <View style={pad.middle}>
-          <Text style={pad.title} accessibilityRole="header">{title}</Text>
+        <TopBar title={bar} onBack={onBack} />
+        <Enter style={[pad.middle, bar && pad.middleBar]}>
+          {title ? <Text style={pad.title} accessibilityRole="header">{title}</Text> : null}
           {sub ? <Text style={pad.sub}>{sub}</Text> : null}
           <View style={pad.input}>{children}</View>
-          <View style={pad.status}>
+          <View style={[pad.status, bar && !busy && !error && pad.statusNone]}>
             {busy
               ? <Spinner size="sm" color={colors.onDark} />
               : error ? <Text style={pad.error} accessibilityLiveRegion="polite">{error}</Text> : null}
           </View>
-        </View>
+        </Enter>
         <View style={pad.below}>{below}</View>
-        {onKey && <Keypad onKey={onKey} decimal={false} disabled={busy} />}
+        {onKey && <Keypad onKey={onKey} decimal={decimal} disabled={busy} />}
       </ScrollView>
     </KeyboardAvoidingView>
   )
@@ -68,9 +63,10 @@ export function PadLink({ title, onPress, disabled }) {
 export const pad = StyleSheet.create({
   page:    { flex: 1, backgroundColor: colors.deep, overflow: 'hidden' },
   content: { flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
-  top:     { minHeight: 44 },
   // Starts at the top, so the title does not jump between steps.
   middle:  { flexGrow: 1, alignItems: 'center', paddingTop: 28, paddingBottom: 8 },
+  middleBar:  { paddingTop: 48 },
+  statusNone: { minHeight: 0, marginTop: 0 },
   title:   { fontSize: 26, fontWeight: '700', color: colors.onDark, textAlign: 'center' },
   sub:     { maxWidth: 320, marginTop: 6, fontSize: 15, lineHeight: 22, color: colors.onDarkSoft, textAlign: 'center' },
   input:   { width: '100%', alignItems: 'center', marginTop: 28 },
