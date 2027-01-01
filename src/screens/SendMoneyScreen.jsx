@@ -7,15 +7,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
 import { CardField, useStripe } from '@stripe/stripe-react-native'
 import Toast from 'react-native-toast-message'
-import { ChevronDown, UserPlus, CheckCircle, ArrowRight, Zap, Shield, Clock, Mail, Trash2, Plus, Home, ArrowLeftRight, TrendingUp, Bell, User, Wallet, Smartphone, Building2 } from 'lucide-react-native'
+import {
+  ArrowLeft, ArrowLeftRight, Bell, Building2, Check, CheckCircle, ChevronDown, ChevronRight, ChevronUp,
+  CreditCard, Home, Mail, Plus, Shield, Smartphone, Trash2, TrendingUp, User, UserPlus, Wallet, X,
+} from 'lucide-react-native'
 import { Haptics } from '../utils/haptics'
 import { inviteFriend } from '../utils/invite'
-import { transactionView } from '../utils/transactionView'
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
-import { CURRENCY_SYMBOLS, fmt, getCurrencyByCountryName } from '../data/currencies'
+import TransactionItem from '../components/TransactionItem'
+import { colors } from '../theme/colors'
+import { getCurrencyByCountryName } from '../data/currencies'
 import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
 import useDeviceCurrency from '../hooks/useDeviceCurrency'
 import usePaymentMethods from '../hooks/usePaymentMethods'
@@ -23,21 +26,16 @@ import useRecipients from '../hooks/useRecipients'
 import useWalletBalance from '../hooks/useWalletBalance'
 import useTransferQuote from '../hooks/useTransferQuote'
 
-const TEAL = '#0E9E98'
-const LIGHT_TEAL = '#D4EFEE'
-const TEAL_TEXT = '#0A7A76'
-const BEIGE = '#F5F0E8'
-
 // CardField's `cardStyle` prop is native-only config, not RN's `style` — it
 // must be a plain object; StyleSheet.create() refs resolve only for `style`.
 const CARD_FIELD_STYLE = {
-  backgroundColor: '#F9FAFB',
+  backgroundColor: colors.card,
   borderWidth: 1.5,
-  borderColor: '#E5E7EB',
-  borderRadius: 14,
+  borderColor: colors.line,
+  borderRadius: 12,
   fontSize: 16,
-  textColor: '#111111',
-  placeholderColor: '#9CA3AF',
+  textColor: colors.text,
+  placeholderColor: colors.textSoft,
 }
 
 const DEST_COUNTRIES = [
@@ -84,7 +82,6 @@ const BRAND_LOGO = {
   mastercard: { text: 'MC',   bg: '#DC2626', fg: '#fff' },
   amex:       { text: 'AMEX', bg: '#2563EB', fg: '#fff' },
   discover:   { text: 'DISC', bg: '#EA580C', fg: '#fff' },
-  unknown:    { text: '💳',   bg: '#E5E7EB', fg: '#374151' },
 }
 
 function mapStripeBrand(brand) {
@@ -97,29 +94,24 @@ function mapStripeBrand(brand) {
 }
 
 const TYPE_BADGE = {
-  ach:          { text: '🏛', bg: '#F3F4F6', fg: '#374151' },
-  bank_transfer:{ text: '🏛', bg: '#F3F4F6', fg: '#374151' },
   paypal:       { text: 'PP', bg: '#003087', fg: '#fff' },
-  apple_pay:    { text: '⌘',  bg: '#000',    fg: '#fff' },
+  apple_pay:    { text: 'Pay', bg: '#000',    fg: '#fff' },
   google_pay:   { text: 'G',  bg: '#4285F4', fg: '#fff' },
 }
 
-function SendStepTracker({ step }) {
-  const STEPS = ['Recipient', 'Amount', 'Delivery', 'Payment']
-  return (
-    <View style={st.wrap}>
-      {STEPS.map((label, i) => (
-        <View key={label} style={st.item}>
-          <View style={[st.dot, i <= step && st.dotActive]}>
-            <Text style={[st.dotText, i <= step && st.dotTextActive]}>{i + 1}</Text>
-          </View>
-          <Text style={[st.label, i <= step && st.labelActive]}>{label}</Text>
-          {i < STEPS.length - 1 && <View style={[st.line, i < step && st.lineActive]} />}
-        </View>
-      ))}
-    </View>
-  )
-}
+const NAV_TABS = [
+  { label: 'Home',     icon: Home,           screen: 'Dashboard' },
+  { label: 'History',  icon: ArrowLeftRight, screen: 'Transactions' },
+  { label: 'Exchange', icon: TrendingUp,     screen: 'Exchange' },
+  { label: 'Alerts',   icon: Bell,           screen: 'Notifications' },
+  { label: 'Profile',  icon: User,           screen: 'Profile' },
+]
+
+const DELIVERY_NAMES = { wave: 'Wave Mobile Money', cash: 'Cash Pickup', mobile_wallet: 'Mobile Money' }
+const deliveryName = (id) => DELIVERY_NAMES[id] || 'Kalipeh Wallet'
+
+const money = (n, ccy) =>
+  n == null || isNaN(n) ? '—' : `${Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${ccy}`
 
 // The server writes the alert and the receipt itself from the saved transfer.
 async function notifyRecipient(transactionRef) {
@@ -166,7 +158,7 @@ export default function SendMoneyScreen() {
   const [loading, setLoading]               = useState(false)
   const [confirming, setConfirming]         = useState(false)
   const [showConfirm, setShowConfirm]       = useState(false)
-  const [showDetails, setShowDetails]       = useState(false)
+  const [focused, setFocused]               = useState(null) // which field has the cursor
   const [pin, setPin]                       = useState('')
   const [result, setResult]                 = useState(null)
   const [selectedPayMethod, setSelectedPayMethod] = useState(null) // null = wallet
@@ -197,10 +189,6 @@ export default function SendMoneyScreen() {
   const savedCards = paymentMethods.filter(m => m.type === 'card')
   const savedACH   = paymentMethods.filter(m => m.type === 'ach' || m.type === 'bank_transfer')
   const savedMobileWallets = paymentMethods.filter(m => getProviderById(m.type))
-
-  const initials = user?.full_name
-    ? user.full_name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
-    : (user?.email?.[0] || 'U').toUpperCase()
 
   const autoConfirmTriggered = useRef(false)
 
@@ -652,557 +640,439 @@ export default function SendMoneyScreen() {
     }
   }
 
-  // ── Success / Receipt screen ──────────────────────────────────────────────────
+  // ── Receipt ───────────────────────────────────────────────────────────────────
   if (result) {
     const sentDate = result.sent_at
       ? new Date(result.sent_at).toLocaleString('en', {
-          weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
-          hour: '2-digit', minute: '2-digit',
+          month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit',
         })
       : ''
     const refNumber = result.transaction_ref || `TXN${Date.now()}`
     const recipientDisplayName = result.recipient_name && result.recipient_name !== toPhone
-      ? result.recipient_name : 'Recipient'
-    const senderCountry = user?.country || 'United States'
+      ? result.recipient_name : null
+    const converted = result.recv_currency !== result.send_currency
 
     return (
-      <ScrollView
-        style={{ flex: 1, backgroundColor: '#0A1628' }}
-        contentContainerStyle={{ paddingBottom: 40 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Dark header */}
-        <View style={rc.header}>
-          <View style={rc.headerTop}>
-            <Text style={rc.logoText}>KALIPEH</Text>
-            <View style={rc.statusBadge}>
-              <CheckCircle size={14} color="#10B981" />
-              <Text style={rc.statusText}>Successful</Text>
-            </View>
+      <ScrollView style={s.page} contentContainerStyle={s.receiptContent} showsVerticalScrollIndicator={false}>
+        <View style={[s.receiptHeader, { paddingTop: insets.top + 32 }]}>
+          <View style={s.receiptCheck}>
+            <Check size={30} color={colors.onDark} strokeWidth={3} />
           </View>
-          <Text style={rc.headerTitle}>Transfer Receipt</Text>
-          <Text style={rc.headerDate}>{sentDate}</Text>
-          <Text style={rc.headerRef}>Ref: {refNumber.slice(0, 20)}</Text>
+          <Text style={s.receiptTitle}>Transfer successful</Text>
+          <Text style={s.receiptAmount} numberOfLines={1} adjustsFontSizeToFit>
+            {money(result.send_amount, result.send_currency)}
+          </Text>
+          <Text style={s.receiptTo}>to {recipientDisplayName || toPhone}</Text>
         </View>
 
-        {/* Main receipt card */}
-        <View style={rc.card}>
-          {/* Amount hero */}
-          <View style={rc.amountSection}>
-            <Text style={rc.amountLabel}>Amount Sent</Text>
-            <Text style={rc.amountValue}>
-              {fmt(result.send_amount, result.send_currency)}
-            </Text>
-            {result.recv_currency !== result.send_currency && (
-              <View style={rc.convertedRow}>
-                <ArrowRight size={14} color={TEAL} />
-                <Text style={rc.convertedText}>
-                  {result.received_amount?.toLocaleString(undefined, { maximumFractionDigits: 2 })} {result.recv_currency}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          <View style={rc.divider} />
-
-          {/* Sender section */}
-          <View style={rc.partySection}>
-            <View style={rc.partyHeader}>
-              <View style={rc.partyIconWrap}>
-                <Text style={rc.partyIcon}>↑</Text>
-              </View>
-              <Text style={rc.partyLabel}>FROM (Sender)</Text>
-            </View>
-            <View style={rc.partyDetails}>
-              <Text style={rc.partyName}>{user?.full_name || 'You'}</Text>
-              <View style={rc.partyInfoRow}>
-                <Text style={rc.partyInfoIcon}>📍</Text>
-                <Text style={rc.partyInfoText}>{senderCountry}</Text>
-              </View>
-              {user?.phone && (
-                <View style={rc.partyInfoRow}>
-                  <Text style={rc.partyInfoIcon}>📱</Text>
-                  <Text style={rc.partyInfoText}>{user.phone}</Text>
-                </View>
-              )}
-            </View>
-          </View>
-
-          <View style={rc.connectionLine}>
-            <View style={rc.lineDot} />
-            <View style={rc.lineBar} />
-            <View style={rc.lineDot} />
-          </View>
-
-          {/* Recipient section */}
-          <View style={rc.partySection}>
-            <View style={rc.partyHeader}>
-              <View style={[rc.partyIconWrap, { backgroundColor: '#D1FAE5' }]}>
-                <Text style={[rc.partyIcon, { color: '#059669' }]}>↓</Text>
-              </View>
-              <Text style={rc.partyLabel}>TO (Recipient)</Text>
-            </View>
-            <View style={rc.partyDetails}>
-              <Text style={rc.partyName}>{recipientDisplayName}</Text>
-              <View style={rc.partyInfoRow}>
-                <Text style={rc.partyInfoIcon}>{destCountry.flag}</Text>
-                <Text style={rc.partyInfoText}>{destCountry.name}</Text>
-              </View>
-              <View style={rc.partyInfoRow}>
-                <Text style={rc.partyInfoIcon}>📱</Text>
-                <Text style={rc.partyInfoText}>{toPhone}</Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={rc.divider} />
-
-          {/* Transaction details */}
-          <View style={rc.detailsSection}>
-            <Text style={rc.detailsSectionTitle}>Transaction Details</Text>
-            <View style={rc.detailRow}>
-              <Text style={rc.detailLabel}>Transfer Amount</Text>
-              <Text style={rc.detailValue}>{fmt(result.send_amount, result.send_currency)}</Text>
-            </View>
-            <View style={rc.detailRow}>
-              <Text style={rc.detailLabel}>Transfer Fee (1.5%)</Text>
-              <Text style={rc.detailValue}>{fmt(result.fee, result.send_currency)}</Text>
-            </View>
-            {result.recv_currency !== result.send_currency && (
-              <View style={rc.detailRow}>
-                <Text style={rc.detailLabel}>Exchange Rate</Text>
-                <Text style={rc.detailValue}>1 {result.send_currency} = {result.exchange_rate?.toFixed(4)} {result.recv_currency}</Text>
-              </View>
-            )}
-            <View style={rc.detailRow}>
-              <Text style={rc.detailLabel}>Recipient Gets</Text>
-              <Text style={[rc.detailValue, { color: TEAL, fontWeight: '700' }]}>
-                {result.received_amount?.toLocaleString(undefined, { maximumFractionDigits: 2 })} {result.recv_currency}
-              </Text>
-            </View>
-            <View style={[rc.detailRow, { borderBottomWidth: 0 }]}>
-              <Text style={rc.detailLabel}>Delivery Method</Text>
-              <Text style={rc.detailValue}>
-                {delivery === 'wave' ? 'Wave Mobile Money' : delivery === 'cash' ? 'Cash Pickup' : delivery === 'mobile_wallet' ? 'Mobile Money' : 'Kalipeh Wallet'}
-              </Text>
-            </View>
-          </View>
-
+        <View style={[s.column, s.receiptBody]}>
           {result.pickup_code && (
-            <View style={rc.pickupBox}>
-              <Text style={rc.pickupLabel}>Pickup Code</Text>
-              <Text style={rc.pickupCodeText}>{result.pickup_code}</Text>
-              <Text style={rc.pickupHint}>Show this code to the pickup agent.</Text>
+            <View style={[s.card, s.pickup]}>
+              <Text style={s.pickupLabel}>Pickup code</Text>
+              <Text style={s.pickupCode} selectable>{result.pickup_code}</Text>
+              <Text style={s.hint}>Show this code to the pickup agent.</Text>
             </View>
           )}
 
-          {/* Total */}
-          <View style={rc.totalSection}>
-            <Text style={rc.totalLabel}>Total Charged</Text>
-            <Text style={rc.totalValue}>{fmt(result.send_amount, result.send_currency)}</Text>
+          <View style={s.card}>
+            <Row label="Recipient gets" value={money(result.received_amount, result.recv_currency)} strong first />
+            <Row label="Transfer fee (1.5%)" value={money(result.fee, result.send_currency)} />
+            {converted && (
+              <Row label="Exchange rate" value={`1 ${result.send_currency} = ${result.exchange_rate?.toFixed(4)} ${result.recv_currency}`} />
+            )}
+            <Row label="Total charged" value={money(result.send_amount, result.send_currency)} />
           </View>
-        </View>
 
-        {/* Email receipt badge */}
-        {user?.email && (
-          <View style={rc.emailBadge}>
-            <Mail size={16} color={result.receiptEmailSent ? TEAL : '#DC2626'} />
-            {result.receiptEmailSent ? (
-              <Text style={rc.emailText}>
-                Receipt emailed to <Text style={{ fontWeight: '700' }}>{user.email}</Text>
+          <View style={s.card}>
+            <Row label="From" value={user?.full_name || 'You'} first />
+            <Row label="To" value={recipientDisplayName || toPhone} sub={recipientDisplayName && toPhone} />
+            <Row label="Country" value={destCountry.name} />
+            <Row label="Delivery" value={deliveryName(delivery)} />
+            <Row label="Date" value={sentDate} />
+            <Row label="Reference" value={refNumber.slice(0, 20)} />
+          </View>
+
+          {user?.email && (
+            <View style={s.emailRow}>
+              <Mail size={16} color={result.receiptEmailSent ? colors.textSoft : colors.bad} />
+              <Text style={[s.emailText, !result.receiptEmailSent && { color: colors.bad }]}>
+                {result.receiptEmailSent ? `Receipt emailed to ${user.email}` : 'Receipt email failed.'}
               </Text>
-            ) : (
-              <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                <Text style={[rc.emailText, { color: '#DC2626' }]}>
-                  Receipt email failed.
-                </Text>
+              {!result.receiptEmailSent && (
                 <TouchableOpacity
+                  hitSlop={12}
+                  accessibilityRole="button"
                   onPress={async () => {
                     const ok = await sendReceipt(result.transaction_ref, user.email)
                     setResult({ ...result, receiptEmailSent: ok })
                   }}
-                  activeOpacity={0.75}
+                  activeOpacity={0.7}
                 >
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#4F46E5' }}>Resend</Text>
+                  <Text style={s.link}>Resend</Text>
                 </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        )}
+              )}
+            </View>
+          )}
 
-        {/* Action buttons */}
-        <View style={rc.actions}>
-          <TouchableOpacity style={rc.primaryBtn} onPress={() => {
-            setResult(null)
-            setAmount('')
-            setToPhone('')
-            setSelectedPayMethod(null)
-            setPaymentChosen(false)
-          }}>
-            <Text style={rc.primaryBtnText}>Send Another</Text>
+          <TouchableOpacity
+            style={s.primaryBtn}
+            onPress={() => navigation.navigate('Main', { screen: 'Dashboard' })}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <Text style={s.primaryBtnText}>Done</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={rc.secondaryBtn} onPress={() => navigation.navigate('Main', { screen: 'Transactions' })}>
-            <Text style={rc.secondaryBtnText}>View All Transactions</Text>
+          <TouchableOpacity
+            style={s.secondaryBtn}
+            onPress={() => {
+              setResult(null)
+              setAmount('')
+              setToPhone('')
+              setSelectedPayMethod(null)
+              setPaymentChosen(false)
+            }}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+          >
+            <Text style={s.secondaryBtnText}>Send another</Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            style={s.textBtn}
+            onPress={() => navigation.navigate('Main', { screen: 'Transactions' })}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+          >
+            <Text style={s.link}>View all transactions</Text>
+          </TouchableOpacity>
+
+          <Text style={s.footer}>Questions? Contact support@kalipay.com</Text>
         </View>
-
-        {/* Footer */}
-        <Text style={rc.footer}>
-          Thank you for using KalipehWallet{'\n'}
-          Questions? Contact support@kalipay.com
-        </Text>
       </ScrollView>
     )
   }
 
   // ── Main screen ───────────────────────────────────────────────────────────────
+  const providers = getWalletProvidersForCountry(destCountry.name)
+  const phoneEntered = toPhone.length > 5
+  const phoneMissing = touchedPhone && !toPhone.trim()
+  const amountMissing = touchedAmount && !(parseFloat(amount) > 0)
+  const canConfirm = paymentChosen && pin.length === 4 && !confirming
+  const rateText = `1 ${senderCcy} = ${effectiveRate ? effectiveRate.toFixed(4) : '—'} ${destCcy}`
+
+  const pick = (method) => {
+    setSelectedPayMethod(method)
+    setPaymentChosen(true)
+    setShowPayPicker(false)
+  }
+  const isPicked = (method) => paymentChosen && (method ? selectedPayMethod?.id === method.id : !selectedPayMethod)
+
+  const savedMethodRow = (m, sub) => (
+    <View key={m.id} style={[s.option, isPicked(m) && s.optionActive]}>
+      <TouchableOpacity style={s.optionMain} onPress={() => pick(m)} activeOpacity={0.7} accessibilityRole="button">
+        <PayMethodBadge method={m} />
+        <View style={s.flex}>
+          <Text style={s.optionTitle} numberOfLines={2}>{String(m.label || '')}</Text>
+          <Text style={s.hint}>{m.is_default ? `${sub} · Default` : sub}</Text>
+        </View>
+        {isPicked(m) && <CheckCircle size={20} color={colors.primary} />}
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={s.iconBtn}
+        onPress={() => deletePaymentMethod(m)}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        accessibilityLabel={`Delete ${m.label || 'payment method'}`}
+      >
+        <Trash2 size={18} color={colors.textSoft} />
+      </TouchableOpacity>
+    </View>
+  )
+
+  const addRow = (title, sub, onPress) => (
+    <TouchableOpacity style={s.option} onPress={onPress} activeOpacity={0.7} accessibilityRole="button">
+      <View style={s.optionMain}>
+        <View style={s.badge}><Plus size={18} color={colors.primary} /></View>
+        <View style={s.flex}>
+          <Text style={[s.optionTitle, { color: colors.primary }]}>{title}</Text>
+          <Text style={s.hint}>{sub}</Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  )
+
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: '#F4F6F9' }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAvoidingView style={s.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 16 }}
+        style={s.flex}
+        contentContainerStyle={s.pageContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Dark header band ── */}
-        <View style={[s.headerBand, { paddingTop: insets.top + 16 }]}>
-
-          {/* Top row: avatar + invite */}
-          <View style={s.topRow}>
-            <TouchableOpacity style={s.avatar} onPress={() => navigation.navigate('Main', { screen: 'Profile' })} activeOpacity={0.85}>
-              <Text style={s.avatarText}>{initials}</Text>
+        <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+          <View style={[s.column, s.headerRow]}>
+            <TouchableOpacity
+              style={s.backBtn}
+              onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'))}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <ArrowLeft size={22} color={colors.onDark} />
             </TouchableOpacity>
-            <TouchableOpacity style={s.inviteBtn} onPress={inviteFriend} activeOpacity={0.8}>
-              <Zap size={13} color="#0A1628" style={{ marginRight: 4 }} />
+            <Text style={s.title}>Send money</Text>
+            <TouchableOpacity style={s.inviteBtn} onPress={inviteFriend} activeOpacity={0.7} accessibilityRole="button">
               <Text style={s.inviteBtnText}>Invite friends</Text>
             </TouchableOpacity>
           </View>
-
-          {/* Title + country */}
-          <View style={s.titleRow}>
-            <View>
-              <Text style={s.titleSub}>Transfer</Text>
-              <Text style={s.title}>Send money to</Text>
-            </View>
-            <TouchableOpacity
-              style={s.countryPill}
-              onPress={() => setShowCountryPicker(v => !v)}
-              activeOpacity={0.85}
-            >
-              <Text style={{ fontSize: 18 }}>{destCountry.flag}</Text>
-              <Text style={s.countryPillText}>{destCountry.name}</Text>
-              <ChevronDown size={13} color="rgba(255,255,255,0.7)" />
-            </TouchableOpacity>
-          </View>
         </View>
 
-        {/* ── Country dropdown ── */}
-        {showCountryPicker && (
-          <View style={s.countryDropdown}>
-            <ScrollView style={{ maxHeight: 220 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
-              {DEST_COUNTRIES.map(c => (
-                <TouchableOpacity
-                  key={c.name}
-                  style={[s.countryOption, c.name === destCountry.name && s.countryOptionActive]}
-                  onPress={() => { setDestCountry(c); setShowCountryPicker(false) }}
-                >
-                  <Text style={{ fontSize: 20 }}>{c.flag}</Text>
-                  <Text style={s.countryOptionName}>{c.name}</Text>
-                  <Text style={s.countryOptionCcy}>{c.currency}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        )}
+        <View style={s.column}>
 
-        {/* ── Step tracker ── */}
-        <SendStepTracker step={
-          !toPhone.trim() ? 0
-          : !amount ? 1
-          : !paymentChosen ? 2
-          : 3
-        } />
-
-        {/* ── Main card ── */}
-        <View style={s.mainCard}>
-
-          {/* Recipient row */}
-          <View style={s.recipientSection}>
-            <View style={s.recipientIconWrap}>
-              <Text style={s.recipientIcon}>👤</Text>
-            </View>
-            <TextInput
-              style={[s.recipientInput, touchedPhone && !toPhone.trim() && s.inputError]}
-              placeholder="Recipient phone number *"
-              placeholderTextColor="#A0AEC0"
-              value={toPhone}
-              onChangeText={setToPhone}
-              onBlur={() => setTouchedPhone(true)}
-              keyboardType="phone-pad"
-              autoCorrect={false}
-            />
+          {/* ── Who ── */}
+          <Text style={s.sectionTitle}>Recipient</Text>
+          <View style={s.card}>
             <TouchableOpacity
-              style={s.addRecipientBtn}
-              onPress={() => navigation.navigate('Recipients')}
+              style={s.countryRow}
+              onPress={() => setShowCountryPicker(v => !v)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Country: ${destCountry.name}. Change`}
             >
-              <UserPlus size={18} color={TEAL} />
+              <Text style={s.flag}>{destCountry.flag}</Text>
+              <Text style={s.countryName}>{destCountry.name}</Text>
+              <Text style={s.hint}>{destCcy}</Text>
+              {showCountryPicker
+                ? <ChevronUp size={18} color={colors.textSoft} />
+                : <ChevronDown size={18} color={colors.textSoft} />}
             </TouchableOpacity>
-          </View>
 
-          {/* Saved recipient quick-select */}
-          {savedRecipients.length > 0 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={s.recipientChips}
-              keyboardShouldPersistTaps="handled"
-            >
-              {savedRecipients.map(r => (
-                <TouchableOpacity
-                  key={r.id || r.phone_number}
-                  style={[s.recipientChip, toPhone === r.phone_number && s.recipientChipActive]}
-                  onPress={() => { setToPhone(r.phone_number); setRecipientName(r.nickname || r.full_name || '') }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[s.recipientChipText, toPhone === r.phone_number && s.recipientChipTextActive]}>
-                    {r.nickname || r.full_name || r.phone_number}
-                  </Text>
-                  <Text style={[s.recipientChipPhone, toPhone === r.phone_number && s.recipientChipPhoneActive]}>
-                    {r.phone_number}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          )}
-
-          {/* Verified badge */}
-          {quoteLoading && (
-            <View style={s.statusRow}>
-              <Spinner size="sm" color={TEAL} />
-              <Text style={s.statusText}>Verifying recipient…</Text>
-            </View>
-          )}
-          {!quoteLoading && quote?.recipient_found && (
-            <View style={s.statusRow}>
-              <CheckCircle size={14} color="#10B981" />
-              <Text style={[s.statusText, { color: '#10B981' }]}>{quote.recipient_name} · Verified</Text>
-            </View>
-          )}
-          {!quoteLoading && toPhone.length > 5 && quote && !quote.recipient_found && (
-            <View style={s.nameInputWrap}>
-              <TextInput
-                style={s.nameInput}
-                placeholder="Recipient full name (required)"
-                placeholderTextColor="#A0AEC0"
-                value={recipientName}
-                onChangeText={setRecipientName}
-                autoCorrect={false}
-              />
-            </View>
-          )}
-
-          {/* Delivery method */}
-          {toPhone.length > 5 && (
-            <View style={s.deliveryRow}>
-              {DELIVERY_OPTIONS.map(opt => {
-                const Icon = opt.icon
-                const disabled = opt.needsAccount && quote && !quote.recipient_found
-                const active = delivery === opt.id
-                return (
+            {showCountryPicker && (
+              <ScrollView style={s.countryList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                {DEST_COUNTRIES.map(c => (
                   <TouchableOpacity
-                    key={opt.id}
-                    style={[s.deliveryPill, active && s.deliveryPillActive, disabled && s.deliveryPillDisabled]}
-                    onPress={() => selectDelivery(opt.id)}
-                    activeOpacity={0.8}
+                    key={c.name}
+                    style={[s.countryOption, c.name === destCountry.name && s.countryOptionActive]}
+                    onPress={() => { setDestCountry(c); setShowCountryPicker(false) }}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
                   >
-                    <Icon size={14} color={disabled ? '#C4C9D4' : active ? '#fff' : TEAL} />
-                    <Text style={[s.deliveryPillText, active && s.deliveryPillTextActive, disabled && s.deliveryPillTextDisabled]}>
-                      {opt.label}
-                    </Text>
-                  </TouchableOpacity>
-                )
-              })}
-            </View>
-          )}
-
-          {/* Mobile wallet provider picker */}
-          {delivery === 'mobile_wallet' && (
-            <View style={s.providerPicker}>
-              <Text style={s.providerLabel}>Mobile wallet provider</Text>
-              <View style={s.providerRow}>
-                {getWalletProvidersForCountry(destCountry.name).map(p => (
-                  <TouchableOpacity
-                    key={p.id}
-                    style={[s.providerPill, mobileWalletProvider === p.id && s.providerPillActive]}
-                    onPress={() => setMobileWalletProvider(p.id)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={{ fontSize: 16 }}>{p.icon}</Text>
-                    <Text style={[s.providerPillText, mobileWalletProvider === p.id && s.providerPillTextActive]}>
-                      {p.name}
-                    </Text>
+                    <Text style={s.flag}>{c.flag}</Text>
+                    <Text style={s.countryName}>{c.name}</Text>
+                    <Text style={s.hint}>{c.currency}</Text>
                   </TouchableOpacity>
                 ))}
-                {!getWalletProvidersForCountry(destCountry.name).length && (
-                  <Text style={s.noProviderText}>No mobile money providers available in {destCountry.name}</Text>
-                )}
-              </View>
-            </View>
-          )}
+              </ScrollView>
+            )}
 
-          <View style={s.cardDivider} />
-
-          {/* Amount inputs */}
-          <View style={s.amountSection}>
-            {/* You send */}
-            <View style={s.amountCol}>
-              <Text style={s.amountLabel}>YOU SEND *</Text>
-              <View style={s.amountInputRow}>
-                <Text style={s.currencySymbol}>{CURRENCY_SYMBOLS[senderCcy] || senderCcy}</Text>
-                <TextInput
-                  style={[s.amountInput, touchedAmount && (!amount || parseFloat(amount) <= 0) && s.inputError]}
-                  placeholder="0"
-                  placeholderTextColor="#CBD5E0"
-                  keyboardType="decimal-pad"
-                  value={amount}
-                  onChangeText={setAmount}
-                  onBlur={() => setTouchedAmount(true)}
-                />
-              </View>
-              <Text style={s.amountCcy}>{senderCcy}</Text>
-            </View>
-
-            {/* Divider with arrow */}
-            <View style={s.arrowCol}>
-              <View style={s.arrowCircle}>
-                <ArrowRight size={16} color="#fff" />
-              </View>
-            </View>
-
-            {/* They receive */}
-            <View style={[s.amountCol, { alignItems: 'flex-end' }]}>
-              <Text style={s.amountLabel}>THEY GET</Text>
-              <Text style={s.receivedValue}>
-                {rateLoading ? '…' : receivedAmt != null
-                  ? receivedAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })
-                  : '0'}
-              </Text>
+            <View style={[s.field, focused === 'phone' && s.fieldFocused, phoneMissing && s.fieldError]}>
+              <TextInput
+                style={s.input}
+                placeholder="Phone number"
+                placeholderTextColor={colors.textSoft}
+                accessibilityLabel="Recipient phone number"
+                value={toPhone}
+                onChangeText={setToPhone}
+                onFocus={() => setFocused('phone')}
+                onBlur={() => { setFocused(null); setTouchedPhone(true) }}
+                keyboardType="phone-pad"
+                autoCorrect={false}
+              />
               <TouchableOpacity
-                style={s.currencySelectorPill}
-                onPress={() => setShowCountryPicker(v => !v)}
-                activeOpacity={0.8}
+                style={s.iconBtn}
+                onPress={() => navigation.navigate('Recipients')}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Saved recipients"
               >
-                <Text style={s.currencySelectorText}>{destCcy}</Text>
-                <ChevronDown size={10} color={TEAL} />
+                <UserPlus size={20} color={colors.primary} />
               </TouchableOpacity>
             </View>
+            {phoneMissing && <Text style={s.errorText}>Enter the recipient's phone number</Text>}
+
+            {quoteLoading && (
+              <View style={s.statusRow}>
+                <Spinner size="sm" color={colors.primary} />
+                <Text style={s.hint}>Checking recipient…</Text>
+              </View>
+            )}
+            {!quoteLoading && quote?.recipient_found && (
+              <View style={s.statusRow}>
+                <CheckCircle size={16} color={colors.good} />
+                <Text style={s.verified}>{quote.recipient_name} · Verified</Text>
+              </View>
+            )}
+            {!quoteLoading && phoneEntered && quote && !quote.recipient_found && (
+              <View style={[s.field, focused === 'name' && s.fieldFocused]}>
+                <TextInput
+                  style={s.input}
+                  placeholder="Recipient full name (required)"
+                  placeholderTextColor={colors.textSoft}
+                  value={recipientName}
+                  onChangeText={setRecipientName}
+                  onFocus={() => setFocused('name')}
+                  onBlur={() => setFocused(null)}
+                  autoCorrect={false}
+                />
+              </View>
+            )}
+
+            {savedRecipients.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={s.chipScroll}
+                contentContainerStyle={s.chips}
+                keyboardShouldPersistTaps="handled"
+              >
+                {savedRecipients.map(r => {
+                  const active = toPhone === r.phone_number
+                  return (
+                    <TouchableOpacity
+                      key={r.id || r.phone_number}
+                      style={[s.chip, active && s.chipActive]}
+                      onPress={() => { setToPhone(r.phone_number); setRecipientName(r.nickname || r.full_name || '') }}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[s.chipText, active && s.chipTextActive]} numberOfLines={1}>
+                        {r.nickname || r.full_name || r.phone_number}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                })}
+              </ScrollView>
+            )}
           </View>
 
-          {/* Rate chip */}
-          <View style={s.rateChip}>
-            <Text style={s.rateChipText}>
-              1 {senderCcy} = {effectiveRate ? effectiveRate.toFixed(4) : '—'} {destCcy}
-            </Text>
-            <View style={s.rateChipDot} />
-            <Text style={s.rateChipText}>
-              Fee {sendAmt > 0 ? fmt(fee, senderCcy) : '0.00'}
-            </Text>
-          </View>
+          {/* ── How ── */}
+          {phoneEntered && (
+            <>
+              <Text style={s.sectionTitle}>How they get it</Text>
+              <View style={s.tiles}>
+                {DELIVERY_OPTIONS.map(opt => {
+                  const Icon = opt.icon
+                  const disabled = opt.needsAccount && quote && !quote.recipient_found
+                  const active = delivery === opt.id
+                  const soon = opt.id === 'mobile_wallet' && !MOBILE_MONEY_READY
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[s.tile, active && s.tileActive, disabled && s.tileDisabled]}
+                      onPress={() => selectDelivery(opt.id)}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active, disabled: !!disabled }}
+                    >
+                      <Icon size={20} color={active ? colors.primary : colors.textSoft} />
+                      <View style={s.flex}>
+                        <Text style={[s.tileText, active && s.tileTextActive]} numberOfLines={2}>{opt.label}</Text>
+                        {(soon || disabled) && (
+                          <Text style={s.tileNote} numberOfLines={1}>{soon ? 'Coming soon' : 'No account yet'}</Text>
+                        )}
+                      </View>
+                    </TouchableOpacity>
+                  )
+                })}
+              </View>
 
-          {/* Cost breakdown */}
-          {sendAmt > 0 && (
-            <View style={s.costSummary}>
-              <View style={s.costRow}>
-                <Text style={s.costLabel}>You send</Text>
-                <Text style={s.costValue}>{fmt(sendAmt, senderCcy)}</Text>
-              </View>
-              <View style={s.costRow}>
-                <Text style={s.costLabel}>Fee (1.5%)</Text>
-                <Text style={s.costValue}>{fmt(fee, senderCcy)}</Text>
-              </View>
-              <View style={[s.costRow, s.costRowLast]}>
-                <Text style={s.costLabel}>Recipient gets</Text>
-                <Text style={[s.costValue, { color: TEAL }]}>
-                  {receivedAmt != null ? fmt(receivedAmt, destCcy) : '—'}
-                </Text>
-              </View>
-            </View>
+              {delivery === 'mobile_wallet' && (
+                <View style={s.providers}>
+                  {providers.map(p => {
+                    const active = mobileWalletProvider === p.id
+                    return (
+                      <TouchableOpacity
+                        key={p.id}
+                        style={[s.chip, s.chipOnPage, active && s.chipActive]}
+                        onPress={() => setMobileWalletProvider(p.id)}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text style={[s.chipText, active && s.chipTextActive]}>{p.name}</Text>
+                      </TouchableOpacity>
+                    )
+                  })}
+                  {!providers.length && (
+                    <Text style={s.hint}>No mobile money providers available in {destCountry.name}</Text>
+                  )}
+                </View>
+              )}
+            </>
           )}
 
-        </View>
+          {/* ── How much ── */}
+          <Text style={s.sectionTitle}>Amount</Text>
+          <View style={s.card}>
+            <View style={[s.field, s.amountField, focused === 'amount' && s.fieldFocused, amountMissing && s.fieldError]}>
+              <TextInput
+                style={[s.input, s.amountInput]}
+                placeholder="0"
+                placeholderTextColor={colors.textSoft}
+                accessibilityLabel={`Amount to send in ${senderCcy}`}
+                keyboardType="decimal-pad"
+                value={amount}
+                onChangeText={setAmount}
+                onFocus={() => setFocused('amount')}
+                onBlur={() => { setFocused(null); setTouchedAmount(true) }}
+              />
+              <Text style={s.amountCcy}>{senderCcy}</Text>
+            </View>
+            {amountMissing && <Text style={s.errorText}>Enter an amount</Text>}
 
-        {/* ── CTA button ── */}
-        <View style={s.ctaWrap}>
+            <View style={s.summary}>
+              <Row label="Fee (1.5%)" value={money(fee, senderCcy)} first />
+              {senderCcy !== destCcy && <Row label="Exchange rate" value={rateLoading ? '…' : rateText} />}
+              <Row
+                label="They get"
+                value={rateLoading ? '…' : receivedAmt != null ? money(receivedAmt, destCcy) : sendAmt > 0 ? '—' : money(0, destCcy)}
+                strong
+              />
+            </View>
+          </View>
+
           <TouchableOpacity
-            style={[s.ctaBtn, (!isValid || loading) && s.ctaBtnOff]}
+            style={[s.primaryBtn, (!isValid || loading) && s.btnOff]}
             onPress={handleContinue}
             disabled={!isValid || loading}
-            activeOpacity={0.88}
+            activeOpacity={0.85}
+            accessibilityRole="button"
           >
             {loading
-              ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Spinner size="sm" color={isValid ? '#fff' : '#AAA'} />
-                  <Text style={[s.ctaBtnText, !isValid && s.ctaBtnTextOff]}>Verifying…</Text>
-                </View>
-              : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Text style={[s.ctaBtnText, !isValid && s.ctaBtnTextOff]}>Continue to send</Text>
-                  {isValid && <ArrowRight size={18} color="#fff" />}
-                </View>
-            }
+              ? <Spinner size="sm" color={colors.onDark} />
+              : <Text style={[s.primaryBtnText, !isValid && s.btnOffText]}>Continue</Text>}
           </TouchableOpacity>
-
-          {/* Trust chips */}
           <View style={s.trustRow}>
-            <View style={s.trustChip}>
-              <Shield size={12} color="#10B981" />
-              <Text style={s.trustText}>Secure</Text>
-            </View>
-            <View style={s.trustChip}>
-              <Clock size={12} color="#F59E0B" />
-              <Text style={s.trustText}>Under a minute</Text>
-            </View>
-            <View style={s.trustChip}>
-              <Zap size={12} color={TEAL} />
-              <Text style={s.trustText}>1.5% fee</Text>
-            </View>
+            <Shield size={14} color={colors.textSoft} />
+            <Text style={s.hint}>Secure · Under a minute</Text>
           </View>
-        </View>
 
-        {/* ── Wave promo ── */}
-        <View style={s.promoCard}>
-          <View style={s.promoLeft}>
-            <Text style={s.promoTitle}>Rapid, secure{'\n'}transfer</Text>
-            <Text style={s.promoSub}>Via Wave mobile wallets & agents</Text>
-          </View>
-          <View style={s.promoRight}>
-            <View style={s.waveIconBox}>
-              <Text style={{ fontSize: 28 }}>🐧</Text>
-            </View>
-            <Text style={s.waveWord}>wave</Text>
-          </View>
-        </View>
-
-        {/* ── Recent transactions ── */}
-        <View style={s.txSection}>
-          <View style={s.txHeader}>
-            <Text style={s.txTitle}>Transactions</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Main', { screen: 'Transactions' })} activeOpacity={0.7}>
-              <Text style={s.seeAll}>See all</Text>
+          {/* ── Recent ── */}
+          <View style={s.recentHeader}>
+            <Text style={s.recentTitle}>Recent</Text>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Main', { screen: 'Transactions' })}
+              hitSlop={14}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+            >
+              <Text style={s.link}>See all</Text>
             </TouchableOpacity>
           </View>
-          {transactions.length === 0
-            ? <Text style={s.txEmpty}>No transactions yet</Text>
-            : transactions.map(tx => <TxRow key={tx.id} tx={tx} userId={user?.id} />)
-          }
+          <View style={[s.card, s.listCard]}>
+            {transactions.length === 0
+              ? <Text style={s.empty}>No transactions yet</Text>
+              : transactions.map((tx, i) => (
+                  <View key={tx.id} style={i > 0 && s.line}>
+                    <TransactionItem tx={tx} userId={user?.id} />
+                  </View>
+                ))
+            }
+          </View>
         </View>
-
       </ScrollView>
 
-      {/* ── Confirmation bottom sheet ──
+      {/* ── Review sheet ──
           Hidden (not unmounted) while the card-entry overlay shows: it's a
           plain in-tree View, not a Modal, so it can't paint above this
           Modal's separate native window — hiding this one avoids the clash,
@@ -1213,406 +1083,184 @@ export default function SendMoneyScreen() {
         transparent
         onRequestClose={() => setShowConfirm(false)}
       >
-        <KeyboardAvoidingView style={cs.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[cs.sheet, { paddingBottom: insets.bottom + 16 }]}>
+        <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]}>
+            <SheetHeader title="Review transfer" onClose={() => setShowConfirm(false)} />
 
-            {/* Drag handle */}
-            <View style={cs.handle} />
-
-            {/* Sheet header */}
-            <View style={cs.sheetHeader}>
-              <Text style={cs.sheetTitle}>Review Transfer</Text>
-              <TouchableOpacity style={cs.closeCircle} onPress={() => setShowConfirm(false)} activeOpacity={0.7}>
-                <Text style={cs.closeX}>✕</Text>
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
-
-              {/* ── Hero card ── */}
-              <View style={cs.heroCard}>
-                <Text style={cs.heroLabel}>You're sending</Text>
-                <Text style={cs.heroAmount}>
-                  {sendAmt.toFixed(2)}{' '}
-                  <Text style={cs.heroCcy}>{senderCcy}</Text>
-                </Text>
-                {receivedAmt != null && (
-                  <View style={cs.heroConvertRow}>
-                    <Text style={cs.heroArrow}>→</Text>
-                    <Text style={cs.heroConverted}>
-                      {receivedAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })} {destCcy}
-                    </Text>
-                  </View>
-                )}
-                <View style={cs.heroDivider} />
-                <View style={cs.heroRecipientRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={cs.heroName}>{quote?.recipient_name || recipientName.trim() || toPhone}</Text>
-                    <Text style={cs.heroSub}>
-                      {toPhone}{'  ·  '}
-                      {delivery === 'wave' ? 'Wave Mobile Money' : delivery === 'cash' ? 'Cash Pickup' : delivery === 'mobile_wallet' ? 'Mobile Money' : 'Kalipeh Wallet'}
-                    </Text>
-                  </View>
-                  <Text style={{ fontSize: 30 }}>{destCountry.flag}</Text>
-                </View>
+            <ScrollView style={s.sheetScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={s.hero}>
+                <Text style={s.hint}>You send</Text>
+                <Text style={s.heroAmount} numberOfLines={1} adjustsFontSizeToFit>{money(sendAmt, senderCcy)}</Text>
               </View>
 
-              {/* ── Pay with ── */}
+              <View style={s.card}>
+                <Row label="To" value={quote?.recipient_name || recipientName.trim() || toPhone} sub={`${toPhone} · ${destCountry.name}`} first />
+                <Row label="Delivery" value={deliveryName(delivery)} sub="Under a minute" />
+                <Row label="Transfer fee" value={money(fee, senderCcy)} />
+                {senderCcy !== destCcy && <Row label="Exchange rate" value={rateText} />}
+                <Row label="They get" value={receivedAmt != null ? money(receivedAmt, destCcy) : '—'} strong />
+                <Row label="Total charged" value={money(sendAmt, senderCcy)} strong />
+              </View>
+
+              <Text style={s.fieldLabel}>Pay with</Text>
               <TouchableOpacity
-                style={[cs.payBlock, !paymentChosen && cs.payBlockUnchosen]}
+                style={[s.option, s.optionOnPage, !paymentChosen && s.optionNeeded]}
                 onPress={() => setShowPayPicker(true)}
-                activeOpacity={0.8}
+                activeOpacity={0.7}
+                accessibilityRole="button"
               >
-                <View style={{ flex: 1 }}>
-                  <Text style={cs.payBlockLabel}>PAY WITH</Text>
-                  {paymentChosen ? (
-                    selectedPayMethod ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
-                        <PayMethodBadge method={selectedPayMethod} />
-                        <View>
-                          <Text style={cs.payBlockValue} numberOfLines={1}>{selectedPayMethod.label}</Text>
-                          {selectedPayMethod.last_four
-                            ? <Text style={cs.payBlockSub}>•••{selectedPayMethod.last_four}</Text>
-                            : null}
+                <View style={s.optionMain}>
+                  {!paymentChosen
+                    ? <Text style={[s.optionTitle, s.flex, { color: colors.primary }]}>Choose how to pay</Text>
+                    : <>
+                        {selectedPayMethod ? <PayMethodBadge method={selectedPayMethod} /> : <WalletBadge />}
+                        <View style={s.flex}>
+                          <Text style={s.optionTitle} numberOfLines={1}>{selectedPayMethod ? selectedPayMethod.label : 'Wallet'}</Text>
+                          {selectedPayMethod
+                            ? selectedPayMethod.last_four ? <Text style={s.hint}>•••{selectedPayMethod.last_four}</Text> : null
+                            : wallet ? <Text style={s.hint}>{money(wallet.balance, senderCcy)}</Text> : null}
                         </View>
-                      </View>
-                    ) : (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
-                        <View style={cs.walletBadge}><Text style={cs.walletBadgeText}>W</Text></View>
-                        <View>
-                          <Text style={cs.payBlockValue}>Wallet</Text>
-                          <Text style={cs.payBlockSub}>{wallet ? `${Number(wallet.balance).toLocaleString()} ${senderCcy}` : ''}</Text>
-                        </View>
-                      </View>
-                    )
-                  ) : (
-                    <Text style={cs.payBlockPlaceholder}>Tap to select a payment method</Text>
-                  )}
+                      </>
+                  }
+                  <ChevronRight size={18} color={paymentChosen ? colors.textSoft : colors.primary} />
                 </View>
-                <Text style={cs.payBlockChevron}>›</Text>
               </TouchableOpacity>
 
-              {/* ── Total charged ── */}
-              <View style={cs.totalBlock}>
-                <Text style={cs.totalLabel}>Total charged</Text>
-                <Text style={cs.totalValue}>{sendAmt.toFixed(2)} {senderCcy}</Text>
-              </View>
-
-              {/* ── Expand details ── */}
-              <TouchableOpacity
-                style={cs.detailsToggle}
-                onPress={() => setShowDetails(v => !v)}
-                activeOpacity={0.75}
-              >
-                <Text style={cs.detailsToggleText}>{showDetails ? 'Hide details' : 'Show details'}</Text>
-                <Text style={cs.detailsToggleChevron}>{showDetails ? '▲' : '▼'}</Text>
-              </TouchableOpacity>
-
-              {showDetails && (
-                <>
-                  <View style={cs.breakCard}>
-                    <BreakRow label="Transfer fees"   value={`${fee.toFixed(2)} ${senderCcy}`} />
-                    <BreakRow label="Exchange rate"   value={effectiveRate ? `1 ${senderCcy} = ${effectiveRate.toFixed(2)} ${destCcy}` : '—'} />
-                    <BreakRow label="Recipient gets"  value={receivedAmt != null ? `${receivedAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${destCcy}` : '—'} />
-                    <BreakRow label="Delivery"        value="Under a minute" last />
-                  </View>
-                  <Text style={cs.receiveNote}>* Recipient may receive less due to provider fees or foreign taxes.</Text>
-
-                  {/* ── Disclaimer ── */}
-                  <Text style={cs.disclaimerText}>
-                    Please be sure you know your recipient. Fraudulent transactions may result in the loss of your money with no recourse. To report fraud call 701-515-4355.
-                  </Text>
-                </>
-              )}
-
+              <Text style={s.smallPrint}>
+                Recipient may receive less due to provider fees or foreign taxes. Please be sure you know your recipient.
+                Fraudulent transactions may result in the loss of your money with no recourse. To report fraud call 701-515-4355.
+              </Text>
             </ScrollView>
 
-            {/* ── PIN ── */}
             {paymentChosen && (
-              <View style={cs.pinRow}>
-                <Text style={cs.pinLabel}>Enter your PIN</Text>
+              <View style={s.pinRow}>
+                <Text style={s.pinLabel}>Enter your PIN</Text>
                 <TextInput
-                  style={cs.pinInput}
+                  style={[s.pinInput, noOutline, focused === 'pin' && s.fieldFocused]}
                   placeholder="••••"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.textSoft}
+                  accessibilityLabel="PIN"
                   secureTextEntry
                   keyboardType="number-pad"
                   maxLength={4}
                   value={pin}
                   onChangeText={v => setPin(v.replace(/\D/g, ''))}
+                  onFocus={() => setFocused('pin')}
+                  onBlur={() => setFocused(null)}
                 />
               </View>
             )}
 
-            {/* ── Confirm button ── */}
             <TouchableOpacity
-              style={[cs.confirmBtn, (!paymentChosen || pin.length < 4 || confirming) && cs.confirmBtnDisabled]}
+              style={[s.primaryBtn, s.sheetBtn, !canConfirm && !confirming && s.btnOff]}
               onPress={confirmTransfer}
-              disabled={!paymentChosen || pin.length < 4 || confirming}
+              disabled={!canConfirm}
               activeOpacity={0.85}
+              accessibilityRole="button"
             >
               {confirming
-                ? <Spinner size="sm" color="#7A6000" />
-                : <Text style={[cs.confirmBtnText, (!paymentChosen || pin.length < 4) && cs.confirmBtnTextDisabled]}>
-                    {paymentChosen ? 'Confirm transfer' : 'Select a payment method'}
-                  </Text>
+                ? <Spinner size="sm" color={colors.onDark} />
+                : <Text style={[s.primaryBtnText, !canConfirm && s.btnOffText]}>Send {money(sendAmt, senderCcy)}</Text>
               }
             </TouchableOpacity>
 
-            {/* ── Payment picker overlay ── */}
+            {/* ── Payment picker ── */}
             {showPayPicker && (
-              <View style={cs.pickerOverlay}>
-                <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setShowPayPicker(false)} />
-                <View style={[cs.pickerSheet, { paddingBottom: insets.bottom + 20 }]}>
-                  <View style={cs.pickerHeader}>
-                    <Text style={cs.pickerTitle}>Pay with</Text>
-                    <TouchableOpacity onPress={() => setShowPayPicker(false)} style={cs.pickerCloseBtn} activeOpacity={0.7}>
-                      <Text style={cs.closeX}>✕</Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
-
-                    {/* ── Wallet ── */}
-                    <Text style={cs.pickerSection}>Wallet</Text>
+              <View style={s.pickerOverlay}>
+                <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowPayPicker(false)} accessibilityLabel="Close" />
+                <View style={[s.pickerSheet, { paddingBottom: insets.bottom + 12 }]}>
+                  <SheetHeader title="Pay with" onClose={() => setShowPayPicker(false)} />
+                  <ScrollView style={s.pickerScroll} showsVerticalScrollIndicator={false}>
                     <TouchableOpacity
-                      style={[cs.pickerRow, paymentChosen && !selectedPayMethod && cs.pickerRowSelected]}
-                      onPress={() => { setSelectedPayMethod(null); setPaymentChosen(true); setShowPayPicker(false) }}
-                      activeOpacity={0.75}
+                      style={[s.option, isPicked(null) && s.optionActive]}
+                      onPress={() => pick(null)}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
                     >
-                      <View style={cs.walletBadge}><Text style={cs.walletBadgeText}>W</Text></View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={cs.pickerLabel}>Wallet</Text>
-                        <Text style={cs.pickerSub}>{wallet ? `${Number(wallet.balance).toLocaleString()} ${senderCcy}` : 'Balance'}</Text>
+                      <View style={s.optionMain}>
+                        <WalletBadge />
+                        <View style={s.flex}>
+                          <Text style={s.optionTitle}>Wallet</Text>
+                          <Text style={s.hint}>{wallet ? money(wallet.balance, senderCcy) : 'Balance'}</Text>
+                        </View>
+                        {isPicked(null) && <CheckCircle size={20} color={colors.primary} />}
                       </View>
-                      {paymentChosen && !selectedPayMethod && <View style={cs.selectedDot} />}
                     </TouchableOpacity>
 
-                    {/* ── Credit / Debit Card ── */}
-                    <Text style={cs.pickerSection}>Credit / Debit Card</Text>
-                    {savedCards.map(m => (
-                      <View key={m.id} style={[cs.pickerRow, selectedPayMethod?.id === m.id && cs.pickerRowSelected]}>
-                        <TouchableOpacity
-                          style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 14 }}
-                          onPress={() => { setSelectedPayMethod(m); setPaymentChosen(true); setShowPayPicker(false) }}
-                          activeOpacity={0.75}
-                        >
-                          <PayMethodBadge method={m} />
-                          <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                              <Text style={cs.pickerLabel}>{String(m.label || '')}</Text>
-                              {m.is_default && (
-                                <View style={cs.defaultBadge}>
-                                  <Text style={cs.defaultBadgeText}>Default</Text>
-                                </View>
-                              )}
-                            </View>
-                            <Text style={cs.pickerSub}>
-                              {m.last_four ? `•••${m.last_four}` : m.expiry_month ? `Expires ${String(m.expiry_month).padStart(2,'0')}/${m.expiry_year}` : 'Card'}
-                            </Text>
-                          </View>
-                          {selectedPayMethod?.id === m.id && <View style={cs.selectedDot} />}
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={cs.deleteBtn}
-                          onPress={() => deletePaymentMethod(m)}
-                          activeOpacity={0.6}
-                        >
-                          <Trash2 size={18} color="#EF4444" />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                    {STRIPE_PK && (
-                      <TouchableOpacity style={cs.pickerAddRow} onPress={showAddCardDuringPayment} activeOpacity={0.75}>
-                        <View style={[cs.walletBadge, { backgroundColor: LIGHT_TEAL, width: 44 }]}>
-                          <Plus size={20} color={TEAL} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={cs.pickerLabel}>Add New Card</Text>
-                          <Text style={cs.pickerSub}>Credit or debit card</Text>
-                        </View>
-                        <Text style={cs.pickerAddChevron}>›</Text>
-                      </TouchableOpacity>
-                    )}
+                    {(savedCards.length > 0 || STRIPE_PK) && <Text style={s.fieldLabel}>Cards</Text>}
+                    {savedCards.map(m => savedMethodRow(m,
+                      m.last_four ? `•••${m.last_four}`
+                      : m.expiry_month ? `Expires ${String(m.expiry_month).padStart(2, '0')}/${m.expiry_year}`
+                      : 'Card'))}
+                    {STRIPE_PK && addRow('Add new card', 'Credit or debit card', showAddCardDuringPayment)}
 
-                    {/* ── ACH Bank Transfer ── */}
-                    <Text style={cs.pickerSection}>ACH Bank Transfer</Text>
-                    {savedACH.map(m => (
-                      <View key={m.id} style={[cs.pickerRow, selectedPayMethod?.id === m.id && cs.pickerRowSelected]}>
-                        <TouchableOpacity
-                          style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 14 }}
-                          onPress={() => { setSelectedPayMethod(m); setPaymentChosen(true); setShowPayPicker(false) }}
-                          activeOpacity={0.75}
-                        >
-                          <PayMethodBadge method={m} />
-                          <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                              <Text style={cs.pickerLabel}>{String(m.label || '')}</Text>
-                              {m.is_default && (
-                                <View style={cs.defaultBadge}>
-                                  <Text style={cs.defaultBadgeText}>Default</Text>
-                                </View>
-                              )}
-                            </View>
-                            <Text style={cs.pickerSub}>Bank account</Text>
-                          </View>
-                          {selectedPayMethod?.id === m.id && <View style={cs.selectedDot} />}
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={cs.deleteBtn}
-                          onPress={() => deletePaymentMethod(m)}
-                          activeOpacity={0.6}
-                        >
-                          <Trash2 size={18} color="#EF4444" />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                    {/* Always show Add bank account option */}
-                    <TouchableOpacity style={cs.pickerAddRow} onPress={goAddPaymentMethod} activeOpacity={0.75}>
-                      <View style={[cs.walletBadge, { backgroundColor: LIGHT_TEAL, width: 44 }]}>
-                        <Plus size={20} color={TEAL} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={cs.pickerLabel}>Add Bank Account</Text>
-                        <Text style={cs.pickerSub}>ACH bank transfer</Text>
-                      </View>
-                      <Text style={cs.pickerAddChevron}>›</Text>
-                    </TouchableOpacity>
+                    <Text style={s.fieldLabel}>Bank accounts</Text>
+                    {savedACH.map(m => savedMethodRow(m, 'Bank account'))}
+                    {addRow('Add bank account', 'ACH bank transfer', goAddPaymentMethod)}
 
-                    {/* ── Mobile Money ── */}
-                    {savedMobileWallets.length > 0 && (
-                      <>
-                        <Text style={cs.pickerSection}>Mobile Money</Text>
-                        {savedMobileWallets.map(m => (
-                          <View key={m.id} style={[cs.pickerRow, selectedPayMethod?.id === m.id && cs.pickerRowSelected]}>
-                            <TouchableOpacity
-                              style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 14 }}
-                              onPress={() => { setSelectedPayMethod(m); setPaymentChosen(true); setShowPayPicker(false) }}
-                              activeOpacity={0.75}
-                            >
-                              <PayMethodBadge method={m} />
-                              <View style={{ flex: 1 }}>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                  <Text style={cs.pickerLabel}>{String(m.label || '')}</Text>
-                                  {m.is_default && (
-                                    <View style={cs.defaultBadge}>
-                                      <Text style={cs.defaultBadgeText}>Default</Text>
-                                    </View>
-                                  )}
-                                </View>
-                                <Text style={cs.pickerSub}>Mobile wallet</Text>
-                              </View>
-                              {selectedPayMethod?.id === m.id && <View style={cs.selectedDot} />}
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={cs.deleteBtn}
-                              onPress={() => deletePaymentMethod(m)}
-                              activeOpacity={0.6}
-                            >
-                              <Trash2 size={18} color="#EF4444" />
-                            </TouchableOpacity>
-                          </View>
-                        ))}
-                      </>
-                    )}
-
+                    {savedMobileWallets.length > 0 && <Text style={s.fieldLabel}>Mobile Money</Text>}
+                    {savedMobileWallets.map(m => savedMethodRow(m, 'Mobile wallet'))}
                   </ScrollView>
                 </View>
               </View>
             )}
-
           </View>
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* ── Insufficient balance modal ── */}
+      {/* ── Not enough money ── */}
       <Modal
         visible={showInsufficientModal}
         animationType="slide"
         transparent
         onRequestClose={() => setShowInsufficientModal(false)}
       >
-        <View style={cs.overlay}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setShowInsufficientModal(false)} />
-          <View style={[ib.sheet, { paddingBottom: insets.bottom + 24 }]}>
+        <View style={s.overlay}>
+          <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowInsufficientModal(false)} accessibilityLabel="Close" />
+          <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
+            <SheetHeader title="Not enough in your wallet" onClose={() => setShowInsufficientModal(false)} />
+            <ScrollView style={s.sheetScroll} showsVerticalScrollIndicator={false}>
+              <View style={s.card}>
+                <Row label="Your balance" value={money(walletBalance, senderCcy)} first />
+                <Row label="Transfer amount" value={money(sendAmt, senderCcy)} />
+                <Row label="You still need" value={money(shortfall, senderCcy)} strong color={colors.bad} />
+              </View>
 
-            {/* Header */}
-            <View style={ib.header}>
-              <View style={ib.warningIcon}>
-                <Text style={{ fontSize: 24 }}>⚠️</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={ib.title}>Insufficient Balance</Text>
-                <Text style={ib.sub}>Your wallet doesn't have enough funds</Text>
-              </View>
-              <TouchableOpacity onPress={() => setShowInsufficientModal(false)} style={cs.closeCircle} activeOpacity={0.7}>
-                <Text style={cs.closeX}>✕</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Balance breakdown */}
-            <View style={ib.breakdownCard}>
-              <View style={ib.breakdownRow}>
-                <Text style={ib.breakdownLabel}>Your balance</Text>
-                <Text style={ib.breakdownValue}>{fmt(walletBalance, senderCcy)}</Text>
-              </View>
-              <View style={ib.breakdownRow}>
-                <Text style={ib.breakdownLabel}>Transfer amount</Text>
-                <Text style={ib.breakdownValue}>{fmt(sendAmt, senderCcy)}</Text>
-              </View>
-              <View style={[ib.breakdownRow, { borderBottomWidth: 0 }]}>
-                <Text style={[ib.breakdownLabel, { color: '#EF4444', fontWeight: '700' }]}>Shortfall</Text>
-                <Text style={[ib.breakdownValue, { color: '#EF4444', fontWeight: '800' }]}>
-                  {fmt(shortfall, senderCcy)}
-                </Text>
-              </View>
-            </View>
-
-            {/* Option 1 — Pay with a saved card */}
-            {paymentMethods.length > 0 && (
-              <View style={ib.section}>
-                <Text style={ib.sectionTitle}>Pay with a saved method</Text>
-                {paymentMethods.map(m => (
-                  <TouchableOpacity
-                    key={m.id}
-                    style={ib.methodRow}
-                    onPress={() => selectMethodAndConfirm(m)}
-                    activeOpacity={0.75}
-                  >
+              {paymentMethods.length > 0 && <Text style={s.fieldLabel}>Pay with a saved method</Text>}
+              {paymentMethods.map(m => (
+                <TouchableOpacity
+                  key={m.id}
+                  style={[s.option, s.optionOnPage]}
+                  onPress={() => selectMethodAndConfirm(m)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                >
+                  <View style={s.optionMain}>
                     <PayMethodBadge method={m} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={ib.methodLabel}>{String(m.label || '')}</Text>
-                      <Text style={ib.methodSub}>
+                    <View style={s.flex}>
+                      <Text style={s.optionTitle} numberOfLines={2}>{String(m.label || '')}</Text>
+                      <Text style={[s.hint, s.capital]}>
                         {m.type === 'card' && m.expiry_month
-                          ? `Expires ${String(m.expiry_month).padStart(2,'0')}/${String(m.expiry_year || '')}`
+                          ? `Expires ${String(m.expiry_month).padStart(2, '0')}/${String(m.expiry_year || '')}`
                           : String(m.type || '').replace(/_/g, ' ')}
                       </Text>
                     </View>
-                    <Text style={{ color: '#D1D5DB', fontSize: 18 }}>›</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
-            {/* Option 2 — Add funds to wallet */}
+                    <ChevronRight size={18} color={colors.textSoft} />
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
             <TouchableOpacity
-              style={ib.addFundsBtn}
+              style={[s.primaryBtn, s.sheetBtn]}
               onPress={() => { setShowInsufficientModal(false); navigation.navigate('CashIn') }}
               activeOpacity={0.85}
+              accessibilityRole="button"
             >
-              <Text style={ib.addFundsBtnText}>+ Add Funds to Wallet</Text>
-              <Text style={ib.addFundsBtnSub}>Top up {fmt(shortfall, senderCcy)} or more</Text>
+              <Text style={s.primaryBtnText}>Add money to wallet</Text>
             </TouchableOpacity>
-
-            {/* Cancel */}
-            <TouchableOpacity
-              style={ib.cancelBtn}
-              onPress={() => setShowInsufficientModal(false)}
-              activeOpacity={0.75}
-            >
-              <Text style={ib.cancelBtnText}>Cancel</Text>
+            <TouchableOpacity style={s.textBtn} onPress={() => setShowInsufficientModal(false)} activeOpacity={0.7} accessibilityRole="button">
+              <Text style={s.link}>Cancel</Text>
             </TouchableOpacity>
-
           </View>
         </View>
       </Modal>
@@ -1624,1030 +1272,257 @@ export default function SendMoneyScreen() {
           Compose on mount ("ViewTreeLifecycleOwner not found"). Rendering this
           in-tree instead keeps it under the Activity's own lifecycle owner. */}
       {showCardEntry && STRIPE_PK && (
-        <View style={cs.cardEntryOverlay}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setShowCardEntry(false)} />
-          <View style={[ce.sheet, { paddingBottom: insets.bottom + 24 }]}>
-
-            {/* Header */}
-            <View style={ce.header}>
-              <View style={ce.cardIcon}>
-                <Text style={{ fontSize: 24 }}>💳</Text>
+        <View style={s.cardEntryOverlay}>
+          <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowCardEntry(false)} accessibilityLabel="Close" />
+          <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
+            <SheetHeader title="Card details" onClose={() => setShowCardEntry(false)} />
+            <View style={s.sheetBody}>
+              {/* Entered directly into Stripe's field; the raw
+                  number/CVC are sent straight to Stripe and never touch our backend */}
+              <CardField
+                postalCodeEnabled={false}
+                placeholders={{ number: '1234 5678 9012 3456' }}
+                style={s.cardField}
+                cardStyle={CARD_FIELD_STYLE}
+                onCardChange={setCardDetails}
+              />
+              <Text style={s.fieldLabel}>Name on card (optional)</Text>
+              <View style={[s.field, s.fieldOnPage, focused === 'holder' && s.fieldFocused]}>
+                <TextInput
+                  style={s.input}
+                  accessibilityLabel="Name on card"
+                  value={cardHolderName}
+                  onChangeText={setCardHolderName}
+                  onFocus={() => setFocused('holder')}
+                  onBlur={() => setFocused(null)}
+                />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={ce.title}>Enter Card Details</Text>
-                <Text style={ce.sub}>Amount: {fmt(sendAmt, senderCcy)}</Text>
+              <View style={s.switchRow}>
+                <Text style={s.switchLabel}>Save card for future payments</Text>
+                <Switch value={saveCard} onValueChange={setSaveCard} trackColor={{ true: colors.primary }} />
               </View>
-              <TouchableOpacity onPress={() => setShowCardEntry(false)} style={cs.closeCircle} activeOpacity={0.7}>
-                <Text style={cs.closeX}>✕</Text>
-              </TouchableOpacity>
             </View>
-
-            {/* Card details — entered directly into Stripe's field; the raw
-                number/CVC are sent straight to Stripe and never touch our backend */}
-            <Text style={ce.label}>Card Details</Text>
-            <CardField
-              postalCodeEnabled={false}
-              placeholders={{ number: '1234 5678 9012 3456' }}
-              style={ce.cardField}
-              cardStyle={CARD_FIELD_STYLE}
-              onCardChange={setCardDetails}
-            />
-
-            {/* Cardholder name */}
-            <Text style={ce.label}>Cardholder Name (optional)</Text>
-            <TextInput
-              style={ce.input}
-              placeholder="John Doe"
-              placeholderTextColor="#9CA3AF"
-              value={cardHolderName}
-              onChangeText={setCardHolderName}
-            />
-
-            {/* Save for future use */}
-            <View style={ce.switchRow}>
-              <Text style={ce.switchLabel}>Save card for future payments</Text>
-              <Switch value={saveCard} onValueChange={setSaveCard} trackColor={{ true: TEAL }} />
-            </View>
-
-            {/* Pay button */}
             <TouchableOpacity
-              style={[ce.payBtn, (confirming || !cardDetails?.complete) && ce.payBtnDisabled]}
+              style={[s.primaryBtn, s.sheetBtn, !confirming && !cardDetails?.complete && s.btnOff]}
               onPress={processCardAndTransfer}
               disabled={confirming || !cardDetails?.complete}
               activeOpacity={0.85}
+              accessibilityRole="button"
             >
               {confirming
-                ? <Spinner size="sm" color="#fff" />
-                : <Text style={ce.payBtnText}>Pay {fmt(sendAmt, senderCcy)} & Send</Text>
+                ? <Spinner size="sm" color={colors.onDark} />
+                : <Text style={[s.primaryBtnText, !cardDetails?.complete && s.btnOffText]}>Pay {money(sendAmt, senderCcy)} and send</Text>
               }
             </TouchableOpacity>
-
-            {/* Security note */}
-            <View style={ce.securityNote}>
-              <Shield size={14} color="#9CA3AF" />
-              <Text style={ce.securityText}>Your card details are encrypted and securely processed</Text>
+            <View style={s.trustRow}>
+              <Shield size={14} color={colors.textSoft} />
+              <Text style={s.hint}>Your card details are encrypted</Text>
             </View>
-
           </View>
         </View>
       )}
 
-      {/* ── Bottom Navigation Bar ── */}
-      <View style={[nav.container, { paddingBottom: insets.bottom }]}>
-        <TouchableOpacity style={nav.tab} onPress={() => navigation.navigate('Main', { screen: 'Dashboard' })} activeOpacity={0.7}>
-          <Home size={22} color="#4F46E5" />
-          <Text style={[nav.label, nav.labelActive]}>Home</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={nav.tab} onPress={() => navigation.navigate('Main', { screen: 'Transactions' })} activeOpacity={0.7}>
-          <ArrowLeftRight size={22} color="#9CA3AF" />
-          <Text style={nav.label}>History</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={nav.tab} onPress={() => navigation.navigate('Main', { screen: 'Exchange' })} activeOpacity={0.7}>
-          <TrendingUp size={22} color="#9CA3AF" />
-          <Text style={nav.label}>Exchange</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={nav.tab} onPress={() => navigation.navigate('Main', { screen: 'Notifications' })} activeOpacity={0.7}>
-          <Bell size={22} color="#9CA3AF" />
-          <Text style={nav.label}>Alerts</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={nav.tab} onPress={() => navigation.navigate('Main', { screen: 'Profile' })} activeOpacity={0.7}>
-          <User size={22} color="#9CA3AF" />
-          <Text style={nav.label}>Profile</Text>
-        </TouchableOpacity>
+      {/* ── Bottom bar, same look as the main tabs ── */}
+      <View style={[s.nav, { paddingBottom: insets.bottom + 6 }]}>
+        {NAV_TABS.map(({ label, icon: Icon, screen }) => (
+          <TouchableOpacity
+            key={screen}
+            style={s.navTab}
+            onPress={() => navigation.navigate('Main', { screen })}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+          >
+            <Icon size={24} color={colors.textSoft} />
+            <Text style={s.navLabel}>{label}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
     </KeyboardAvoidingView>
   )
 }
 
+function SheetHeader({ title, onClose }) {
+  return (
+    <View style={s.sheetHeader}>
+      <Text style={s.sheetTitle}>{title}</Text>
+      <TouchableOpacity style={s.iconBtn} onPress={onClose} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Close">
+        <X size={22} color={colors.text} />
+      </TouchableOpacity>
+    </View>
+  )
+}
+
+function Row({ label, value, sub, strong, first, color }) {
+  return (
+    <View style={[s.row, !first && s.line]}>
+      <Text style={s.rowLabel}>{label}</Text>
+      <View style={s.rowRight}>
+        <Text style={[s.rowValue, strong && s.rowStrong, color && { color }]}>{value}</Text>
+        {sub ? <Text style={s.rowSub}>{sub}</Text> : null}
+      </View>
+    </View>
+  )
+}
+
+function WalletBadge() {
+  return <View style={s.badge}><Wallet size={18} color={colors.primary} /></View>
+}
+
 function PayMethodBadge({ method }) {
   if (!method) return null
-  if (method.type === 'card') {
-    const brand = BRAND_LOGO[method.card_brand] || BRAND_LOGO.unknown
+  const brand = method.type === 'card' ? BRAND_LOGO[method.card_brand] : TYPE_BADGE[method.type]
+  if (brand) {
     return (
-      <View style={[cs.walletBadge, { backgroundColor: brand.bg, width: 44 }]}>
-        <Text style={[cs.walletBadgeText, { color: brand.fg, fontSize: 10 }]}>{brand.text}</Text>
+      <View style={[s.badge, { backgroundColor: brand.bg }]}>
+        <Text style={[s.badgeText, { color: brand.fg }]}>{brand.text}</Text>
       </View>
     )
   }
-  const provider = getProviderById(method.type)
-  if (provider) {
-    return (
-      <View style={[cs.walletBadge, { backgroundColor: '#F3F4F6', width: 44 }]}>
-        <Text style={[cs.walletBadgeText, { fontSize: 16 }]}>{provider.icon}</Text>
-      </View>
-    )
-  }
-  const badge = TYPE_BADGE[method.type] || { text: '💳', bg: '#E5E7EB', fg: '#374151' }
-  return (
-    <View style={[cs.walletBadge, { backgroundColor: badge.bg, width: 44 }]}>
-      <Text style={[cs.walletBadgeText, { color: badge.fg, fontSize: 13 }]}>{badge.text}</Text>
-    </View>
-  )
+  const Icon = method.type === 'card' ? CreditCard : getProviderById(method.type) ? Smartphone : Building2
+  return <View style={s.badge}><Icon size={18} color={colors.primary} /></View>
 }
 
-function TxRow({ tx, userId }) {
-  const d = tx.extra_data || {}
-  const view = transactionView(tx, userId)
-  const name =
-    view.kind === 'cash_in' ? 'Cash In'
-    : view.kind === 'cash_out' ? 'Cash Out'
-    : view.isDebit ? tx.recipient_name ?? d.recipient_name ?? tx.to_phone ?? 'Unknown'
-    : tx.from_phone ?? 'Received'
-  const sendAmount     = tx.send_amount     ?? d.send_amount     ?? tx.amount
-  const sendCurrency   = tx.send_currency   ?? d.send_currency   ?? tx.currency
-  const receivedAmount = tx.received_amount ?? d.received_amount ?? d.net_send_amount
-  const recvCurrency   = tx.recv_currency   ?? d.recv_currency
-
-  const isDelivered = tx.status === 'completed'
-  const date = tx.created_at
-    ? new Date(tx.created_at).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' })
-    : ''
-  const fmt2 = n => n != null ? Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'
-  return (
-    <View style={t.row}>
-      <View style={{ flex: 1, marginRight: 12 }}>
-        <Text style={t.name} numberOfLines={1}>{name}</Text>
-        <View style={t.meta}>
-          <Text style={t.date}>{date}</Text>
-          {isDelivered
-            ? <View style={t.badge}><Text style={t.badgeText}>DELIVERED</Text></View>
-            : tx.status
-              ? <View style={t.badgePending}><Text style={t.badgePendingText}>{tx.status.toUpperCase()}</Text></View>
-              : null
-          }
-        </View>
-      </View>
-      <View style={{ alignItems: 'flex-end' }}>
-        <Text style={t.amount}>
-          {view.isDebit ? `${fmt2(sendAmount)} ${sendCurrency}` : `+${fmt2(view.shownAmount)} ${view.shownCurrency}`}
-        </Text>
-        {view.isDebit && receivedAmount != null && (
-          <Text style={t.subAmount}>{fmt2(receivedAmount)} {recvCurrency}</Text>
-        )}
-      </View>
-    </View>
-  )
-}
-
-function SuccessRow({ label, value, bold }) {
-  if (value == null || value === '' || value === '—') return null
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' }}>
-      <Text style={{ fontSize: 13, color: '#9CA3AF', fontWeight: '500', flexShrink: 0, marginRight: 12 }}>{label}</Text>
-      <Text style={{ fontSize: 14, fontWeight: bold ? '700' : '500', color: '#111', textAlign: 'right', flex: 1 }} numberOfLines={1}>{value}</Text>
-    </View>
-  )
-}
-
-// ── Bottom Navigation Styles ──────────────────────────────────────────────────
-const nav = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
-    paddingTop: 8,
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
-  },
-  label: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#9CA3AF',
-    marginTop: 4,
-  },
-  labelActive: {
-    color: '#4F46E5',
-  },
-})
+// The page draws its own focus border, so the browser's black box is not needed.
+const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 
 const s = StyleSheet.create({
-  // ── Header band ──────────────────────────────────────────────────────────────
-  headerBand: {
-    backgroundColor: '#0A1628',
-    paddingHorizontal: 20,
-    paddingBottom: 52,
-  },
-  topRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginBottom: 28,
-  },
-  avatar: {
-    width: 44, height: 44, borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.25)',
-  },
-  avatarText: { fontSize: 15, fontWeight: '700', color: '#fff' },
-  inviteBtn: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#F5C842',
-    borderRadius: 24, paddingHorizontal: 16, paddingVertical: 9,
-  },
-  inviteBtnText: { fontSize: 13, fontWeight: '700', color: '#0A1628' },
+  flex:        { flex: 1, minWidth: 0 },
+  page:        { flex: 1, backgroundColor: colors.page },
+  pageContent: { paddingBottom: 32 },
+  column:      { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
+  capital:     { textTransform: 'capitalize' },
+  hint:        { fontSize: 13, color: colors.textSoft },
+  link:        { fontSize: 14, fontWeight: '600', color: colors.primary },
+  iconBtn:     { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
-  titleRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end',
-  },
-  titleSub: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.5)', letterSpacing: 1.5, marginBottom: 4, textTransform: 'uppercase' },
-  title:    { fontSize: 26, fontWeight: '800', color: '#fff' },
-  countryPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
-  },
-  countryPillText: { fontSize: 13, fontWeight: '600', color: '#fff' },
+  // ── Header ───────────────────────────────────────────────────────────────────
+  header:        { backgroundColor: colors.navy, paddingBottom: 12 },
+  headerRow:     { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  backBtn:       { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' },
+  title:         { flex: 1, fontSize: 20, fontWeight: '700', color: colors.onDark },
+  inviteBtn:     { height: 44, justifyContent: 'center' },
+  inviteBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDarkSoft },
 
-  // ── Country dropdown ─────────────────────────────────────────────────────────
-  countryDropdown: {
-    backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#E5E7EB',
-    marginHorizontal: 16, marginTop: -8, marginBottom: 8, overflow: 'hidden', zIndex: 99,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 14, elevation: 8,
-  },
-  countryOption:      { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  countryOptionActive:{ backgroundColor: '#F0FAF9' },
-  countryOptionName:  { flex: 1, fontSize: 14, fontWeight: '600', color: '#111' },
-  countryOptionCcy:   { fontSize: 12, color: '#9CA3AF', fontWeight: '500' },
+  // ── Cards and rows ───────────────────────────────────────────────────────────
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: 24, marginBottom: 10 },
+  card:         { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 6 },
+  line:         { borderTopWidth: 1, borderTopColor: colors.line },
+  row:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, paddingVertical: 12 },
+  rowLabel:     { fontSize: 14, lineHeight: 20, color: colors.textSoft },
+  rowRight:     { flex: 1, alignItems: 'flex-end' },
+  rowValue:     { fontSize: 14, lineHeight: 20, fontWeight: '500', color: colors.text, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  rowStrong:    { fontSize: 16, fontWeight: '700' },
+  rowSub:       { fontSize: 12, color: colors.textSoft, marginTop: 2, textAlign: 'right' },
 
-  // ── Main card ────────────────────────────────────────────────────────────────
-  mainCard: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    marginHorizontal: 16,
-    marginTop: 0,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 10,
-  },
+  // ── Fields ───────────────────────────────────────────────────────────────────
+  field:        { flexDirection: 'row', alignItems: 'center', minHeight: 50, marginTop: 4, marginBottom: 8, paddingLeft: 14, paddingRight: 4, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.page },
+  fieldOnPage:  { backgroundColor: colors.card },
+  fieldFocused: { borderColor: colors.primary, backgroundColor: colors.card },
+  fieldError:   { borderColor: colors.bad },
+  fieldLabel:   { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 20, marginBottom: 8 },
+  errorText:    { fontSize: 13, color: colors.bad, marginTop: -2, marginBottom: 8 },
+  input:        { flex: 1, minWidth: 0, alignSelf: 'stretch', fontSize: 16, color: colors.text, paddingVertical: 0, ...noOutline },
 
-  // Recipient row
-  recipientSection: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10,
-  },
-  recipientIconWrap: {
-    width: 40, height: 40, borderRadius: 20,
-    backgroundColor: '#F0FAF9',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  recipientIcon:  { fontSize: 20 },
-  recipientInput: { flex: 1, fontSize: 16, color: '#111', paddingVertical: 0 },
-  addRecipientBtn:{ padding: 8 },
+  countryRow:          { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  flag:                { fontSize: 20, color: colors.text },
+  countryName:         { flex: 1, fontSize: 16, fontWeight: '500', color: colors.text },
+  countryList:         { maxHeight: 264, marginHorizontal: -8, marginBottom: 8 },
+  countryOption:       { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 8, borderRadius: 10 },
+  countryOptionActive: { backgroundColor: colors.primarySoft },
 
-  // Saved recipient chips
-  recipientChips: { flexDirection: 'row', gap: 8, paddingLeft: 52, marginBottom: 10 },
-  recipientChip: {
-    backgroundColor: '#F0FAF9', borderRadius: 12,
-    paddingHorizontal: 12, paddingVertical: 8,
-    borderWidth: 1.5, borderColor: 'transparent',
-  },
-  recipientChipActive: { backgroundColor: TEAL, borderColor: TEAL },
-  recipientChipText: { fontSize: 12, fontWeight: '700', color: TEAL },
-  recipientChipTextActive: { color: '#fff' },
-  recipientChipPhone: { fontSize: 10, color: '#9CA3AF', marginTop: 2 },
-  recipientChipPhoneActive: { color: 'rgba(255,255,255,0.8)' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  verified:  { flex: 1, fontSize: 14, fontWeight: '500', color: colors.good },
 
-  // Status row (verified/loading)
-  statusRow:  { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6, paddingLeft: 52 },
-  statusText: { fontSize: 13, color: '#9CA3AF' },
+  chipScroll:     { marginHorizontal: -16, marginBottom: 6 },
+  chips:          { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
+  chip:           { minHeight: 40, maxWidth: 200, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: colors.page },
+  chipOnPage:     { backgroundColor: colors.card, borderColor: colors.line },
+  chipActive:     { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  chipText:       { fontSize: 14, fontWeight: '500', color: colors.text },
+  chipTextActive: { color: colors.primary },
 
-  cardDivider: { height: 1, backgroundColor: '#F3F4F6', marginVertical: 16 },
-  nameInputWrap: {
-    marginBottom: 6, paddingLeft: 52,
-  },
-  nameInput: {
-    fontSize: 14, color: '#111',
-    borderBottomWidth: 1, borderBottomColor: '#E5E7EB',
-    paddingVertical: 6,
-  },
+  // ── Delivery ─────────────────────────────────────────────────────────────────
+  tiles:          { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile:           { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  tileActive:     { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  tileDisabled:   { backgroundColor: colors.page },
+  tileText:       { fontSize: 14, fontWeight: '600', color: colors.text },
+  tileTextActive: { color: colors.primary },
+  tileNote:       { fontSize: 12, color: colors.textSoft, marginTop: 2 },
+  providers:      { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
 
-  // Delivery method pills
-  deliveryRow: {
-    flexDirection: 'row', gap: 8, paddingLeft: 52, marginBottom: 10, flexWrap: 'wrap',
-  },
-  deliveryPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: '#F0FAF9', borderRadius: 20,
-    paddingHorizontal: 12, paddingVertical: 7,
-    borderWidth: 1.5, borderColor: 'transparent',
-  },
-  deliveryPillActive:   { backgroundColor: TEAL },
-  deliveryPillDisabled: { backgroundColor: '#F4F5F7' },
-  deliveryPillText:     { fontSize: 12, fontWeight: '600', color: TEAL },
-  deliveryPillTextActive:  { color: '#fff' },
-  deliveryPillTextDisabled:{ color: '#C4C9D4' },
+  // ── Amount ───────────────────────────────────────────────────────────────────
+  amountField: { minHeight: 64, marginTop: 10, paddingRight: 14 },
+  amountInput: { fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  amountCcy:   { fontSize: 16, fontWeight: '600', color: colors.textSoft },
+  summary:     { marginTop: -2 },
 
-  // Mobile wallet provider picker
-  providerPicker: { marginTop: 4, paddingLeft: 52, marginBottom: 6 },
-  providerLabel:  { fontSize: 11, fontWeight: '700', color: '#6B7280', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
-  providerRow:    { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  providerPill:   { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#F9FAFB', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1.5, borderColor: '#E5E7EB' },
-  providerPillActive:   { backgroundColor: TEAL, borderColor: TEAL },
-  providerPillText:     { fontSize: 12, fontWeight: '600', color: '#111' },
-  providerPillTextActive: { color: '#fff' },
-  noProviderText: { fontSize: 12, color: '#9CA3AF', fontStyle: 'italic' },
+  // ── Buttons ──────────────────────────────────────────────────────────────────
+  primaryBtn:       { minHeight: 52, marginTop: 24, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  primaryBtnText:   { fontSize: 16, fontWeight: '600', color: colors.onDark },
+  btnOff:           { backgroundColor: '#DFE2EB' },
+  btnOffText:       { color: colors.textSoft },
+  secondaryBtn:     { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  secondaryBtnText: { fontSize: 16, fontWeight: '600', color: colors.text },
+  textBtn:          { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  trustRow:         { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 12 },
 
-  // Amount columns
-  amountSection: {
-    flexDirection: 'row', alignItems: 'center', gap: 0, marginBottom: 14,
-  },
-  amountCol:    { flex: 1 },
-  amountLabel:  { fontSize: 10, fontWeight: '700', color: '#9CA3AF', letterSpacing: 1.2, marginBottom: 8 },
-  amountInputRow:{ flexDirection: 'row', alignItems: 'baseline', gap: 2 },
-  currencySymbol:{ fontSize: 18, fontWeight: '700', color: '#111' },
-  amountInput:  { fontSize: 26, fontWeight: '800', color: '#111', minWidth: 60, paddingVertical: 0 },
-  amountCcy:    { fontSize: 12, color: '#9CA3AF', marginTop: 4, fontWeight: '500' },
-  inputError:   { borderBottomWidth: 2, borderBottomColor: '#EF4444' },
+  recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 32, marginBottom: 10 },
+  recentTitle:  { fontSize: 17, fontWeight: '700', color: colors.text },
+  listCard:     { paddingVertical: 0 },
+  empty:        { fontSize: 14, color: colors.textSoft, textAlign: 'center', paddingVertical: 28 },
 
-  // Arrow column
-  arrowCol: { width: 48, alignItems: 'center', justifyContent: 'center', paddingTop: 14 },
-  arrowCircle: {
-    width: 32, height: 32, borderRadius: 16,
-    backgroundColor: TEAL,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  // ── Sheets ───────────────────────────────────────────────────────────────────
+  overlay:          { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.55)' },
+  cardEntryOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.55)', zIndex: 1000, elevation: 20 },
+  sheet:            { width: '100%', maxWidth: 600, alignSelf: 'center', maxHeight: '94%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  sheetHeader:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8, paddingTop: 10, paddingBottom: 4 },
+  sheetTitle:       { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
+  sheetScroll:      { flexGrow: 0, flexShrink: 1, paddingHorizontal: 20 },
+  sheetBody:        { paddingHorizontal: 20, paddingTop: 8 },
+  sheetBtn:         { marginHorizontal: 20, marginTop: 12 },
+  hero:             { paddingTop: 4, paddingBottom: 16 },
+  heroAmount:       { fontSize: 32, lineHeight: 42, fontWeight: '700', color: colors.text, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  smallPrint:       { fontSize: 12, lineHeight: 17, color: colors.textSoft, marginTop: 12, marginBottom: 12 },
+  pinRow:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
+  pinLabel:         { fontSize: 15, fontWeight: '600', color: colors.text },
+  pinInput:         { width: 140, height: 50, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, textAlign: 'center', fontSize: 20, letterSpacing: 8, color: colors.text, paddingVertical: 0 },
 
-  // They get
-  receivedValue: { fontSize: 26, fontWeight: '800', color: '#111' },
-  currencySelectorPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 3,
-    alignSelf: 'flex-end',
-    backgroundColor: '#F0FAF9',
-    borderRadius: 12, paddingHorizontal: 8, paddingVertical: 4,
-    marginTop: 4,
-    borderWidth: 1, borderColor: '#C9EDE9',
-  },
-  currencySelectorText: { fontSize: 12, fontWeight: '700', color: TEAL },
+  option:       { flexDirection: 'row', alignItems: 'center', minHeight: 64, marginBottom: 8, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  optionOnPage: { marginBottom: 0 },
+  optionActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  optionNeeded: { borderColor: colors.primary },
+  optionMain:   { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  optionTitle:  { fontSize: 15, fontWeight: '600', color: colors.text },
+  badge:        { width: 44, height: 32, borderRadius: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  badgeText:    { fontSize: 11, fontWeight: '800' },
 
-  // Rate chip
-  rateChip: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: '#F8F9FA',
-    borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9,
-  },
-  rateChipText: { fontSize: 12, color: '#6B7280', fontWeight: '500' },
-  rateChipDot:  { width: 4, height: 4, borderRadius: 2, backgroundColor: '#D1D5DB' },
+  pickerOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.45)' },
+  pickerSheet:   { maxHeight: '92%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  pickerScroll:  { flexGrow: 0, flexShrink: 1, paddingHorizontal: 20, paddingTop: 4 },
 
-  // Cost breakdown
-  costSummary: {
-    marginTop: 14,
-    backgroundColor: '#F8F9FA',
-    borderRadius: 12,
-    padding: 14,
-  },
-  costRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1, borderBottomColor: '#E5E7EB',
-  },
-  costRowLast: { borderBottomWidth: 0 },
-  costLabel: { fontSize: 13, color: '#6B7280', fontWeight: '500' },
-  costValue: { fontSize: 14, fontWeight: '700', color: '#111' },
+  cardField:   { width: '100%', height: 52 },
+  switchRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
+  switchLabel: { flex: 1, fontSize: 15, color: colors.text },
 
-  // ── CTA ──────────────────────────────────────────────────────────────────────
-  ctaWrap: { paddingHorizontal: 16, marginTop: 18, marginBottom: 18 },
-  ctaBtn:  {
-    backgroundColor: TEAL,
-    borderRadius: 32, paddingVertical: 18,
-    alignItems: 'center', justifyContent: 'center',
-    flexDirection: 'row', gap: 10,
-    shadowColor: TEAL, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 14, elevation: 6,
-  },
-  ctaBtnOff:     { backgroundColor: '#E5E5E5', shadowOpacity: 0 },
-  ctaBtnText:    { fontSize: 17, fontWeight: '700', color: '#fff' },
-  ctaBtnTextOff: { color: '#AAAAAA' },
+  // ── Receipt ──────────────────────────────────────────────────────────────────
+  receiptContent: { paddingBottom: 32, gap: 20 },
+  receiptBody:    { gap: 12 },
+  receiptHeader:  { alignItems: 'center', backgroundColor: colors.navy, paddingHorizontal: 20, paddingBottom: 28 },
+  receiptCheck:   { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.good, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  receiptTitle:   { fontSize: 15, color: colors.onDarkSoft },
+  receiptAmount:  { fontSize: 34, lineHeight: 46, fontWeight: '700', color: colors.onDark, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  receiptTo:      { fontSize: 15, color: colors.onDark, textAlign: 'center' },
+  pickup:         { alignItems: 'center', paddingVertical: 18, borderColor: colors.primary, borderWidth: 1.5 },
+  pickupLabel:    { fontSize: 14, fontWeight: '600', color: colors.text },
+  pickupCode:     { fontSize: 36, lineHeight: 48, fontWeight: '700', letterSpacing: 6, color: colors.primary, fontVariant: ['tabular-nums'] },
+  emailRow:       { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  emailText:      { flexShrink: 1, fontSize: 13, color: colors.textSoft },
+  footer:         { fontSize: 13, color: colors.textSoft, textAlign: 'center' },
 
-  // Trust chips
-  trustRow:  { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 14 },
-  trustChip: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  trustText: { fontSize: 12, color: '#6B7280', fontWeight: '500' },
-
-  // ── Wave promo card ───────────────────────────────────────────────────────────
-  promoCard: {
-    marginHorizontal: 16, marginBottom: 18,
-    backgroundColor: '#0A1628',
-    borderRadius: 20, padding: 20,
-    flexDirection: 'row', alignItems: 'center',
-  },
-  promoLeft:  { flex: 1 },
-  promoRight: { alignItems: 'center', gap: 6 },
-  promoTitle: { fontSize: 18, fontWeight: '800', color: '#fff', marginBottom: 4, lineHeight: 24 },
-  promoSub:   { fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 18 },
-  waveIconBox:{
-    width: 56, height: 56, borderRadius: 16,
-    backgroundColor: '#1BAEC2',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  waveWord: { fontSize: 14, fontWeight: '800', color: '#fff', letterSpacing: 1 },
-
-  // ── Transactions ──────────────────────────────────────────────────────────────
-  txSection: { marginHorizontal: 20, marginBottom: 32 },
-  txHeader:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  txTitle:   { fontSize: 26, fontWeight: '800', color: '#111827' },
-  seeAll:    { fontSize: 15, fontWeight: '600', color: TEAL, textDecorationLine: 'underline' },
-  txEmpty:   { fontSize: 14, color: '#9CA3AF', textAlign: 'center', paddingVertical: 32 },
-
-  // ── Success / Receipt screen ──────────────────────────────────────────────────
-  successWrap:          { paddingHorizontal: 24, alignItems: 'center' },
-  successIconWrap:      { width: 90, height: 90, borderRadius: 45, backgroundColor: LIGHT_TEAL, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  successTitle:         { fontSize: 26, fontWeight: '800', color: '#111', marginBottom: 4 },
-  successDate:          { fontSize: 13, color: '#9CA3AF', marginBottom: 20 },
-  successHero:          { width: '100%', backgroundColor: '#fff', borderRadius: 20, padding: 20, alignItems: 'center', marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
-  successHeroLabel:     { fontSize: 14, color: '#6B7280', marginBottom: 6 },
-  successHeroAmount:    { fontSize: 36, fontWeight: '800', color: '#111' },
-  successHeroCcy:       { fontSize: 20, fontWeight: '600', color: '#374151' },
-  successCard:          { backgroundColor: '#fff', borderRadius: 20, padding: 20, width: '100%', marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
-  receiptCardTitle:     { fontSize: 13, fontWeight: '700', color: '#9CA3AF', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 12 },
-  receiptEmailBadge:    { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: LIGHT_TEAL, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10, marginBottom: 24, alignSelf: 'stretch' },
-  receiptEmailText:     { fontSize: 13, color: TEAL_TEXT, flex: 1 },
-  successBtn:           { backgroundColor: TEAL, borderRadius: 32, paddingVertical: 16, alignItems: 'center', alignSelf: 'stretch', marginBottom: 12 },
-  successBtnText:       { fontSize: 16, fontWeight: '700', color: '#fff' },
-  successBtnSecondary:  { borderRadius: 32, paddingVertical: 16, alignItems: 'center', alignSelf: 'stretch', borderWidth: 1.5, borderColor: TEAL },
-  successBtnSecondaryText: { fontSize: 16, fontWeight: '600', color: TEAL },
-})
-
-const t = StyleSheet.create({
-  row:           { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: '#EBEBEB' },
-  name:          { fontSize: 17, fontWeight: '800', color: '#111827', marginBottom: 6 },
-  meta:          { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  date:          { fontSize: 13, color: '#9CA3AF' },
-  badge:         { backgroundColor: LIGHT_TEAL, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 },
-  badgeText:     { fontSize: 11, fontWeight: '700', color: TEAL_TEXT, letterSpacing: 0.6 },
-  badgePending:  { backgroundColor: '#FEF9C3', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 },
-  badgePendingText: { fontSize: 11, fontWeight: '700', color: '#92400E', letterSpacing: 0.6 },
-  amount:        { fontSize: 16, fontWeight: '800', color: '#111827', textAlign: 'right' },
-  subAmount:     { fontSize: 13, color: '#9CA3AF', textAlign: 'right', marginTop: 4 },
-})
-
-// ── Confirmation sheet helper ─────────────────────────────────────────────────
-function BreakRow({ label, value, last, valueStyle }) {
-  return (
-    <View style={[cs.breakRow, !last && cs.breakRowBorder]}>
-      <Text style={cs.breakLabel}>{label}</Text>
-      <Text style={[cs.breakValue, valueStyle]} numberOfLines={1}>{value}</Text>
-    </View>
-  )
-}
-
-const cs = StyleSheet.create({
-  // ── Overlay & sheet ───────────────────────────────────────────────────────────
-  overlay:    { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' },
-  cardEntryOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    zIndex: 1000,
-    elevation: 20,
-  },
-  sheet:      { backgroundColor: '#F4F6F9', borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '95%' },
-  handle:     { width: 40, height: 4, borderRadius: 2, backgroundColor: '#D1D5DB', alignSelf: 'center', marginTop: 10 },
-
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 10 },
-  sheetTitle:  { fontSize: 17, fontWeight: '700', color: '#111827' },
-  closeCircle: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#E5E7EB', alignItems: 'center', justifyContent: 'center' },
-  closeX:      { fontSize: 15, color: '#374151', fontWeight: '700', lineHeight: 18 },
-
-  // ── Hero card ─────────────────────────────────────────────────────────────────
-  heroCard: {
-    backgroundColor: '#0A1628',
-    marginHorizontal: 16, borderRadius: 20,
-    padding: 22, marginBottom: 10,
-    shadowColor: '#0A1628', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 16, elevation: 10,
-  },
-  heroLabel:        { fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 6 },
-  heroAmount:       { fontSize: 38, fontWeight: '800', color: '#fff', letterSpacing: -0.5 },
-  heroCcy:          { fontSize: 22, fontWeight: '500', color: 'rgba(255,255,255,0.6)' },
-  heroConvertRow:   { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
-  heroArrow:        { fontSize: 15, color: '#F5C842', fontWeight: '700' },
-  heroConverted:    { fontSize: 16, fontWeight: '700', color: '#F5C842' },
-  heroDivider:      { height: 1, backgroundColor: 'rgba(255,255,255,0.1)', marginVertical: 16 },
-  heroRecipientRow: { flexDirection: 'row', alignItems: 'center' },
-  heroName:         { fontSize: 16, fontWeight: '700', color: '#fff' },
-  heroSub:          { fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 3 },
-
-  // ── Breakdown card ────────────────────────────────────────────────────────────
-  breakCard:      { backgroundColor: '#fff', marginHorizontal: 16, borderRadius: 16, marginBottom: 4, overflow: 'hidden' },
-  breakRow:       { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 13 },
-  breakRowBorder: { borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  breakLabel:     { fontSize: 13, color: '#6B7280', fontWeight: '500' },
-  breakValue:     { fontSize: 14, fontWeight: '600', color: '#111827', flex: 1, textAlign: 'right', marginLeft: 12 },
-  receiveNote:    { fontSize: 11, color: '#9CA3AF', marginHorizontal: 20, marginTop: 6, marginBottom: 10, lineHeight: 16 },
-
-  // ── Pay with block ────────────────────────────────────────────────────────────
-  payBlock: {
-    backgroundColor: '#fff', marginHorizontal: 16, borderRadius: 16,
-    padding: 16, marginBottom: 10,
-    flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1.5, borderColor: '#E5E7EB',
-  },
-  payBlockUnchosen: { borderColor: '#F5C842', borderStyle: 'dashed' },
-  payBlockLabel:    { fontSize: 10, fontWeight: '800', color: '#9CA3AF', letterSpacing: 1.2, textTransform: 'uppercase' },
-  payBlockValue:    { fontSize: 15, fontWeight: '700', color: '#111827' },
-  payBlockSub:      { fontSize: 12, color: '#9CA3AF', marginTop: 1 },
-  payBlockPlaceholder: { fontSize: 14, color: '#9CA3AF', marginTop: 5 },
-  payBlockChevron:  { fontSize: 26, color: '#9CA3AF', marginLeft: 8 },
-
-  // ── Total block ───────────────────────────────────────────────────────────────
-  totalBlock: {
-    backgroundColor: '#fff', marginHorizontal: 16, borderRadius: 16,
-    paddingHorizontal: 16, paddingVertical: 14,
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginBottom: 12,
-  },
-  totalLabel: { fontSize: 15, fontWeight: '600', color: '#374151' },
-  totalValue: { fontSize: 20, fontWeight: '800', color: '#111827' },
-
-  // ── Details toggle ─────────────────────────────────────────────────────────────
-  detailsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F3F4F6', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, marginHorizontal: 20, marginBottom: 10 },
-  detailsToggleText: { fontSize: 13, fontWeight: '700', color: '#4F46E5' },
-  detailsToggleChevron: { fontSize: 13, color: '#4F46E5' },
-
-  // ── Disclaimer ────────────────────────────────────────────────────────────────
-  disclaimerText: { fontSize: 11, color: '#6B7280', lineHeight: 17, textAlign: 'center', marginHorizontal: 20, marginBottom: 14 },
-
-  // ── Wallet badge ──────────────────────────────────────────────────────────────
-  walletBadge:     { width: 38, height: 26, backgroundColor: '#1A1F71', borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
-  walletBadgeText: { color: '#fff', fontWeight: '800', fontSize: 12 },
-
-  // ── Confirm button ────────────────────────────────────────────────────────────
-  confirmBtn:             { backgroundColor: '#F5C842', borderRadius: 32, paddingVertical: 18, alignItems: 'center', marginHorizontal: 16, marginTop: 4, marginBottom: 4 },
-  pinRow:                 { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 20, marginTop: 8, marginBottom: 8 },
-  pinLabel:               { fontSize: 14, fontWeight: '600', color: '#374151' },
-  pinInput:               { width: 130, backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, paddingVertical: 10, textAlign: 'center', fontSize: 20, letterSpacing: 8, color: '#111827' },
-  confirmBtnDisabled:     { backgroundColor: '#E5E7EB' },
-  confirmBtnText:         { fontSize: 17, fontWeight: '700', color: '#5A4500' },
-  confirmBtnTextDisabled: { color: '#9CA3AF', fontWeight: '600' },
-
-  // ── Payment picker overlay ────────────────────────────────────────────────────
-  pickerOverlay:  {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-    borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    overflow: 'hidden',
-  },
-  pickerSheet:    { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 24, paddingTop: 20 },
-  pickerHeader:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  pickerTitle:    { fontSize: 18, fontWeight: '700', color: '#111' },
-  pickerCloseBtn: { padding: 4 },
-  pickerSection:  { fontSize: 11, fontWeight: '700', color: '#9CA3AF', letterSpacing: 1, textTransform: 'uppercase', marginTop: 12, marginBottom: 6, marginLeft: 2 },
-  pickerRow:      { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 14, marginBottom: 8, backgroundColor: '#F9FAFB' },
-  pickerRowSelected: { backgroundColor: '#FFF9E6', borderWidth: 1.5, borderColor: '#F5C842' },
-  pickerAddRow:   { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 14, marginBottom: 8, backgroundColor: '#F9FAFB', borderWidth: 1, borderColor: '#E5E7EB', borderStyle: 'dashed' },
-  pickerAddChevron: { fontSize: 20, color: '#9CA3AF' },
-  pickerLabel:    { fontSize: 15, fontWeight: '600', color: '#111' },
-  pickerSub:      { fontSize: 13, color: '#888', marginTop: 2 },
-  defaultBadge:   { backgroundColor: '#EEF2FF', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
-  defaultBadgeText:{ fontSize: 10, fontWeight: '700', color: '#4F46E5' },
-  selectedDot:    { width: 10, height: 10, borderRadius: 5, backgroundColor: '#F5C842' },
-  deleteBtn:      { padding: 10, marginLeft: 4 },
-})
-
-// ── Step tracker styles ─────────────────────────────────────────────────────────
-const st = StyleSheet.create({
-  wrap:    { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 14, backgroundColor: '#F4F6F9' },
-  item:    { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  dot:     { width: 26, height: 26, borderRadius: 13, backgroundColor: '#E5E7EB', alignItems: 'center', justifyContent: 'center' },
-  dotActive:{ backgroundColor: '#0E9E98' },
-  dotText: { fontSize: 11, fontWeight: '800', color: '#9CA3AF' },
-  dotTextActive:{ color: '#fff' },
-  label:   { fontSize: 11, color: '#9CA3AF', marginLeft: 6, fontWeight: '600' },
-  labelActive:{ color: '#0E9E98' },
-  line:    { flex: 1, height: 2, backgroundColor: '#E5E7EB', marginHorizontal: 6 },
-  lineActive:{ backgroundColor: '#0E9E98' },
-})
-
-// ── Professional Receipt styles ────────────────────────────────────────────────
-const rc = StyleSheet.create({
-  header: {
-    backgroundColor: '#0A1628',
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 30,
-    alignItems: 'center',
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginBottom: 20,
-  },
-  logoText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#F5C842',
-    letterSpacing: 2,
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#10B981',
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#fff',
-    marginBottom: 8,
-  },
-  headerDate: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.6)',
-    marginBottom: 4,
-  },
-  headerRef: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.4)',
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-  },
-
-  card: {
-    backgroundColor: '#fff',
-    marginHorizontal: 16,
-    marginTop: -10,
-    borderRadius: 24,
-    paddingVertical: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 30,
-    elevation: 15,
-  },
-
-  amountSection: {
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingBottom: 20,
-  },
-  amountLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#9CA3AF',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 8,
-  },
-  amountValue: {
-    fontSize: 36,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  convertedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
-    backgroundColor: '#F0FAF9',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  convertedText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: TEAL,
-  },
-
-  divider: {
-    height: 1,
-    backgroundColor: '#F3F4F6',
-    marginHorizontal: 24,
-    marginVertical: 16,
-  },
-
-  partySection: {
-    paddingHorizontal: 24,
-  },
-  partyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 12,
-  },
-  partyIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#EEF2FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  partyIcon: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#4F46E5',
-  },
-  partyLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#9CA3AF',
-    letterSpacing: 1,
-  },
-  partyDetails: {
-    backgroundColor: '#F9FAFB',
-    borderRadius: 16,
-    padding: 16,
-  },
-  partyName: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 10,
-  },
-  partyInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 6,
-  },
-  partyInfoIcon: {
-    fontSize: 14,
-  },
-  partyInfoText: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-
-  connectionLine: {
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  lineDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#E5E7EB',
-  },
-  lineBar: {
-    width: 2,
-    height: 20,
-    backgroundColor: '#E5E7EB',
-  },
-
-  detailsSection: {
-    paddingHorizontal: 24,
-  },
-  detailsSectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#9CA3AF',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginBottom: 12,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  detailLabel: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  detailValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111827',
-    textAlign: 'right',
-    flex: 1,
-    marginLeft: 16,
-  },
-
-  pickupBox: {
-    marginHorizontal: 24,
-    marginTop: 16,
-    backgroundColor: '#FFFBEB',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1.5,
-    borderColor: '#FCD34D',
-    alignItems: 'center',
-  },
-  pickupLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#92400E',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 6,
-  },
-  pickupCodeText: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#B45309',
-    letterSpacing: 4,
-  },
-  pickupHint: {
-    fontSize: 12,
-    color: '#92400E',
-    marginTop: 8,
-    textAlign: 'center',
-  },
-
-  totalSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginHorizontal: 24,
-    marginTop: 16,
-    backgroundColor: '#0A1628',
-    borderRadius: 16,
-    padding: 18,
-  },
-  totalLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.7)',
-  },
-  totalValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#fff',
-  },
-
-  emailBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginHorizontal: 16,
-    marginTop: 20,
-    backgroundColor: '#F0FAF9',
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-  },
-  emailText: {
-    fontSize: 13,
-    color: '#0A7A76',
-  },
-
-  actions: {
-    paddingHorizontal: 16,
-    marginTop: 24,
-    gap: 12,
-  },
-  primaryBtn: {
-    backgroundColor: TEAL,
-    borderRadius: 32,
-    paddingVertical: 18,
-    alignItems: 'center',
-    shadowColor: TEAL,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
-    elevation: 6,
-  },
-  primaryBtnText: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  secondaryBtn: {
-    borderRadius: 32,
-    paddingVertical: 16,
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  secondaryBtnText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.8)',
-  },
-
-  footer: {
-    textAlign: 'center',
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.4)',
-    marginTop: 30,
-    lineHeight: 20,
-  },
-})
-
-// ── Insufficient balance modal styles ─────────────────────────────────────────
-const ib = StyleSheet.create({
-  sheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    paddingHorizontal: 24, paddingTop: 20,
-  },
-  header: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 20,
-  },
-  warningIcon: {
-    width: 48, height: 48, borderRadius: 16,
-    backgroundColor: '#FEF2F2',
-    alignItems: 'center', justifyContent: 'center',
-    flexShrink: 0,
-  },
-  title:  { fontSize: 18, fontWeight: '800', color: '#111' },
-  sub:    { fontSize: 13, color: '#9CA3AF', marginTop: 2 },
-
-  breakdownCard: {
-    backgroundColor: '#FEF2F2', borderRadius: 16,
-    paddingHorizontal: 16, marginBottom: 20,
-  },
-  breakdownRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(239,68,68,0.1)',
-  },
-  breakdownLabel: { fontSize: 14, color: '#6B7280' },
-  breakdownValue: { fontSize: 14, fontWeight: '600', color: '#111' },
-
-  section:      { marginBottom: 16 },
-  sectionTitle: { fontSize: 12, fontWeight: '700', color: '#9CA3AF', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 10 },
-
-  methodRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    paddingVertical: 12, paddingHorizontal: 14,
-    backgroundColor: '#F9FAFB', borderRadius: 14, marginBottom: 8,
-  },
-  methodLabel: { fontSize: 14, fontWeight: '600', color: '#111' },
-  methodSub:   { fontSize: 12, color: '#9CA3AF', marginTop: 2 },
-
-  addFundsBtn: {
-    backgroundColor: TEAL,
-    borderRadius: 28, paddingVertical: 16, paddingHorizontal: 20,
-    alignItems: 'center', marginBottom: 10,
-  },
-  addFundsBtnText: { fontSize: 16, fontWeight: '700', color: '#fff', marginBottom: 2 },
-  addFundsBtnSub:  { fontSize: 12, color: 'rgba(255,255,255,0.75)' },
-
-  cancelBtn:     { paddingVertical: 14, alignItems: 'center' },
-  cancelBtnText: { fontSize: 15, fontWeight: '600', color: '#9CA3AF' },
-})
-
-// ── Card entry modal styles ────────────────────────────────────────────────────
-const ce = StyleSheet.create({
-  sheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    paddingHorizontal: 24, paddingTop: 20,
-  },
-  header: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 24,
-  },
-  cardIcon: {
-    width: 48, height: 48, borderRadius: 16,
-    backgroundColor: '#EEF2FF',
-    alignItems: 'center', justifyContent: 'center',
-    flexShrink: 0,
-  },
-  title: { fontSize: 18, fontWeight: '800', color: '#111' },
-  sub:   { fontSize: 13, color: '#9CA3AF', marginTop: 2 },
-
-  label: {
-    fontSize: 12, fontWeight: '600', color: '#6B7280',
-    marginBottom: 6, marginTop: 12,
-  },
-  input: {
-    backgroundColor: '#F9FAFB',
-    borderWidth: 1.5, borderColor: '#E5E7EB',
-    borderRadius: 14,
-    paddingHorizontal: 16, paddingVertical: 14,
-    fontSize: 16, color: '#111',
-  },
-  cardField: { height: 50 },
-  row: {
-    flexDirection: 'row',
-  },
-  switchRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginTop: 16,
-  },
-  switchLabel: { fontSize: 14, fontWeight: '600', color: '#374151' },
-
-  payBtn: {
-    backgroundColor: TEAL,
-    borderRadius: 28, paddingVertical: 16,
-    alignItems: 'center', marginTop: 24,
-    shadowColor: TEAL, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 10, elevation: 4,
-  },
-  payBtnDisabled: { opacity: 0.7 },
-  payBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
-
-  securityNote: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, marginTop: 16,
-  },
-  securityText: { fontSize: 12, color: '#9CA3AF' },
+  // ── Bottom bar ───────────────────────────────────────────────────────────────
+  nav:      { flexDirection: 'row', backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 },
+  navTab:   { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  navLabel: { fontSize: 11, fontWeight: '600', color: colors.textSoft, marginTop: 3 },
 })
