@@ -19,18 +19,19 @@ import EmptyState from '../components/EmptyState'
 import PurpleGlow from '../components/PurpleGlow'
 import { colors } from '../theme/colors'
 
-// The first one is the main action, so only it is filled.
+// In the header. The first one is the main action, so only it is filled.
 const MAIN_ACTIONS = [
   { label: 'Send',    icon: ArrowUpRight,  screen: 'SendMoney', filled: true },
   { label: 'Request', icon: ArrowDownLeft, screen: 'RequestMoney' },
   { label: 'Top up',  icon: Plus,          screen: 'TopUp' },
+  { label: 'QR Code', icon: QrCode,        screen: 'QR' },
 ]
 
+// On the white card under the header.
 const QUICK_ACTIONS = [
   { label: 'Cash In',  icon: ArrowDownToLine, screen: 'CashIn' },
   { label: 'Cash Out', icon: Banknote,        screen: 'CashOut' },
   { label: 'Exchange', icon: TrendingUp,      screen: 'Exchange' },
-  { label: 'QR Code',  icon: QrCode,          screen: 'QR' },
 ]
 
 function getGreeting() {
@@ -206,13 +207,15 @@ export default function DashboardScreen() {
             {MAIN_ACTIONS.map(({ label, icon: Icon, screen, filled }) => (
               <TouchableOpacity
                 key={label}
-                style={[s.mainBtn, filled && s.mainBtnFilled]}
+                style={s.mainItem}
                 onPress={() => navigation.navigate(screen)}
                 activeOpacity={0.8}
                 accessibilityRole="button"
               >
-                <Icon size={18} color={filled ? colors.primary : colors.onDark} />
-                <Text style={[s.mainBtnText, filled && s.mainBtnTextFilled]} numberOfLines={1}>{label}</Text>
+                <View style={[s.mainIcon, filled && s.mainIconFilled]}>
+                  <Icon size={24} color={filled ? colors.primary : colors.onDark} />
+                </View>
+                <Text style={s.mainLabel} numberOfLines={1}>{label}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -232,7 +235,7 @@ export default function DashboardScreen() {
               accessibilityRole="button"
             >
               <View style={s.quickIcon}>
-                <Icon size={22} color={colors.primary} />
+                <Icon size={20} color={colors.primary} />
               </View>
               <Text style={s.quickLabel} numberOfLines={1}>{label}</Text>
             </TouchableOpacity>
@@ -341,35 +344,35 @@ const s = StyleSheet.create({
   column:      { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
 
   // ── Header ───────────────────────────────────────────────────────────────────
-  header:     { backgroundColor: colors.deep, paddingBottom: 24, overflow: 'hidden' },
+  header:     { backgroundColor: colors.deep, paddingBottom: 64, overflow: 'hidden' },
   topRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 24 },
   hello:      { flex: 1, minWidth: 0 },
   greeting:   { fontSize: 13, color: colors.onDarkSoft, marginBottom: 2 },
   userName:   { fontSize: 20, fontWeight: '700', color: colors.onDark },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  iconBtn:    { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  avatarBtn:  { width: 44, height: 44, marginLeft: 4, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconBtn:    { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  avatarBtn:  { width: 44, height: 44, borderRadius: 22, backgroundColor: '#6A5AE8', alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 14, fontWeight: '700', color: colors.onDark },
 
-  balanceLabelRow:   { flexDirection: 'row', alignItems: 'center' },
+  balanceLabelRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingLeft: 44 },
   balanceLabel:      { fontSize: 14, color: colors.onDarkSoft },
   eyeBtn:            { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  balanceRow:        { flexDirection: 'row', alignItems: 'baseline', gap: 8, minHeight: 50 },
+  balanceRow:        { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, minHeight: 50 },
   balanceAmount:     { fontSize: 40, lineHeight: 50, fontWeight: '700', color: colors.onDark, letterSpacing: -0.8, flexShrink: 1, fontVariant: ['tabular-nums'] },
   balanceAmountLong: { fontSize: 32 },
   balanceCcy:        { fontSize: 16, fontWeight: '600', color: colors.onDarkSoft },
 
-  mainActions:   { flexDirection: 'row', gap: 10, marginTop: 20 },
-  mainBtn:       { flex: 1, height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.12)' },
-  mainBtnFilled: { backgroundColor: colors.card },
-  mainBtnTextFilled: { color: colors.primary },
-  mainBtnText:   { fontSize: 15, fontWeight: '600', color: colors.onDark },
+  mainActions:    { flexDirection: 'row', marginTop: 24 },
+  mainItem:       { flex: 1, alignItems: 'center', gap: 8 },
+  mainIcon:       { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  mainIconFilled: { backgroundColor: colors.card },
+  mainLabel:      { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   // ── Body ─────────────────────────────────────────────────────────────────────
-  body:       { paddingTop: 24 },
-  quickRow:   { flexDirection: 'row' },
+  body:       { marginTop: -40 },
+  quickRow:   { flexDirection: 'row', paddingVertical: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   quickItem:  { flex: 1, alignItems: 'center', gap: 8 },
-  quickIcon:  { width: 52, height: 52, borderRadius: 16, backgroundColor: '#E4E7FD', alignItems: 'center', justifyContent: 'center' },
+  quickIcon:  { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   quickLabel: { fontSize: 13, fontWeight: '500', color: colors.text },
 
   section:           { marginTop: 28 },
