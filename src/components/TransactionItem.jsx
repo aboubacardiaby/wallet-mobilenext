@@ -18,7 +18,7 @@ export default function TransactionItem({ tx, userId, onPress }) {
   const cfg = TYPE_CONFIG[kind]
   const Icon = cfg.icon
   const sign = isDebit ? '-' : '+'
-  const counterparty = isDebit ? tx.to_phone : tx.from_phone
+  const counterparty = isDebit ? tx.extra_data?.recipient_name || tx.to_phone : tx.from_phone
   const date = new Date(tx.created_at).toLocaleDateString('en', {
     month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
   })
