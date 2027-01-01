@@ -1,14 +1,15 @@
 // Every money page starts here: a big amount, and with `who` also the person, on one page.
-// The number pad types into the field that was tapped last.
-import { useState } from 'react'
+// The number pad types into the field that was tapped last, where its cursor stands.
+import { useCallback, useState } from 'react'
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Wallet } from 'lucide-react-native'
-import EndInput from './EndInput'
+import PadInput from './PadInput'
 import PadPage, { PadButton, pad } from './PadPage'
 import PhoneBox from './PhoneBox'
 import { SIDE } from './ui'
 import { pressKey } from '../utils/amountKeys'
-import { fullPhone, localPart, onlyDigits } from '../utils/phone'
+import { typeAt } from '../utils/cursor'
+import { fullPhone, localPart, onlyDigits, pressPhoneKey } from '../utils/phone'
 import { colors } from '../theme/colors'
 
 // who: { label, status, phone, onPhone, country, onCountry, countries, people, right, check }
@@ -18,22 +19,31 @@ export default function AmountPage({
   button = 'Continue', busy, canGoOn = Number(amount) > 0, onNext, onBack, extra,
 }) {
   const [active, setActive] = useState('amount')
+  const [after, setAfter] = useState(0) // characters behind the cursor, 0 is the end
   const [noting, setNoting] = useState(false)
   const [error, setError] = useState('')
 
   const setPhone = (text, country = who.country) => { setError(''); who.onPhone(fullPhone(text, country)) }
+  const choose = (field, place = 0) => { setNoting(false); setActive(field); setAfter(place) }
+  const moveAmount = useCallback(place => choose('amount', place), [])
+  const movePhone = useCallback(place => choose('phone', place), [])
+  const pressAmount = (key) => onChange(a => pressKey(String(a), key, active === 'amount' ? after : 0))
+  const pressPhone = (key) => {
+    const place = active === 'phone' ? after : 0
+    const local = localPart(who.phone, who.country)
+    if (local.startsWith('+')) { setError(''); return who.onPhone(typeAt(local, key, place)) }
+    setPhone(pressPhoneKey(local, key, place))
+  }
   const press = (key) => {
     setNoting(false)
-    if (active === 'amount') return onChange(a => pressKey(String(a), key))
-    const local = localPart(who.phone, who.country)
-    if (local.startsWith('+')) return who.onPhone(key === 'back' ? local.slice(0, -1) : local + key)
-    setPhone(key === 'back' ? onlyDigits(local).slice(0, -1) : onlyDigits(local) + key)
+    if (active === 'amount') pressAmount(key)
+    else pressPhone(key)
   }
   const next = () => {
     const problem = who?.check()
     if (!problem) return onNext()
     setError(problem)
-    setActive('phone')
+    choose('phone')
   }
 
   return (
@@ -51,15 +61,18 @@ export default function AmountPage({
         </>
       )}
     >
-      <EndInput
+      <PadInput
         style={s.amountBox}
         textStyle={[s.amount, String(amount).length > 7 && s.amountLong]}
         active={active === 'amount' && !noting}
         placeholder="0"
         accessibilityLabel={`Amount${currency ? ` in ${currency}` : ''}`}
         value={amount}
-        onChangeText={onChange}
-        onFocus={() => setActive('amount')}
+        after={active === 'amount' ? after : 0}
+        onMove={moveAmount}
+        onKey={pressAmount}
+        onChangeText={v => { onChange(v); choose('amount') }}
+        onFocus={() => { if (active !== 'amount') choose('amount') }}
         maxLength={12}
         autoFocus
       />
@@ -86,11 +99,14 @@ export default function AmountPage({
             onCountry={c => {
               who.onCountry(c)
               setPhone(onlyDigits(localPart(who.phone, who.country)), c)
-              setActive('phone')
+              choose('phone')
             }}
             value={localPart(who.phone, who.country)}
-            onChangeText={v => setPhone(v)}
-            onFocus={() => setActive('phone')}
+            after={active === 'phone' ? after : 0}
+            onMove={movePhone}
+            onKey={pressPhone}
+            onChangeText={v => { setPhone(v); choose('phone') }}
+            onFocus={() => { if (active !== 'phone') choose('phone') }}
             active={active === 'phone' && !noting}
             placeholder="Number"
             right={who.right}
@@ -99,7 +115,7 @@ export default function AmountPage({
             <Chips
               items={who.people.map(p => ({ id: p.phone_number, label: p.nickname || p.full_name || p.phone_number }))}
               value={who.phone}
-              onPick={phone => { setError(''); who.onPhone(phone) }}
+              onPick={phone => { setError(''); who.onPhone(phone); if (active === 'phone') setAfter(0) }}
             />
           )}
         </View>

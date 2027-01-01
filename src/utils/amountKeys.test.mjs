@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pressKey } from './amountKeys.js'
 
-const type = (keys) => keys.reduce(pressKey, '')
+const type = (keys) => keys.reduce((amount, key) => pressKey(amount, key), '')
 
 test('types whole amounts and cents', () => {
   assert.equal(type(['1', '0', '0']), '100')

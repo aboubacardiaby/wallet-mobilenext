@@ -1,7 +1,7 @@
 // Run with: node --test src/utils/phone.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { countryOfPhone, fullPhone, groupDigits, localPart, onlyDigits, phoneError } from './phone.js'
+import { countryOfPhone, fullPhone, groupDigits, localPart, onlyDigits, phoneError, pressPhoneKey } from './phone.js'
 
 const gambia = { code: 'GM', name: 'Gambia' }
 
@@ -38,4 +38,12 @@ test('the country follows the number', () => {
   assert.equal(countryOfPhone('+18681234567', list).dial, '+1868')
   assert.equal(countryOfPhone('+2207000002', list).dial, '+220')
   assert.equal(countryOfPhone('7000002', list), undefined)
+})
+
+test('the number pad corrects a digit in the middle', () => {
+  assert.equal(pressPhoneKey('700 0002', '5'), '700 000 25')
+  assert.equal(pressPhoneKey('700 0002', 'back', 4), '700 002')
+  assert.equal(pressPhoneKey('700 002', '1', 3), '700 1002')
+  assert.equal(pressPhoneKey('123 456 789 012', '5', 3), '123 456 789 012')
+  assert.equal(pressPhoneKey('700', '.'), '700')
 })

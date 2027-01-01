@@ -2,7 +2,7 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { ChevronDown } from 'lucide-react-native'
 import PickerModal from './PickerModal'
-import EndInput from './EndInput'
+import PadInput from './PadInput'
 import { pad } from './PadPage'
 import { colors } from '../theme/colors'
 
@@ -25,9 +25,9 @@ export default function PhoneBox({ country, countries, onCountry, active, right,
           </TouchableOpacity>
         )}
       />
-      <EndInput
+      <PadInput
         style={s.field}
-        textStyle={s.number}
+        textStyle={[s.number, String(input.value).length > 10 && s.numberLong]}
         active={active}
         placeholder="Phone number"
         accessibilityLabel="Phone number"
@@ -42,6 +42,7 @@ export default function PhoneBox({ country, countries, onCountry, active, right,
 const s = StyleSheet.create({
   field:    { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingHorizontal: 16 },
   number:   { fontSize: 20, fontWeight: '600', color: colors.onDark, fontVariant: ['tabular-nums'] },
+  numberLong: { fontSize: 16 },
   active:   { borderColor: colors.onDark },
   country:  { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch', paddingLeft: 16, paddingRight: 12, borderRightWidth: 1, borderRightColor: colors.glassLine },
   flag:     { fontSize: 18, color: colors.onDark },

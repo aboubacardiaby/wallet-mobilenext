@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigation } from '@react-navigation/native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Haptics } from '../utils/haptics'
-import { groupDigits, onlyDigits, phoneError } from '../utils/phone'
+import { groupDigits, onlyDigits, phoneError, pressPhoneKey } from '../utils/phone'
 import api from '../api/client'
 import useCountries from '../hooks/useCountries'
 import PhoneBox from '../components/PhoneBox'
@@ -23,6 +23,7 @@ export default function LoginScreen() {
   const { countries } = useCountries()
   const [code, setCode] = useState('GM')
   const [phone, setPhone] = useState('')
+  const [after, setAfter] = useState(0) // digits behind the cursor, 0 is the end
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const sent = useRef(null) // the last new number that got a code, and when
@@ -71,7 +72,7 @@ export default function LoginScreen() {
 
   const press = (key) => {
     setError('')
-    setPhone(p => groupDigits(key === 'back' ? onlyDigits(p).slice(0, -1) : onlyDigits(p) + key))
+    setPhone(p => pressPhoneKey(p, key, after))
   }
 
   return (
@@ -89,7 +90,10 @@ export default function LoginScreen() {
         countries={countries}
         onCountry={c => { setCode(c.code); setError('') }}
         value={phone}
-        onChangeText={v => { setPhone(groupDigits(v)); setError('') }}
+        after={after}
+        onMove={setAfter}
+        onKey={press}
+        onChangeText={v => { setPhone(groupDigits(v)); setAfter(0); setError('') }}
         onSubmitEditing={submit}
         editable={!loading}
         autoFocus

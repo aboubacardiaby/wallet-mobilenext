@@ -61,7 +61,7 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 - Tab pages have no back button. The tab bar is Home, History, QR (raised), Exchange, Profile.
 - Keep one task on one page. Do not add a page for something that fits on the current one.
 - On number pad pages the button and the pad stay fixed at the bottom; the rest scrolls.
-- Fields filled by the number pad use `EndInput`: its cursor stands after the last digit and fades softly.
+- Fields filled by the number pad use `PadInput`: its cursor fades softly, stands after the last digit, and moves where the person taps or slides.
 - `AppFrame` keeps phone width (480) on wide windows. Use `ui.column` for page content.
 
 ## Shared parts
@@ -85,7 +85,7 @@ If a part is almost right, add a small prop to it. Do not copy it into a screen.
 - A page starts 24 under the purple (`Page`, or `ui.tabPage` on pages with the bottom bar). Between cards 12, sheets end 20 above the phone's buttons, a few short choices use `ChipRow`, which fills the line so none is cut off; only long lists of people or providers scroll sideways.
 - Pages with the bottom bar do not add `insets.bottom`: the bar already has it.
 - Corners: cards 18, fields 16, sheets and the light page 24, buttons fully round (52 high, 26).
-- No borders. The page and the cards are the same white, and what a card holds stands on the same left line as the titles. Thin `line` only between rows. Search boxes, fields, filters and second buttons have the light `tint` fill; a field gets a purple border while it is used.
+- No borders, except around the Top up card on Home. The page and the cards are the same white, and what a card holds stands on the same left line as the titles. Thin `line` only between rows. Search boxes, fields, filters and second buttons have the light `tint` fill; a field gets a purple border while it is used.
 - Everything tappable is at least 44 high.
 - Icons come from `lucide-react-native`, 18 to 22. No emoji as icons.
 

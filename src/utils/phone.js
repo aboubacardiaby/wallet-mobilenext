@@ -1,3 +1,5 @@
+import { typeAt } from './cursor.js'
+
 // Phone numbers on the sign-in page: how they look while typing and when they are complete.
 
 // How many digits follow the country code. Countries not listed accept any sensible length.
@@ -32,6 +34,13 @@ export function phoneError(text, country) {
   if (lengths.includes(digits.length)) return ''
   if (LENGTHS[country.code]) return `A number in ${country.name} has ${lengths.join(' or ')} digits`
   return 'This number is not complete'
+}
+
+// A key of the number pad, pressed with `after` digits behind the cursor.
+export function pressPhoneKey(text, key, after = 0) {
+  const digits = onlyDigits(text)
+  if (key === '.' || (key !== 'back' && digits.length >= MAX_DIGITS)) return groupDigits(digits)
+  return groupDigits(typeAt(digits, key, after))
 }
 
 // The part after the country code, as it is shown in the field. A number that belongs to
