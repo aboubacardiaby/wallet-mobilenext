@@ -1,37 +1,35 @@
 import { useState, useEffect } from 'react'
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  ScrollView, RefreshControl, Dimensions, Alert,
+  ScrollView, RefreshControl, Alert,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import {
-  Send, Download, ArrowDownToLine, Banknote,
+  Send, ArrowDownToLine, Banknote, Plus,
   Eye, EyeOff, TrendingUp, QrCode,
   Bell, ArrowUpRight, ArrowDownLeft, HelpCircle,
 } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import TransactionItem from '../components/TransactionItem'
-import Spinner from '../components/Spinner'
 import Skeleton from '../components/Skeleton'
 import EmptyState from '../components/EmptyState'
+import { colors } from '../theme/colors'
 
-const { width: SCREEN_W } = Dimensions.get('window')
-
-const NAVY       = '#0A1628'
-const TEAL       = '#0E9E98'
-const TEAL_LIGHT = '#F0FAF9'
-const TEAL_BORDER= '#C9EDE9'
+// The first one is the main action, so only it is filled.
+const MAIN_ACTIONS = [
+  { label: 'Send',    icon: ArrowUpRight,  screen: 'SendMoney', filled: true },
+  { label: 'Request', icon: ArrowDownLeft, screen: 'RequestMoney' },
+  { label: 'Top up',  icon: Plus,          screen: 'TopUp' },
+]
 
 const QUICK_ACTIONS = [
-  { label: 'Send',     icon: Send,            screen: 'SendMoney',    bg: TEAL_LIGHT,  color: TEAL,      border: TEAL_BORDER },
-  { label: 'Request',  icon: Download,        screen: 'RequestMoney', bg: '#EEF2FF',   color: '#6366F1', border: '#C7D2FE' },
-  { label: 'Cash In',  icon: ArrowDownToLine, screen: 'CashIn',       bg: '#ECFDF5',   color: '#10B981', border: '#A7F3D0' },
-  { label: 'Cash Out', icon: Banknote,        screen: 'CashOut',      bg: '#FFF7ED',   color: '#F59E0B', border: '#FDE68A' },
-  { label: 'Exchange', icon: TrendingUp,      screen: 'Exchange',     bg: '#F0FDFA',   color: TEAL,      border: TEAL_BORDER },
-  { label: 'QR Code',  icon: QrCode,          screen: 'QR',           bg: '#EFF6FF',   color: '#3B82F6', border: '#BFDBFE' },
+  { label: 'Cash In',  icon: ArrowDownToLine, screen: 'CashIn' },
+  { label: 'Cash Out', icon: Banknote,        screen: 'CashOut' },
+  { label: 'Exchange', icon: TrendingUp,      screen: 'Exchange' },
+  { label: 'QR Code',  icon: QrCode,          screen: 'QR' },
 ]
 
 function getGreeting() {
@@ -120,362 +118,272 @@ export default function DashboardScreen() {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: '#F4F6F9' }}
-      contentContainerStyle={{ paddingBottom: 32 }}
+      style={s.page}
+      contentContainerStyle={s.pageContent}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={TEAL} />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
       }
     >
 
-      {/* ── Dark header band ── */}
-      <View style={[s.headerBand, { paddingTop: insets.top + 16 }]}>
-
-        {/* Top row: greeting + avatar + bell */}
-        <View style={s.topRow}>
-          <View>
-            <Text style={s.greeting}>{getGreeting()}</Text>
-            <Text style={s.userName}>{firstName}</Text>
-          </View>
-          <View style={s.topActions}>
-            <TouchableOpacity
-              style={s.iconBtn}
-              onPress={() => Alert.alert('Help & Support', 'Our help center and FAQs are coming soon. For urgent issues, contact your support team.')}
-              activeOpacity={0.8}
-              accessibilityLabel="Help and support"
-              accessibilityRole="button"
-            >
-              <HelpCircle size={18} color="#fff" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={s.iconBtn}
-              onPress={() => navigation.navigate('Notifications')}
-              activeOpacity={0.8}
-              accessibilityLabel="Notifications"
-              accessibilityRole="button"
-            >
-              <Bell size={18} color="#fff" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={s.avatarBtn}
-              onPress={() => navigation.navigate('Profile')}
-              activeOpacity={0.8}
-              accessibilityLabel="Profile"
-              accessibilityRole="button"
-            >
-              <Text style={s.avatarText}>{initials}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Balance card */}
-        <View style={s.balanceCard}>
-          <TouchableOpacity
-            style={s.balanceCardTop}
-            onPress={() => setHideBalance(h => !h)}
-            activeOpacity={1}
-          >
-            <Text style={s.balanceLabel}>Total Balance</Text>
-            <View style={s.eyeBtn}>
-              {hideBalance
-                ? <EyeOff size={18} color="rgba(255,255,255,0.6)" />
-                : <Eye    size={18} color="rgba(255,255,255,0.6)" />
-              }
+      {/* ── Dark header ── */}
+      <View style={[s.header, { paddingTop: insets.top + 16 }]}>
+        <View style={s.column}>
+          <View style={s.topRow}>
+            <View style={s.hello}>
+              <Text style={s.greeting}>{getGreeting()}</Text>
+              <Text style={s.userName} numberOfLines={1}>{firstName}</Text>
             </View>
-          </TouchableOpacity>
+            <View style={s.topActions}>
+              <TouchableOpacity
+                style={s.iconBtn}
+                onPress={() => Alert.alert('Help & Support', 'Our help center and FAQs are coming soon. For urgent issues, contact your support team.')}
+                activeOpacity={0.7}
+                accessibilityLabel="Help and support"
+                accessibilityRole="button"
+              >
+                <HelpCircle size={22} color={colors.onDark} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.iconBtn}
+                onPress={() => navigation.navigate('Notifications')}
+                activeOpacity={0.7}
+                accessibilityLabel="Notifications"
+                accessibilityRole="button"
+              >
+                <Bell size={22} color={colors.onDark} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.avatarBtn}
+                onPress={() => navigation.navigate('Profile')}
+                activeOpacity={0.8}
+                accessibilityLabel="Profile"
+                accessibilityRole="button"
+              >
+                <Text style={s.avatarText}>{initials}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
 
-          {loadingWallet
-            ? <View style={{ height: 52, justifyContent: 'center' }}><Skeleton width={180} height={28} color="rgba(255,255,255,0.15)" shimmerColor="rgba(255,255,255,0.25)" /></View>
-            : <View style={s.balanceRow}>
-                <Text style={s.balanceAmount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
-                  {balanceDisplay}
-                </Text>
-                <Text style={s.balanceCcy}>{wallet?.currency ?? ''}</Text>
-              </View>
-          }
-
-          {!loadingWallet && (
-            <Text style={s.balanceSub}>
-              {user?.user_type === 'sender' ? 'Diaspora wallet' : 'Available balance'}{wallet ? ` · ${wallet.currency}` : ''}
+          <View style={s.balanceLabelRow}>
+            <Text style={s.balanceLabel}>
+              {user?.user_type === 'sender' ? 'Diaspora wallet' : 'Available balance'}
             </Text>
-          )}
-
-          {/* Send + Receive CTAs */}
-          <View style={s.ctaRow}>
             <TouchableOpacity
-              style={s.ctaBtn}
-              onPress={() => navigation.navigate('SendMoney')}
-              activeOpacity={0.85}
+              style={s.eyeBtn}
+              onPress={() => setHideBalance(h => !h)}
+              activeOpacity={0.7}
+              accessibilityLabel={hideBalance ? 'Show balance' : 'Hide balance'}
+              accessibilityRole="button"
             >
-              <View style={s.ctaBtnIcon}>
-                <ArrowUpRight size={16} color={NAVY} />
-              </View>
-              <Text style={s.ctaBtnText}>Send</Text>
-            </TouchableOpacity>
-
-            <View style={s.ctaSep} />
-
-            <TouchableOpacity
-              style={s.ctaBtn}
-              onPress={() => navigation.navigate('RequestMoney')}
-              activeOpacity={0.85}
-            >
-              <View style={s.ctaBtnIcon}>
-                <ArrowDownLeft size={16} color={NAVY} />
-              </View>
-              <Text style={s.ctaBtnText}>Receive</Text>
-            </TouchableOpacity>
-
-            <View style={s.ctaSep} />
-
-            <TouchableOpacity
-              style={s.ctaBtn}
-              onPress={() => navigation.navigate('TopUp')}
-              activeOpacity={0.85}
-            >
-              <View style={s.ctaBtnIcon}>
-                <ArrowDownToLine size={16} color={NAVY} />
-              </View>
-              <Text style={s.ctaBtnText}>Top up</Text>
+              {hideBalance
+                ? <EyeOff size={18} color={colors.onDarkSoft} />
+                : <Eye    size={18} color={colors.onDarkSoft} />
+              }
             </TouchableOpacity>
           </View>
-        </View>
 
+          <View style={s.balanceRow}>
+            {loadingWallet
+              ? <Skeleton width={200} height={32} color="rgba(255,255,255,0.12)" shimmerColor="rgba(255,255,255,0.12)" />
+              : <>
+                  <Text
+                    style={[s.balanceAmount, balanceDisplay.length > 12 && s.balanceAmountLong]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.6}
+                  >
+                    {balanceDisplay}
+                  </Text>
+                  <Text style={s.balanceCcy}>{wallet?.currency ?? ''}</Text>
+                </>
+            }
+          </View>
+
+          <View style={s.mainActions}>
+            {MAIN_ACTIONS.map(({ label, icon: Icon, screen, filled }) => (
+              <TouchableOpacity
+                key={label}
+                style={[s.mainBtn, filled && s.mainBtnFilled]}
+                onPress={() => navigation.navigate(screen)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+              >
+                <Icon size={18} color={colors.onDark} />
+                <Text style={s.mainBtnText} numberOfLines={1}>{label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
       </View>
 
-      {/* ── Quick actions grid ── */}
-      <View style={s.section}>
-        <View style={s.sectionHeader}>
-          <Text style={s.sectionTitle}>Quick Actions</Text>
-        </View>
-        <View style={s.quickGrid}>
-          {QUICK_ACTIONS.map(({ label, icon: Icon, screen, bg, color, border }) => (
+      <View style={[s.column, s.body]}>
+
+        {/* ── Quick actions ── */}
+        <View style={s.quickRow}>
+          {QUICK_ACTIONS.map(({ label, icon: Icon, screen }) => (
             <TouchableOpacity
               key={label}
               style={s.quickItem}
               onPress={() => navigation.navigate(screen)}
-              activeOpacity={0.8}
+              activeOpacity={0.7}
+              accessibilityRole="button"
             >
-              <View style={[s.quickIconWrap, { backgroundColor: bg, borderColor: border }]}>
-                <Icon size={20} color={color} />
+              <View style={s.quickIcon}>
+                <Icon size={22} color={colors.primary} />
               </View>
-              <Text style={s.quickLabel}>{label}</Text>
+              <Text style={s.quickLabel} numberOfLines={1}>{label}</Text>
             </TouchableOpacity>
           ))}
         </View>
-      </View>
 
-      {/* ── Rate ticker ── */}
-      {ticker && ticker.length > 0 && (
-        <View style={s.px}>
-          <TouchableOpacity
-            style={s.tickerCard}
-            onPress={() => navigation.navigate('Exchange')}
-            activeOpacity={0.88}
-          >
-            <View style={s.tickerLeft}>
-              <TrendingUp size={16} color={TEAL} />
-              <Text style={s.tickerTitle}>Live exchange rates</Text>
+        {/* ── Pending transactions ── */}
+        {!loadingTxs && pendingTxs.length > 0 && (
+          <View style={s.section}>
+            <Text style={[s.sectionTitle, s.sectionTitleAlone]}>In progress</Text>
+            <TxList txs={pendingTxs} userId={user?.id} />
+          </View>
+        )}
+
+        {/* ── Recent transactions ── */}
+        {(loadingTxs || txs.length === 0 || recentTxs.length > 0) && (
+          <View style={s.section}>
+            <View style={s.sectionHeader}>
+              <Text style={s.sectionTitle}>Recent</Text>
+              <SeeAll onPress={() => navigation.navigate('Transactions')} />
             </View>
-            <View style={s.tickerRates}>
+            {loadingTxs
+              ? <View style={s.card}>{[0, 1, 2].map(i => <TxSkeleton key={i} first={i === 0} />)}</View>
+              : txs.length === 0
+                ? <View style={s.card}>
+                    <EmptyState
+                      icon={Send}
+                      title="No transactions yet"
+                      sub="Your transfer history will appear here"
+                      cta="Send your first transfer"
+                      onCta={() => navigation.navigate('SendMoney')}
+                    />
+                  </View>
+                : <TxList txs={recentTxs} userId={user?.id} />
+            }
+          </View>
+        )}
+
+        {/* ── Exchange rates ── */}
+        {ticker && ticker.length > 0 && (
+          <View style={s.section}>
+            <View style={s.sectionHeader}>
+              <Text style={s.sectionTitle}>Exchange rates</Text>
+              <Text style={s.sectionNote}>Updated {formatTime(tickerAt)}</Text>
+            </View>
+            <TouchableOpacity
+              style={[s.card, s.rates]}
+              onPress={() => navigation.navigate('Exchange')}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+            >
               {ticker.map(({ code, rate }) => (
-                <View key={code} style={s.tickerItem}>
-                  <Text style={s.tickerCode}>{code}</Text>
-                  <Text style={s.tickerRate}>
+                <View key={code} style={s.rate}>
+                  <Text style={s.rateCode}>1 XOF in {code}</Text>
+                  <Text style={s.rateValue}>
                     {rate < 0.01 ? rate.toFixed(6) : rate.toFixed(4)}
                   </Text>
                 </View>
               ))}
-            </View>
-            <Text style={s.tickerCta}>Updated {formatTime(tickerAt)}</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* ── Pending transactions ── */}
-      {!loadingTxs && pendingTxs.length > 0 && (
-        <View style={[s.section, s.px]}>
-          <View style={s.sectionHeader}>
-            <Text style={s.sectionTitle}>In Progress</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Transactions')} activeOpacity={0.7}>
-              <Text style={s.seeAll}>See all</Text>
             </TouchableOpacity>
           </View>
-          <View style={s.txCard}>
-            {pendingTxs.map((tx, i) => (
-              <View key={tx.id}>
-                {i > 0 && <View style={s.txDivider} />}
-                <View style={s.txItem}><TransactionItem tx={tx} userId={user?.id} /></View>
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-
-      {/* ── Recent transactions ── */}
-      <View style={[s.section, s.px]}>
-        <View style={s.sectionHeader}>
-          <Text style={s.sectionTitle}>Recent</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Transactions')} activeOpacity={0.7}>
-            <Text style={s.seeAll}>See all</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={s.txCard}>
-          {loadingTxs
-            ? (
-              <View style={{ padding: 20, gap: 12 }}>
-                <Skeleton width={SCREEN_W - 72} height={56} borderRadius={14} />
-                <Skeleton width={SCREEN_W - 72} height={56} borderRadius={14} />
-                <Skeleton width={SCREEN_W - 72} height={56} borderRadius={14} />
-              </View>
-            ) : txs.length === 0
-              ? <EmptyState
-                  icon={Send}
-                  title="No transactions yet"
-                  sub="Your transfer history will appear here"
-                  cta="Send your first transfer"
-                  onCta={() => navigation.navigate('SendMoney')}
-                />
-              : recentTxs.map((tx, i) => (
-                  <View key={tx.id}>
-                    {i > 0 && <View style={s.txDivider} />}
-                    <View style={s.txItem}><TransactionItem tx={tx} userId={user?.id} /></View>
-                  </View>
-                ))
-          }
-        </View>
+        )}
       </View>
 
     </ScrollView>
   )
 }
 
-const GRID_PAD = 16
-const GRID_GAP = 10
-const ITEM_W   = Math.floor((SCREEN_W - GRID_PAD * 2 - GRID_GAP * 2) / 3)
+function SeeAll({ onPress }) {
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.7} hitSlop={14} accessibilityRole="button">
+      <Text style={s.seeAll}>See all</Text>
+    </TouchableOpacity>
+  )
+}
+
+function TxList({ txs, userId }) {
+  return (
+    <View style={s.card}>
+      {txs.map((tx, i) => (
+        <View key={tx.id} style={i > 0 && s.rowLine}>
+          <TransactionItem tx={tx} userId={userId} />
+        </View>
+      ))}
+    </View>
+  )
+}
+
+function TxSkeleton({ first }) {
+  return (
+    <View style={[s.skeletonRow, !first && s.rowLine]}>
+      <Skeleton width={40} height={40} borderRadius={20} color={colors.line} />
+      <View style={s.skeletonText}>
+        <Skeleton width={90} height={12} color={colors.line} />
+        <Skeleton width={130} height={10} color={colors.line} />
+      </View>
+      <Skeleton width={70} height={12} color={colors.line} />
+    </View>
+  )
+}
 
 const s = StyleSheet.create({
-  // ── Header band ──────────────────────────────────────────────────────────────
-  headerBand: {
-    backgroundColor: NAVY,
-    paddingHorizontal: 20,
-    paddingBottom: 28,
-  },
-  topRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',
-    marginBottom: 24,
-  },
-  greeting: { fontSize: 13, color: 'rgba(255,255,255,0.5)', fontWeight: '500', marginBottom: 4 },
-  userName: { fontSize: 22, fontWeight: '800', color: '#fff' },
+  page:        { flex: 1, backgroundColor: colors.page },
+  pageContent: { paddingBottom: 32 },
+  // Keeps lines readable when the app is open in a wide browser window.
+  column:      { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
 
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  iconBtn: {
-    width: 44, height: 44, borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)',
-  },
-  avatarBtn: {
-    width: 44, height: 44, borderRadius: 13,
-    backgroundColor: TEAL,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)',
-  },
-  avatarText: { fontSize: 14, fontWeight: '800', color: '#fff' },
+  // ── Header ───────────────────────────────────────────────────────────────────
+  header:     { backgroundColor: colors.navy, paddingBottom: 24 },
+  topRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 24 },
+  hello:      { flex: 1, minWidth: 0 },
+  greeting:   { fontSize: 13, color: colors.onDarkSoft, marginBottom: 2 },
+  userName:   { fontSize: 20, fontWeight: '700', color: colors.onDark },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  iconBtn:    { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  avatarBtn:  { width: 44, height: 44, marginLeft: 4, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 14, fontWeight: '700', color: colors.onDark },
 
-  // Balance card
-  balanceCard: {
-    backgroundColor: 'rgba(255,255,255,0.07)',
-    borderRadius: 22,
-    padding: 20,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
-  },
-  balanceCardTop: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginBottom: 8,
-  },
-  balanceLabel:  { fontSize: 12, color: 'rgba(255,255,255,0.5)', fontWeight: '600', letterSpacing: 0.5 },
-  eyeBtn:        { padding: 6 },
-  balanceRow:    { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
-  balanceAmount: { fontSize: 40, fontWeight: '800', color: '#fff', letterSpacing: -1, flexShrink: 1 },
-  balanceCcy:    { fontSize: 16, fontWeight: '600', color: 'rgba(255,255,255,0.55)' },
-  balanceSub:    { fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 6, marginBottom: 20 },
+  balanceLabelRow:   { flexDirection: 'row', alignItems: 'center' },
+  balanceLabel:      { fontSize: 14, color: colors.onDarkSoft },
+  eyeBtn:            { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  balanceRow:        { flexDirection: 'row', alignItems: 'baseline', gap: 8, minHeight: 50 },
+  balanceAmount:     { fontSize: 40, lineHeight: 50, fontWeight: '700', color: colors.onDark, letterSpacing: -0.8, flexShrink: 1, fontVariant: ['tabular-nums'] },
+  balanceAmountLong: { fontSize: 32 },
+  balanceCcy:        { fontSize: 16, fontWeight: '600', color: colors.onDarkSoft },
 
-  // CTA row
-  ctaRow: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 16, paddingVertical: 4,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
-  },
-  ctaBtn: {
-    flex: 1, alignItems: 'center', justifyContent: 'center',
-    gap: 6, paddingVertical: 12,
-  },
-  ctaBtnIcon: {
-    width: 32, height: 32, borderRadius: 10,
-    backgroundColor: '#F5C842',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  ctaBtnText: { fontSize: 12, fontWeight: '700', color: 'rgba(255,255,255,0.85)' },
-  ctaSep: { width: 1, height: 36, backgroundColor: 'rgba(255,255,255,0.1)' },
+  mainActions:   { flexDirection: 'row', gap: 10, marginTop: 20 },
+  mainBtn:       { flex: 1, height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.12)' },
+  mainBtnFilled: { backgroundColor: colors.primary },
+  mainBtnText:   { fontSize: 15, fontWeight: '600', color: colors.onDark },
 
-  // ── Sections ─────────────────────────────────────────────────────────────────
-  section:      { marginTop: 20 },
-  px:           { paddingHorizontal: 16 },
-  sectionHeader:{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, marginBottom: 12 },
-  sectionTitle: { fontSize: 17, fontWeight: '800', color: '#111' },
-  seeAll:       { fontSize: 13, fontWeight: '700', color: TEAL },
+  // ── Body ─────────────────────────────────────────────────────────────────────
+  body:       { paddingTop: 24 },
+  quickRow:   { flexDirection: 'row' },
+  quickItem:  { flex: 1, alignItems: 'center', gap: 8 },
+  quickIcon:  { width: 52, height: 52, borderRadius: 16, backgroundColor: '#E4E7FD', alignItems: 'center', justifyContent: 'center' },
+  quickLabel: { fontSize: 13, fontWeight: '500', color: colors.text },
 
-  // Quick grid
-  quickGrid: {
-    flexDirection: 'row', flexWrap: 'wrap',
-    paddingHorizontal: GRID_PAD, gap: GRID_GAP,
-  },
-  quickItem: {
-    width: ITEM_W, alignItems: 'center', gap: 10,
-    backgroundColor: '#fff',
-    borderRadius: 18, paddingVertical: 20, paddingHorizontal: 8,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 3,
-  },
-  quickIconWrap: {
-    width: 48, height: 48, borderRadius: 16,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1,
-  },
-  quickLabel: { fontSize: 12, fontWeight: '700', color: '#374151' },
+  section:           { marginTop: 28 },
+  sectionHeader:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
+  sectionTitle:      { fontSize: 17, fontWeight: '700', color: colors.text },
+  sectionTitleAlone: { marginBottom: 10 },
+  sectionNote:       { fontSize: 12, color: colors.textSoft },
+  seeAll:            { fontSize: 14, fontWeight: '600', color: colors.primary },
 
-  // Ticker
-  tickerCard: {
-    backgroundColor: '#fff',
-    borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14,
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    marginTop: 12,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 3,
-    borderWidth: 1, borderColor: TEAL_BORDER,
-  },
-  tickerLeft:  { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tickerTitle: { fontSize: 12, fontWeight: '700', color: TEAL },
-  tickerRates: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'center' },
-  tickerItem:  { alignItems: 'center' },
-  tickerCode:  { fontSize: 10, color: '#6B7280', fontWeight: '600', marginBottom: 2 },
-  tickerRate:  { fontSize: 13, fontWeight: '800', color: '#111' },
-  tickerCta:   { fontSize: 10, color: '#6B7280', fontWeight: '600' },
+  card:    { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16 },
+  rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
 
-  // Transactions
-  txCard: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12, elevation: 4,
-    overflow: 'hidden',
-  },
-  txItem:    { paddingHorizontal: 16 },
-  txDivider: { height: 1, backgroundColor: '#F3F4F6', marginHorizontal: 16 },
+  skeletonRow:  { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  skeletonText: { flex: 1, gap: 8 },
 
-  emptyWrap: { alignItems: 'center', paddingVertical: 36 },
-  emptyIcon: { fontSize: 40, fontWeight: '800', color: '#D1D5DB', marginBottom: 12 },
-  emptyText: { fontSize: 15, fontWeight: '700', color: '#374151', marginBottom: 6 },
-  emptySub:  { fontSize: 13, color: '#6B7280' },
-  emptyCta:  { marginTop: 14, backgroundColor: '#EEF2FF', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  emptyCtaText: { fontSize: 13, fontWeight: '700', color: '#4F46E5' },
+  rates:     { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 14 },
+  rate:      { gap: 4 },
+  rateCode:  { fontSize: 12, color: colors.textSoft },
+  rateValue: { fontSize: 15, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
 })
