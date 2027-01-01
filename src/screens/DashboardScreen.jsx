@@ -17,8 +17,9 @@ import Skeleton from '../components/Skeleton'
 import EmptyState from '../components/EmptyState'
 import PurpleGlow from '../components/PurpleGlow'
 import { TopUpArt } from '../components/WelcomeArt'
-import { MenuRow, SheetHeader } from '../components/ui'
+import { Card, MenuRow, SheetHeader } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
+import useMoneyRequests from '../hooks/useMoneyRequests'
 import useRates from '../hooks/useRates'
 import { openHelp } from '../utils/help'
 import { formatRate, rateBetween } from '../utils/rates'
@@ -52,6 +53,7 @@ export default function DashboardScreen() {
   const { user }    = useAuth()
   const homeCurrency = useHomeCurrency()
   const { rates, fetchedAt, refresh: refreshRates } = useRates()
+  const { requests, refresh: refreshRequests } = useMoneyRequests()
 
   const [wallet, setWallet]           = useState(null)
   const [txs, setTxs]                 = useState([])
@@ -86,7 +88,7 @@ export default function DashboardScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true)
-    await Promise.all([fetchWallet(), fetchTxs(), refreshRates()])
+    await Promise.all([fetchWallet(), fetchTxs(), refreshRates(), refreshRequests()])
     setRefreshing(false)
   }
 
@@ -116,6 +118,7 @@ export default function DashboardScreen() {
     openHelp()
   }
 
+  const toPay = requests.filter(r => r.direction === 'in')
   const pendingTxs = txs.filter(t => PENDING_STATUS.has(t.status))
   const recentTxs  = txs.filter(t => !PENDING_STATUS.has(t.status))
 
@@ -194,6 +197,22 @@ export default function DashboardScreen() {
       </View>
 
       <View style={[s.column, s.body]}>
+
+        {/* ── Someone is waiting for money ── */}
+        {toPay.length > 0 && (
+          <Card style={s.requests}>
+            {toPay.slice(0, 3).map((r, i) => (
+              <MenuRow
+                key={r.id}
+                first={i === 0}
+                icon={ArrowDownLeft}
+                title={`${r.name || r.phone_number} asks for ${Number(r.amount).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${r.currency}`}
+                sub="Pay or decline"
+                onPress={() => navigation.navigate('Notifications')}
+              />
+            ))}
+          </Card>
+        )}
 
         {/* ── Top up card ── */}
         <View style={s.promo}>
@@ -325,6 +344,7 @@ function TxSkeleton({ first }) {
 }
 
 const s = StyleSheet.create({
+  requests:    { marginBottom: 16 },
   page:        { flex: 1, backgroundColor: colors.page },
   pageContent: { paddingBottom: 32 },
   // Keeps lines readable when the app is open in a wide browser window.

@@ -386,7 +386,9 @@ export default function SendMoneyScreen() {
         responseData = { ...(data || {}), pickup_code: data?.pickup_code || pickupCode }
 
       } else {
-        const transfer = [toPhone, sendAmt, senderCcy, description].join('|')
+        // Only when the money goes to the person who asked for it.
+        const requestId = toPhone === route.params?.to_phone ? route.params?.request_id : undefined
+        const transfer = [toPhone, sendAmt, senderCcy, description, requestId].join('|')
         if (attempt.current.transfer !== transfer) attempt.current = { transfer, key: newKey() }
         const { data } = await api.post('transfer/send', {
           pin,
@@ -395,8 +397,10 @@ export default function SendMoneyScreen() {
           send_currency:     senderCcy,
           recv_currency:     destCcy,
           description,
+          request_id:        requestId,
         }, { headers: { 'Idempotency-Key': attempt.current.key } })
         attempt.current = { transfer: null, key: null }
+        if (requestId) navigation.setParams({ request_id: undefined })
         responseData = data
       }
 

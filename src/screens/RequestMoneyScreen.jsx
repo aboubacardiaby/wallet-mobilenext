@@ -5,6 +5,7 @@ import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import AmountPage from '../components/AmountPage'
 import useHomeCurrency from '../hooks/useHomeCurrency'
+import useWalletBalance from '../hooks/useWalletBalance'
 import useCountries from '../hooks/useCountries'
 import useRecipients from '../hooks/useRecipients'
 import { countryOfPhone, localPart, phoneError } from '../utils/phone'
@@ -12,7 +13,9 @@ import { countryOfPhone, localPart, phoneError } from '../utils/phone'
 export default function RequestMoneyScreen() {
   const navigation = useNavigation()
   const { user } = useAuth()
-  const currency = useHomeCurrency()
+  const homeCurrency = useHomeCurrency()
+  const { wallet } = useWalletBalance()
+  const currency = wallet?.currency || homeCurrency // the request is paid into the wallet
   const { countries } = useCountries()
   const { recipients } = useRecipients()
   const [picked, setPicked] = useState(null)

@@ -1,17 +1,24 @@
 import { useState, useEffect } from 'react'
 import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Toast from 'react-native-toast-message'
-import { ArrowLeftRight, Bell, Gift, Info, ShieldAlert } from 'lucide-react-native'
+import { ArrowDownLeft, ArrowLeftRight, Banknote, Bell, Gift, Info, ShieldAlert } from 'lucide-react-native'
 import api from '../api/client'
 import EmptyState from '../components/EmptyState'
+import MoneyRequests from '../components/MoneyRequests'
 import { Header, ui } from '../components/ui'
+import useMoneyRequests from '../hooks/useMoneyRequests'
 import { colors } from '../theme/colors'
 
-const TYPE_ICON = { transaction: ArrowLeftRight, security: ShieldAlert, promotion: Gift, system: Info }
+const TYPE_ICON = {
+  transaction: ArrowLeftRight, transfer: ArrowLeftRight, money_request: ArrowDownLeft,
+  cash_in: Banknote, cash_out: Banknote, cash_pickup: Banknote,
+  security: ShieldAlert, promotion: Gift, system: Info,
+}
 
 export default function NotificationsScreen() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
+  const { requests, refresh } = useMoneyRequests()
 
   useEffect(() => {
     api.get('notifications')
@@ -64,7 +71,8 @@ export default function NotificationsScreen() {
           renderItem={renderItem}
           contentContainerStyle={[ui.column, s.list]}
           showsVerticalScrollIndicator={false}
-          ListEmptyComponent={<EmptyState icon={Bell} title="No alerts yet" sub="Messages about your money and account appear here" />}
+          ListHeaderComponent={<MoneyRequests requests={requests} onChange={refresh} />}
+          ListEmptyComponent={requests.length ? null : <EmptyState icon={Bell} title="No alerts yet" sub="Messages about your money and account appear here" />}
         />
       )}
     </View>
