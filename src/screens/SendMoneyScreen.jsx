@@ -827,6 +827,26 @@ export default function SendMoneyScreen() {
               <Text style={s.inviteBtnText}>Invite friends</Text>
             </TouchableOpacity>
           </View>
+
+          {/* ── How much ── */}
+          <View style={[s.column, s.sendHero]}>
+            <Text style={s.heroLabel}>You send</Text>
+            <TextInput
+              style={[s.heroInput, amount.length > 9 && s.heroInputLong]}
+              placeholder="0"
+              placeholderTextColor={colors.onDarkSoft}
+              selectionColor={colors.onDark}
+              accessibilityLabel={`Amount to send in ${senderCcy}`}
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={setAmount}
+              onFocus={() => setFocused('amount')}
+              onBlur={() => { setFocused(null); setTouchedAmount(true) }}
+            />
+            <View style={[s.heroLine, focused === 'amount' && s.heroLineFocused, amountMissing && s.heroLineError]} />
+            <Text style={s.heroCcy}>{senderCcy}</Text>
+            {amountMissing && <Text style={s.heroError}>Enter an amount</Text>}
+          </View>
         </View>
 
         <View style={s.column}>
@@ -1004,26 +1024,9 @@ export default function SendMoneyScreen() {
             </>
           )}
 
-          {/* ── How much ── */}
-          <Text style={s.sectionTitle}>Amount</Text>
-          <View style={s.card}>
-            <View style={[s.field, s.amountField, focused === 'amount' && s.fieldFocused, amountMissing && s.fieldError]}>
-              <TextInput
-                style={[s.input, s.amountInput]}
-                placeholder="0"
-                placeholderTextColor={colors.textSoft}
-                accessibilityLabel={`Amount to send in ${senderCcy}`}
-                keyboardType="decimal-pad"
-                value={amount}
-                onChangeText={setAmount}
-                onFocus={() => setFocused('amount')}
-                onBlur={() => { setFocused(null); setTouchedAmount(true) }}
-              />
-              <Text style={s.amountCcy}>{senderCcy}</Text>
-            </View>
-            {amountMissing && <Text style={s.errorText}>Enter an amount</Text>}
-
-            <View style={s.summary}>
+          {/* ── Cost ── */}
+          <View style={[s.card, s.costCard]}>
+            <View>
               <Row label="Fee (1.5%)" value={money(fee, senderCcy)} first />
               {senderCcy !== destCcy && <Row label="Exchange rate" value={rateLoading ? '…' : rateText} />}
               <Row
@@ -1455,11 +1458,17 @@ const s = StyleSheet.create({
   tileNote:       { fontSize: 12, color: colors.textSoft, marginTop: 2 },
   providers:      { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
 
-  // ── Amount ───────────────────────────────────────────────────────────────────
-  amountField: { minHeight: 64, marginTop: 10, paddingRight: 14 },
-  amountInput: { fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  amountCcy:   { fontSize: 16, fontWeight: '600', color: colors.textSoft },
-  summary:     { marginTop: -2 },
+  // ── Amount, in the header ───────────────────────────────────────────────────────────────────
+  sendHero:          { alignItems: 'center', paddingTop: 12, paddingBottom: 20 },
+  heroLabel:       { fontSize: 14, color: colors.onDarkSoft },
+  heroInput:       { width: '100%', height: 72, fontSize: 52, fontWeight: '700', textAlign: 'center', color: colors.onDark, paddingVertical: 0, fontVariant: ['tabular-nums'], ...noOutline },
+  heroInputLong:   { fontSize: 34 },
+  heroLine:        { width: 160, height: 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.3)' },
+  heroLineFocused: { backgroundColor: colors.onDark },
+  heroLineError:   { backgroundColor: '#FCA5A5' },
+  heroCcy:         { marginTop: 14, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, overflow: 'hidden', fontSize: 14, fontWeight: '600', color: colors.onDark, backgroundColor: 'rgba(255,255,255,0.16)' },
+  heroError:       { marginTop: 10, fontSize: 14, fontWeight: '600', color: '#FECACA' },
+  costCard:        { marginTop: 24 },
 
   // ── Buttons ──────────────────────────────────────────────────────────────────
   primaryBtn:       { minHeight: 52, marginTop: 24, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
