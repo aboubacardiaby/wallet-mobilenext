@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { NavigationContainer } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
@@ -40,9 +41,10 @@ const Stack = createNativeStackNavigator()
 const Tab   = createBottomTabNavigator()
 
 const INDIGO = '#4F46E5'
-const GRAY   = '#9CA3AF'
+const GRAY   = '#5B6472'
 
 function MainTabs() {
+  const { bottom } = useSafeAreaInsets()
   return (
     <Tab.Navigator
       screenOptions={{
@@ -51,11 +53,12 @@ function MainTabs() {
         tabBarInactiveTintColor: GRAY,
         tabBarStyle: {
           backgroundColor: '#fff',
-          borderTopColor: '#F3F4F6',
-          paddingBottom: 4,
-          height: 60,
+          borderTopColor: '#E8EAF1',
+          paddingTop: 4,
+          paddingBottom: bottom + 6,
+          height: bottom + 62,
         },
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen}
