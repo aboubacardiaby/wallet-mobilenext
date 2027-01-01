@@ -24,6 +24,7 @@ import useRates from '../hooks/useRates'
 import { openHelp } from '../utils/help'
 import { formatRate, rateBetween } from '../utils/rates'
 import { updateWave } from '../utils/waveStatus'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { colors } from '../theme/colors'
 
 const MAIN_ACTIONS = [
@@ -206,6 +207,7 @@ export default function DashboardScreen() {
 
         {/* ── Top up card: half on the purple, half on the page ── */}
         <View style={s.promo}>
+          <SoftWhite />
           <View style={s.promoText}>
             <Text style={s.promoTitle}>Top up your wallet</Text>
             <Text style={s.promoSub}>Add money, then send it home</Text>
@@ -214,7 +216,7 @@ export default function DashboardScreen() {
               <Text style={s.promoBtnText}>Top up</Text>
             </TouchableOpacity>
           </View>
-          <TopUpArt />
+          <View><TopUpArt /></View>
         </View>
 
         {/* ── Someone is waiting for money ── */}
@@ -307,6 +309,21 @@ export default function DashboardScreen() {
   )
 }
 
+// White on the purple, and from there it fades into the page, so the card has no edge below.
+function SoftWhite() {
+  return (
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+      <Defs>
+        <LinearGradient id="softWhite" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0.4" stopColor={colors.card} />
+          <Stop offset="1" stopColor={colors.page} />
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#softWhite)" />
+    </Svg>
+  )
+}
+
 function RoundAction({ label, icon: Icon, onPress }) {
   return (
     <TouchableOpacity style={s.mainItem} onPress={onPress} activeOpacity={0.8} accessibilityRole="button">
@@ -384,7 +401,7 @@ const s = StyleSheet.create({
 
   // ── Body ─────────────────────────────────────────────────────────────────────
   sheetRows:    { paddingHorizontal: SIDE },
-  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -PROMO_OVER, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -PROMO_OVER, padding: 16, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.page },
   promoText:    { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   promoTitle:   { fontSize: 18, fontWeight: '700', color: colors.text },
   promoSub:     { fontSize: 13, color: colors.textSoft, marginTop: 4, marginBottom: 12 },
