@@ -381,7 +381,7 @@ const s = StyleSheet.create({
 
   // ── Body ─────────────────────────────────────────────────────────────────────
   sheetRows:    { paddingHorizontal: SIDE },
-  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   promoText:    { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   promoTitle:   { fontSize: 18, fontWeight: '700', color: colors.text },
   promoSub:     { fontSize: 13, color: colors.textSoft, marginTop: 4, marginBottom: 12 },
