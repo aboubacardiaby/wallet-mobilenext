@@ -1,38 +1,48 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import api from '../api/client'
 
-// Debounced transfer quote lookup.
-// Pass null/empty values to clear the quote without an API call.
-export default function useTransferQuote(phone, amount, sendCcy, recvCcy) {
-  const [quote, setQuote] = useState(null)
+// The server's price for a transfer, asked again shortly after something changes.
+// `quote` belongs to this phone number and tells who gets the money. `price` is the same answer, but only
+// while it is for exactly this amount, so an old fee is never shown next to a new amount.
+export default function useTransferQuote(phone, amount, sendCcy, recvCcy, toWallet = true) {
+  const [answer, setAnswer] = useState(null) // { phone, key, data }
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const latest = useRef(0)
+
+  const amt = parseFloat(amount)
+  const key = [phone, amt, sendCcy, recvCcy, toWallet].join('|')
+  const ready = amt > 0 && !!sendCcy && !!recvCcy
 
   const refresh = useCallback(async () => {
-    const amt = parseFloat(amount)
-    if (!phone || !amount || amt <= 0 || !sendCcy || !recvCcy) {
-      setQuote(null)
-      setLoading(false)
-      return
-    }
-
+    const turn = ++latest.current
+    setFailed(false)
+    if (!ready) return setLoading(false)
     setLoading(true)
     try {
-      const { data } = await api.get(
-        `transfer/quote?to_phone=${encodeURIComponent(phone)}&amount=${amount}&send_currency=${sendCcy}&recv_currency=${recvCcy}`
-      )
-      setQuote(data)
+      const { data } = await api.get('transfer/quote', {
+        params: { to_phone: phone || undefined, amount: amt, recv_currency: recvCcy, to_wallet: toWallet },
+      })
+      if (turn === latest.current) setAnswer({ phone, key, data })
     } catch (err) {
+      if (turn === latest.current) setFailed(true)
       console.warn('Quote failed:', err.message)
-      setQuote(null)
     } finally {
-      setLoading(false)
+      if (turn === latest.current) setLoading(false)
     }
-  }, [phone, amount, sendCcy, recvCcy])
+  }, [key, ready])
 
   useEffect(() => {
     const t = setTimeout(refresh, 600)
     return () => clearTimeout(t)
   }, [refresh])
 
-  return { quote, loading, refresh }
+  const price = ready && answer?.key === key ? answer.data : null
+  return {
+    quote: ready && phone && answer?.phone === phone ? answer.data : null,
+    price,
+    loading,
+    failed: failed && !price,
+    refresh,
+  }
 }

@@ -61,10 +61,6 @@ const DELIVERY_OPTIONS = [
   { id: 'cash',          label: 'Cash Pickup',    icon: Building2,  needsAccount: false },
 ]
 
-// Hard-coded fee rate remains until Phase 3 (backend-driven quote)
-
-const FEE_RATE = 0.015
-
 // Backend endpoint for sending the receipt email. Set in .env / EAS if different.
 const RECEIPT_EMAIL_ENDPOINT = process.env.EXPO_PUBLIC_RECEIPT_EMAIL_ENDPOINT || 'email/send'
 
@@ -113,8 +109,6 @@ export default function SendMoneyScreen() {
   const [amount, setAmount]                 = useState('')
   const [recipientName, setRecipientName]   = useState('')
   const [destCountry, setDestCountry]       = useState(DEST_COUNTRIES[16])
-  const [liveRate, setLiveRate]             = useState(null)
-  const [rateLoading, setRateLoading]       = useState(false)
   const [loading, setLoading]               = useState(false)
   const [confirming, setConfirming]         = useState(false)
   const [showConfirm, setShowConfirm]       = useState(false)
@@ -136,14 +130,13 @@ export default function SendMoneyScreen() {
     : toPhone.startsWith(destCountry.dial) ? phoneError(localPart(toPhone, destCountry), { ...destCountry, code: destCode })
       : toPhone.trim().length > 5 ? '' : 'This number is not complete'
   const phoneOk      = !phoneProblem
-  const { quote, loading: quoteLoading, refresh: fetchQuote } = useTransferQuote(phoneOk ? toPhone : '', amount, senderCcy, destCcy)
+  const { quote, price, loading: quoteLoading, failed: priceFailed, refresh: fetchQuote } = useTransferQuote(
+    phoneOk ? toPhone : '', amount, senderCcy, destCcy, delivery === 'wallet',
+  )
   const sendAmt      = parseFloat(amount) || 0
-  const fee          = parseFloat((sendAmt * FEE_RATE).toFixed(2))
-  const netAmt       = parseFloat((sendAmt - fee).toFixed(2))
-  const effectiveRate = (quote?.recipient_found ? quote.exchange_rate : liveRate) ?? liveRate
-  const receivedAmt  = effectiveRate && netAmt > 0
-    ? parseFloat((netAmt * effectiveRate).toFixed(2))
-    : null
+  // Fee, rate and what they get all come from the server, which charges by the same rules.
+  const receivedAmt   = price?.received_amount ?? null
+  const receivedCcy   = price?.recv_currency || destCcy // their own wallet may be in another currency
 
   const autoConfirmTriggered = useRef(false)
 
@@ -171,20 +164,10 @@ export default function SendMoneyScreen() {
   useEffect(() => {
     if (!route.params?.autoConfirm) return
     if (autoConfirmTriggered.current) return
-    if (!wallet || !toPhone || parseFloat(amount) <= 0) return
+    if (!wallet || !toPhone || !price) return
     autoConfirmTriggered.current = true
     handleContinue()
-  }, [route.params?.autoConfirm, wallet, toPhone, amount])
-
-  useEffect(() => {
-    if (!senderCcy || !destCcy) return
-    if (senderCcy === destCcy) { setLiveRate(1.0); return }
-    setRateLoading(true)
-    api.get(`exchange/convert?from=${senderCcy}&to=${destCcy}&amount=1`)
-      .then(({ data }) => setLiveRate(data.rate))
-      .catch(() => setLiveRate(null))
-      .finally(() => setRateLoading(false))
-  }, [senderCcy, destCcy])
+  }, [route.params?.autoConfirm, wallet, toPhone, price])
 
   // Keep the selected mobile wallet provider in sync with the destination country
   useEffect(() => {
@@ -193,11 +176,6 @@ export default function SendMoneyScreen() {
     const selected = providers.find(p => p.id === mobileWalletProvider)
     if (!selected && providers.length) setMobileWalletProvider(providers[0].id)
   }, [destCountry, delivery, mobileWalletProvider])
-
-  // Quote may also carry a known exchange rate
-  useEffect(() => {
-    if (quote?.recipient_found && quote?.exchange_rate) setLiveRate(quote.exchange_rate)
-  }, [quote])
 
   // Refresh the wallet and recipients when the screen is focused
   useFocusEffect(useCallback(() => {
@@ -296,6 +274,12 @@ export default function SendMoneyScreen() {
     if (delivery === 'mobile_wallet' && !mobileWalletProvider) {
       Haptics.error()
       return Toast.show({ type: 'error', text1: 'Select a mobile wallet provider' })
+    }
+    if (!price) {
+      // Nobody confirms a transfer without seeing what it costs.
+      Haptics.error()
+      fetchQuote()
+      return Toast.show({ type: 'info', text1: 'Checking the fee', text2: 'Tap Continue again in a moment.' })
     }
     Haptics.light()
     refreshWallet()
@@ -484,7 +468,7 @@ export default function SendMoneyScreen() {
 
           <View style={s.card}>
             <Row label="Recipient gets" value={money(result.received_amount, result.recv_currency)} strong first />
-            <Row label="Transfer fee (1.5%)" value={money(result.fee, result.send_currency)} />
+            <Row label="Transfer fee" value={money(result.fee, result.send_currency)} />
             {converted && (
               <Row label="Exchange rate" value={`1 ${result.send_currency} = ${result.exchange_rate?.toFixed(4)} ${result.recv_currency}`} />
             )}
@@ -561,7 +545,9 @@ export default function SendMoneyScreen() {
   // ── Main screen ───────────────────────────────────────────────────────────────
   const providers = getWalletProvidersForCountry(destCountry.name)
   const canConfirm = pin.length === 4 && !confirming
-  const rateText = `1 ${senderCcy} = ${effectiveRate ? effectiveRate.toFixed(4) : '—'} ${destCcy}`
+  const rateText = `1 ${senderCcy} = ${price ? Number(price.exchange_rate).toFixed(4) : '—'} ${receivedCcy}`
+  const priceText = price ? `Fee ${money(price.fee, senderCcy)} · They get ${money(receivedAmt, receivedCcy)}`
+    : priceFailed ? 'Could not get the fee. Check your internet.' : 'Checking the fee…'
 
   const newPerson = !quoteLoading && phoneOk && quote && !quote.recipient_found
   const status = !phoneOk ? ''
@@ -581,9 +567,7 @@ export default function SendMoneyScreen() {
         amount={amount}
         onChange={setAmount}
         currency={senderCcy}
-        hint={sendAmt > 0
-          ? `Fee ${money(fee, senderCcy)} · They get ${rateLoading ? '…' : receivedAmt != null ? money(receivedAmt, destCcy) : '—'}`
-          : 'Fee 1.5%'}
+        hint={sendAmt > 0 ? priceText : 'You see the fee before you send'}
         balance={wallet ? `Wallet • ${money(wallet.balance, wallet.currency || senderCcy)}` : 'Wallet'}
         who={{
           label: 'Send to',
@@ -665,9 +649,9 @@ export default function SendMoneyScreen() {
               <View style={s.card}>
                 <Row label="To" value={quote?.recipient_name || recipientName.trim() || toPhone} sub={`${toPhone} · ${destCountry.name}`} first />
                 <Row label="Delivery" value={deliveryName(delivery)} sub="Under a minute" />
-                <Row label="Transfer fee" value={money(fee, senderCcy)} />
-                {senderCcy !== destCcy && <Row label="Exchange rate" value={rateText} />}
-                <Row label="They get" value={receivedAmt != null ? money(receivedAmt, destCcy) : '—'} strong />
+                <Row label="Transfer fee" value={money(price?.fee, senderCcy)} />
+                {senderCcy !== receivedCcy && <Row label="Exchange rate" value={rateText} />}
+                <Row label="They get" value={money(receivedAmt, receivedCcy)} strong />
                 <Row label="Total charged" value={money(sendAmt, senderCcy)} strong />
               </View>
 
