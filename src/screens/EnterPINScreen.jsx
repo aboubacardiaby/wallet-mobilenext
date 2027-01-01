@@ -31,7 +31,7 @@ export default function EnterPINScreen() {
       const { data } = await api.post('auth/login', { phone_number, pin })
       await saveSession(data.token, data.user)
       Haptics.success()
-      Toast.show({ type: 'success', text1: 'Welcome back!' })
+      Toast.show({ type: 'success', text1: 'You are signed in', visibilityTime: 2000 })
     } catch (err) {
       Haptics.error()
       const detail = err.response?.data?.detail
