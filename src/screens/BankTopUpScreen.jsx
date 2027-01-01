@@ -1,13 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import {
-  View, Text, TextInput, TouchableOpacity, Linking,
-  StyleSheet, ScrollView, KeyboardAvoidingView, Platform,
-} from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Linking, StyleSheet, Text, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { useStripe } from '@stripe/stripe-react-native'
-import { ArrowLeft, Landmark, CheckCircle2 } from 'lucide-react-native'
+import { AlertCircle, CheckCircle2 } from 'lucide-react-native'
 import api from '../api/client'
 import Spinner from '../components/Spinner'
 import useWalletBalance from '../hooks/useWalletBalance'
@@ -20,6 +16,8 @@ import {
   MANDATE_ACCEPT_LABEL, mandateText, classifyCollectResult, classifyConfirmResult,
   bankSummary, isStripeHostedUrl, formatArrivalDate,
 } from '../utils/bankFlow'
+import { Button, Card, Field, Page, Row, ui } from '../components/ui'
+import { colors } from '../theme/colors'
 
 // Wallet top-up from a US bank account (spec 001-wallet-top-up, T034d).
 //
@@ -36,7 +34,6 @@ import {
 const AMOUNT_RE = /^\d{1,9}(\.\d{1,2})?$/
 const POLL_MS = 3000
 const POLL_MAX = 20
-const BTN = '#16A34A'
 
 const STATUS_COPY = {
   Created:        { label: 'Starting',        hint: 'Setting up your bank transfer…' },
@@ -60,7 +57,6 @@ const apiMessage = (err, fallback) =>
 
 export default function BankTopUpScreen() {
   const navigation = useNavigation()
-  const insets = useSafeAreaInsets()
   const { user } = useAuth()
   const { collectBankAccountForPayment, confirmPayment } = useStripe()
   const { wallet, refresh: refreshWallet } = useWalletBalance()
@@ -261,182 +257,112 @@ export default function BankTopUpScreen() {
   const amountLabel = amountValid ? money(amount, currency) : ''
 
   const TopUpPanel = topUp ? (
-    <View style={s.card}>
-      <View style={s.statusRow}>
-        {inFlight && !stalled
-          ? <Spinner size="sm" color={BTN} />
-          : <CheckCircle2 size={20} color={topUp.status === 'Completed' ? BTN : '#9CA3AF'} />}
-        <Text style={s.statusLabel}>{status.label}</Text>
-      </View>
-      <Text style={s.hint}>{inFlight && stalled ? STALLED_HINT : status.hint}</Text>
-      <View style={s.divider} />
-      <Row label="You pay" value={money(topUp.gross_amount, topUp.currency)} />
-      <Row label="Fee" value={money(topUp.fee_amount, topUp.currency)} />
-      {creditRow
-        ? <Row label={creditRow.label} value={money(topUp.net_amount, topUp.currency)} bold />
-        : null}
-      <Row label="Reference" value={topUp.reference} mono />
-      <TouchableOpacity style={[s.btn, { backgroundColor: BTN }]} onPress={finish}>
-        <Text style={s.btnText}>Done</Text>
-      </TouchableOpacity>
-    </View>
+    <>
+      <Card style={s.panel}>
+        <View style={s.statusRow}>
+          {inFlight && !stalled
+            ? <Spinner size="sm" color={colors.primary} />
+            : topUp.status === 'Completed'
+              ? <CheckCircle2 size={24} color={colors.good} />
+              : <AlertCircle size={24} color={colors.textSoft} />}
+          <Text style={s.statusLabel}>{status.label}</Text>
+        </View>
+        <Text style={ui.body}>{inFlight && stalled ? STALLED_HINT : status.hint}</Text>
+      </Card>
+      <Card style={s.gap}>
+        <Row first label="You pay" value={money(topUp.gross_amount, topUp.currency)} />
+        <Row label="Fee" value={money(topUp.fee_amount, topUp.currency)} />
+        {creditRow
+          ? <Row label={creditRow.label} value={money(topUp.net_amount, topUp.currency)} strong />
+          : null}
+        <Row label="Reference" value={topUp.reference} />
+      </Card>
+      <Button title="Done" onPress={finish} style={s.button} />
+    </>
   ) : null
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={s.container} keyboardShouldPersistTaps="handled">
-        <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn}>
-            <ArrowLeft size={20} color="#374151" />
-          </TouchableOpacity>
-          <Text style={s.title}>Bank transfer</Text>
-          <View style={{ width: 36 }} />
-        </View>
+    <Page title="Bank transfer">
+      {!BANK_FLOW_AVAILABLE ? (
+        <Text style={ui.body}>Bank transfers are not available yet.</Text>
+      ) : step === 'result' ? (
+        TopUpPanel || <View style={s.loading}><Spinner /></View>
+      ) : step === 'verify' ? (
+        <>
+          <Text style={s.statusLabel}>Verify your bank account</Text>
+          <Text style={[ui.body, s.verifyText]}>
+            Stripe will make a small deposit to your account{verifyInfo?.arrivalDate ? `, expected around ${verifyInfo.arrivalDate}` : ' within 1-2 business days'}.
+            Once it arrives, confirm it with the link Stripe emails you, or on Stripe's verification page. Your transfer goes ahead after that.
+          </Text>
+          {verifyInfo?.redirectUrl ? (
+            <Button title="Open verification page" onPress={() => Linking.openURL(verifyInfo.redirectUrl)} style={s.verifyBtn} />
+          ) : null}
+          {TopUpPanel}
+        </>
+      ) : step === 'mandate' ? (
+        <>
+          <Text style={s.statusLabel}>Authorize this transfer</Text>
+          <Card style={s.gap}>
+            <Row first label="From" value={bankSummary(bank)} />
+            <Row label="Amount" value={amountLabel} strong />
+          </Card>
+          <Text style={s.mandate}>{mandateText(BANK_FLOW.businessName)}</Text>
+          <Button title="View terms" kind="text" onPress={() => Linking.openURL(BANK_FLOW.termsUrl)} />
+          <Button title={MANDATE_ACCEPT_LABEL} onPress={agreeAndPay} loading={busy} />
+          {!busy && <Button title="Cancel" kind="text" onPress={abandon} style={s.cancel} />}
+        </>
+      ) : (
+        <>
+          <Field
+            label="Amount"
+            placeholder="25.00"
+            keyboardType="decimal-pad"
+            value={amount}
+            onChangeText={setAmount}
+            editable={!hasSession && !busy}
+            maxLength={12}
+            boxStyle={hasSession && s.locked}
+            right={<Text style={ui.unit}>{currency}</Text>}
+          />
+          <Field
+            label="Account holder name"
+            placeholder="Name on the bank account"
+            value={holder}
+            onChangeText={setHolder}
+            editable={!hasSession && !busy}
+            autoCapitalize="words"
+            maxLength={100}
+            boxStyle={hasSession && s.locked}
+          />
+          <Text style={[ui.hint, s.formHint]}>
+            You will link and verify your bank in Stripe's secure screens. Your bank details are never stored by this app.
+            A bank transfer can take up to 4 business days to arrive.
+          </Text>
 
-        <View style={s.content}>
-          {!BANK_FLOW_AVAILABLE ? (
-            <Text style={s.note}>Bank transfers are not available yet.</Text>
-          ) : step === 'result' ? (
-            TopUpPanel || <View style={{ paddingVertical: 24 }}><Spinner color={BTN} /></View>
-          ) : step === 'verify' ? (
-            <View>
-              <View style={s.card}>
-                <Text style={s.statusLabel}>Verify your bank account</Text>
-                <Text style={[s.hint, { marginTop: 8 }]}>
-                  Stripe will make a small deposit to your account{verifyInfo?.arrivalDate ? `, expected around ${verifyInfo.arrivalDate}` : ' within 1-2 business days'}.
-                  Once it arrives, confirm it with the link Stripe emails you, or on Stripe's verification page. Your transfer goes ahead after that.
-                </Text>
-                {verifyInfo?.redirectUrl ? (
-                  <TouchableOpacity
-                    style={[s.btn, { backgroundColor: BTN }]}
-                    onPress={() => Linking.openURL(verifyInfo.redirectUrl)}
-                  >
-                    <Text style={s.btnText}>Open verification page</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-              <View style={{ height: 16 }} />
-              {TopUpPanel}
-            </View>
-          ) : step === 'mandate' ? (
-            <View style={s.card}>
-              <Text style={s.statusLabel}>Authorize this transfer</Text>
-              <View style={s.bankRow}>
-                <Landmark size={18} color="#374151" />
-                <Text style={s.bankName}>{bankSummary(bank)}</Text>
-              </View>
-              <Row label="Amount" value={amountLabel} bold />
-              <View style={s.divider} />
-              <Text style={s.mandate}>{mandateText(BANK_FLOW.businessName)}</Text>
-              <TouchableOpacity onPress={() => Linking.openURL(BANK_FLOW.termsUrl)}>
-                <Text style={s.link}>View terms</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[s.btn, { backgroundColor: BTN }, busy && s.btnDisabled]}
-                onPress={agreeAndPay}
-                disabled={busy}
-              >
-                {busy ? <Spinner size="sm" color="#fff" /> : <Text style={s.btnText}>{MANDATE_ACCEPT_LABEL}</Text>}
-              </TouchableOpacity>
-              {!busy && (
-                <TouchableOpacity style={s.secondaryBtn} onPress={abandon}>
-                  <Text style={s.secondaryBtnText}>Cancel</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          ) : (
-            <>
-              <Text style={s.label}>Amount ({currency})</Text>
-              <TextInput
-                style={[s.input, hasSession && s.inputLocked]}
-                placeholder="25.00"
-                placeholderTextColor="#9CA3AF"
-                keyboardType="decimal-pad"
-                value={amount}
-                onChangeText={setAmount}
-                editable={!hasSession && !busy}
-                maxLength={12}
-              />
-
-              <Text style={[s.label, { marginTop: 18 }]}>Account holder name</Text>
-              <TextInput
-                style={[s.input, hasSession && s.inputLocked]}
-                placeholder="Name on the bank account"
-                placeholderTextColor="#9CA3AF"
-                value={holder}
-                onChangeText={setHolder}
-                editable={!hasSession && !busy}
-                autoCapitalize="words"
-                maxLength={100}
-              />
-              <Text style={s.note}>
-                You will link and verify your bank in Stripe's secure screens. Your bank details are never stored by this app.
-                A bank transfer can take up to 4 business days to arrive.
-              </Text>
-
-              {showRetryNotice({ hasSession, busy }) && (
-                <Text style={[s.note, { color: '#B45309', marginTop: 14 }]}>
-                  Your bank account was not linked. Try again, or cancel this top-up.
-                </Text>
-              )}
-
-              <TouchableOpacity
-                style={[s.btn, { backgroundColor: BTN }, !canStart && s.btnDisabled]}
-                onPress={start}
-                disabled={!canStart}
-              >
-                {busy
-                  ? <Spinner size="sm" color="#fff" />
-                  : <Text style={s.btnText}>{hasSession ? 'Try again' : 'Link bank account'}</Text>}
-              </TouchableOpacity>
-
-              {hasSession && !busy && (
-                <TouchableOpacity style={s.secondaryBtn} onPress={abandon}>
-                  <Text style={s.secondaryBtnText}>Cancel this top-up</Text>
-                </TouchableOpacity>
-              )}
-            </>
+          {showRetryNotice({ hasSession, busy }) && (
+            <Text style={s.retry}>Your bank account was not linked. Try again, or cancel this top-up.</Text>
           )}
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  )
-}
 
-function Row({ label, value, bold, mono }) {
-  return (
-    <View style={s.row}>
-      <Text style={s.rowLabel}>{label}</Text>
-      <Text style={[s.rowValue, bold && { fontWeight: '800' }, mono && { fontFamily: 'monospace', fontSize: 12 }]}>{value}</Text>
-    </View>
+          <Button title={hasSession ? 'Try again' : 'Link bank account'} onPress={start} disabled={!canStart} loading={busy} />
+          {hasSession && !busy && <Button title="Cancel this top-up" kind="text" onPress={abandon} style={s.cancel} />}
+        </>
+      )}
+    </Page>
   )
 }
 
 const s = StyleSheet.create({
-  container:  { flex: 1, backgroundColor: '#F9FAFB' },
-  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12 },
-  backBtn:    { width: 36, height: 36, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  title:      { fontSize: 18, fontWeight: '700', color: '#111827' },
-  content:    { paddingHorizontal: 20, paddingBottom: 40 },
-  label:      { fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 6 },
-  note:       { fontSize: 12, color: '#6B7280', marginTop: 8, lineHeight: 18 },
-  input:      { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13, fontSize: 15, color: '#111827' },
-  inputLocked:{ backgroundColor: '#F3F4F6', color: '#6B7280' },
-  btn:        { borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 20 },
-  btnDisabled:{ opacity: 0.5 },
-  btnText:    { color: '#fff', fontSize: 16, fontWeight: '700' },
-  secondaryBtn:     { borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 12, borderWidth: 1.5, borderColor: '#E5E7EB' },
-  secondaryBtnText: { color: '#374151', fontSize: 15, fontWeight: '600' },
-  card:       { backgroundColor: '#fff', borderRadius: 18, padding: 18 },
-  statusRow:  { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  statusLabel:{ fontSize: 18, fontWeight: '800', color: '#111827' },
-  hint:       { fontSize: 13, color: '#6B7280', lineHeight: 19, marginBottom: 6 },
-  divider:    { height: 1, backgroundColor: '#F3F4F6', marginVertical: 12 },
-  row:        { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 },
-  rowLabel:   { fontSize: 14, color: '#6B7280' },
-  rowValue:   { fontSize: 14, color: '#111827', fontWeight: '600' },
-  bankRow:    { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F3F4F6', borderRadius: 12, padding: 12, marginVertical: 12 },
-  bankName:   { fontSize: 15, fontWeight: '600', color: '#111827', flex: 1 },
-  mandate:    { fontSize: 13, color: '#374151', lineHeight: 20 },
-  link:       { fontSize: 14, fontWeight: '600', color: BTN, marginTop: 12 },
+  panel:       { paddingVertical: 18, gap: 8 },
+  statusRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  statusLabel: { flexShrink: 1, fontSize: 20, fontWeight: '700', color: colors.text },
+  gap:         { marginTop: 12 },
+  button:      { marginTop: 24 },
+  loading:     { paddingVertical: 24 },
+  verifyText:  { marginTop: 8, marginBottom: 20 },
+  verifyBtn:   { marginBottom: 20 },
+  mandate:     { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 16, marginBottom: 4 },
+  cancel:      { marginTop: 8 },
+  locked:      { backgroundColor: colors.page },
+  formHint:    { marginBottom: 24 },
+  retry:       { fontSize: 14, lineHeight: 20, color: colors.bad, marginBottom: 16 },
 })
