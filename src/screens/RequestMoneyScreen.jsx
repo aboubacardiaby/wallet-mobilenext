@@ -16,7 +16,7 @@ export default function RequestMoneyScreen() {
   const { countries } = useCountries()
   const { recipients } = useRecipients()
   const [picked, setPicked] = useState(null)
-  const country = picked || countries.find(c => c.name === user?.home_country) || countries.find(c => c.code === 'GM') || countries[0]
+  const country = picked || countryOfPhone(user?.phone_number || '', countries) || countries.find(c => c.code === 'GM') || countries[0]
   const [fromPhone, setFromPhone] = useState('')
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
