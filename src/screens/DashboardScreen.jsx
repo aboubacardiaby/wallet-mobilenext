@@ -115,6 +115,7 @@ export default function DashboardScreen() {
   const [barOn, setBarOn] = useState(false)
   const barFull = Math.max(25, balanceY + HEADER_TOP - BAR + 44)
   const barFrom = barFull - 24
+  const fade = (from, to) => scrollY.interpolate({ inputRange: [barFrom, barFull], outputRange: [from, to], extrapolate: 'clamp' })
   const onScroll = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
     useNativeDriver: Platform.OS !== 'web',
     listener: e => setBarOn(e.nativeEvent.contentOffset.y > barFrom + 12),
@@ -187,9 +188,12 @@ export default function DashboardScreen() {
               }
             </View>
 
-            <TouchableOpacity style={s.hideBtn} onPress={toggleBalance} activeOpacity={0.7} accessibilityRole="button" hitSlop={6}>
-              <Text style={s.hideText}>{hideBalance ? 'Show balance' : 'Hide balance'}</Text>
-            </TouchableOpacity>
+            {/* Gone when the small bar is there: that one has its own eye. */}
+            <Animated.View style={{ opacity: fade(1, 0), pointerEvents: barOn ? 'none' : 'auto' }} aria-hidden={barOn}>
+              <TouchableOpacity style={s.hideBtn} onPress={toggleBalance} activeOpacity={0.7} accessibilityRole="button" hitSlop={6}>
+                <Text style={s.hideText}>{hideBalance ? 'Show balance' : 'Hide balance'}</Text>
+              </TouchableOpacity>
+            </Animated.View>
 
             <View style={s.mainActions}>
               {MAIN_ACTIONS.map(({ label, icon, screen }) => (
@@ -305,7 +309,7 @@ export default function DashboardScreen() {
       </Animated.ScrollView>
 
       <Animated.View
-        style={[s.bar, { height: insets.top + BAR, paddingTop: insets.top, pointerEvents: barOn ? 'auto' : 'none', opacity: scrollY.interpolate({ inputRange: [barFrom, barFull], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
+        style={[s.bar, { height: insets.top + BAR, paddingTop: insets.top, pointerEvents: barOn ? 'auto' : 'none', opacity: fade(0, 1) }]}
         aria-hidden={!barOn}
       >
         <PurpleGlow />
