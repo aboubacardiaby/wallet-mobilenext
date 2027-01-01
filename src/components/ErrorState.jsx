@@ -11,7 +11,7 @@ export default function ErrorState({ title, sub, onRetry }) {
       <Text style={s.title}>{title || 'Something went wrong'}</Text>
       <Text style={s.sub}>{sub || 'Could not load the data. Try again.'}</Text>
       {onRetry && (
-        <TouchableOpacity style={s.btn} onPress={onRetry} activeOpacity={0.85}>
+        <TouchableOpacity style={s.btn} onPress={onRetry} activeOpacity={0.85} accessibilityRole="button">
           <RefreshCw size={16} color="#fff" />
           <Text style={s.btnText}>Try again</Text>
         </TouchableOpacity>

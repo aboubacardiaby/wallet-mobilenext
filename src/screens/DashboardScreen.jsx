@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  ScrollView, RefreshControl, Alert, Modal, Pressable,
+  ScrollView, RefreshControl, Modal, Pressable,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
@@ -20,6 +20,7 @@ import { TopUpArt } from '../components/WelcomeArt'
 import { MenuRow, SheetHeader } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
 import useRates from '../hooks/useRates'
+import { openHelp } from '../utils/help'
 import { formatRate, rateBetween } from '../utils/rates'
 import { colors } from '../theme/colors'
 
@@ -112,7 +113,7 @@ export default function DashboardScreen() {
   const open = (screen) => { setMoreOpen(false); navigation.navigate(screen) }
   const showHelp = () => {
     setMoreOpen(false)
-    Alert.alert('Help & Support', 'Our help center and FAQs are coming soon. For urgent issues, contact your support team.')
+    openHelp()
   }
 
   const pendingTxs = txs.filter(t => PENDING_STATUS.has(t.status))
@@ -265,7 +266,7 @@ export default function DashboardScreen() {
 
       <Modal visible={moreOpen} transparent animationType="slide" onRequestClose={() => setMoreOpen(false)}>
         <View style={s.overlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setMoreOpen(false)} accessibilityLabel="Close" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setMoreOpen(false)} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
             <SheetHeader title="More" onClose={() => setMoreOpen(false)} />
             <View style={s.sheetRows}>
@@ -356,7 +357,7 @@ const s = StyleSheet.create({
   sheetRows:    { paddingHorizontal: 20 },
   promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   promoText:    { flex: 1, minWidth: 0, alignItems: 'flex-start' },
-  promoTitle:   { fontSize: 17, fontWeight: '700', color: colors.text },
+  promoTitle:   { fontSize: 18, fontWeight: '700', color: colors.text },
   promoSub:     { fontSize: 13, color: colors.textSoft, marginTop: 4, marginBottom: 12 },
   promoBtn:     { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 14, paddingRight: 20, borderRadius: 22, backgroundColor: colors.primary },
   promoBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDark },
@@ -366,9 +367,9 @@ const s = StyleSheet.create({
 
   section:           { marginTop: 28 },
   sectionHeader:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
-  sectionTitle:      { fontSize: 17, fontWeight: '700', color: colors.text },
+  sectionTitle:      { fontSize: 18, fontWeight: '700', color: colors.text },
   sectionTitleAlone: { marginBottom: 10 },
-  sectionNote:       { fontSize: 12, color: colors.textSoft },
+  sectionNote:       { fontSize: 13, color: colors.textSoft },
   seeAll:            { fontSize: 14, fontWeight: '600', color: colors.primary },
 
   card:    { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16 },
@@ -379,7 +380,7 @@ const s = StyleSheet.create({
 
   rates:     { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 14 },
   rate:      { gap: 4 },
-  rateCode:  { fontSize: 12, color: colors.textSoft },
-  rateUnit:  { fontSize: 12, fontWeight: '400' },
+  rateCode:  { fontSize: 13, color: colors.textSoft },
+  rateUnit:  { fontSize: 13, fontWeight: '400' },
   rateValue: { fontSize: 15, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
 })

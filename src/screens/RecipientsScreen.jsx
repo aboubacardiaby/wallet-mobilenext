@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
-import { Building2, Contact, Pencil, Search, Smartphone, Star, UserPlus, Users, Wallet } from 'lucide-react-native'
+import { Building2, Pencil, Search, Smartphone, Star, UserPlus, Users, Wallet } from 'lucide-react-native'
 import Toast from 'react-native-toast-message'
 import api from '../api/client'
 import EmptyState from '../components/EmptyState'
@@ -150,13 +150,6 @@ export default function RecipientsScreen() {
     })
   }
 
-  const importContacts = () => {
-    Alert.alert(
-      'Import from Contacts',
-      'Contact import needs device permission and is not enabled in this build. Add recipients manually for now.'
-    )
-  }
-
   const confirmDelivery = (deliveryId) => {
     const r = pickedRecipient
     setPickedRecipient(null)
@@ -220,7 +213,6 @@ export default function RecipientsScreen() {
             <>
               <Card>
                 <MenuRow first icon={UserPlus} title="Add a new recipient" onPress={() => navigation.navigate('AddRecipient', {})} />
-                <MenuRow icon={Contact} title="Import from contacts" sub="Coming soon" onPress={importContacts} />
               </Card>
               <Field
                 placeholder="Search name or number"
@@ -253,7 +245,7 @@ export default function RecipientsScreen() {
       {/* ── How should they get the money ── */}
       <Modal visible={!!pc} animationType="slide" transparent onRequestClose={() => setPickedRecipient(null)}>
         <View style={ui.overlay}>
-          <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={() => setPickedRecipient(null)} accessibilityLabel="Close" />
+          <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={() => setPickedRecipient(null)} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={[ui.sheet, { paddingBottom: insets.bottom + 20 }]}>
             <SheetHeader title={pc ? `Send to ${pc.name}` : ''} onClose={() => setPickedRecipient(null)} />
             <View style={s.sheetBody}>
@@ -271,7 +263,7 @@ export default function RecipientsScreen() {
       {/* ── Edit or delete ── */}
       <Modal visible={!!editingRecipient} animationType="slide" transparent onRequestClose={closeEdit}>
         <KeyboardAvoidingView style={ui.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={closeEdit} accessibilityLabel="Close" />
+          <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={closeEdit} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={[ui.sheet, { paddingBottom: insets.bottom + 20 }]}>
             <SheetHeader title="Edit recipient" onClose={closeEdit} />
             <View style={s.sheetBody}>

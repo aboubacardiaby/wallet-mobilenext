@@ -290,7 +290,7 @@ function PhotoUploader({ label, value, onChange, hint }) {
 
       <Modal visible={showSheet} animationType="slide" transparent onRequestClose={closeSheet}>
         <View style={ui.overlay}>
-          <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={closeSheet} accessibilityLabel="Close" />
+          <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={closeSheet} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={[ui.sheet, { paddingBottom: insets.bottom + 20 }]}>
             <SheetHeader title={label} onClose={closeSheet} />
             <Card style={s.sheetCard}>

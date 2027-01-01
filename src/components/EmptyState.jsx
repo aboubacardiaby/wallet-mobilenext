@@ -12,7 +12,7 @@ export default function EmptyState({ icon: Icon, title, sub, cta, onCta }) {
       <Text style={s.title}>{title}</Text>
       <Text style={s.sub}>{sub}</Text>
       {cta && onCta && (
-        <TouchableOpacity style={s.cta} onPress={onCta} activeOpacity={0.85}>
+        <TouchableOpacity style={s.cta} onPress={onCta} activeOpacity={0.85} accessibilityRole="button">
           <Text style={s.ctaText}>{cta}</Text>
         </TouchableOpacity>
       )}

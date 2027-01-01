@@ -66,7 +66,7 @@ export default function PickerModal({
               keyExtractor={o => o[keyField]}
               keyboardShouldPersistTaps="handled"
               renderItem={({ item: o }) => (
-                <TouchableOpacity style={pm.option} onPress={() => select(o)} activeOpacity={0.7}>
+                <TouchableOpacity style={pm.option} onPress={() => select(o)} activeOpacity={0.7} accessibilityRole="button" accessibilityState={{ selected: o[labelField] === value }}>
                   {renderLeading && renderLeading(o)}
                   <View style={ui.flex}>
                     <Text style={pm.optionText}>{o[labelField]}</Text>
@@ -86,12 +86,12 @@ export default function PickerModal({
 
 const pm = StyleSheet.create({
   trigger:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 50, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: 16, paddingHorizontal: 12 },
-  triggerText: { fontSize: 16, fontWeight: '500', color: colors.text, flexShrink: 1 },
+  triggerText: { fontSize: 16, fontWeight: '600', color: colors.text, flexShrink: 1 },
   placeholder: { flex: 1, fontSize: 16, color: colors.textSoft },
   modal:       { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.card },
   column:      { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
   search:      { marginHorizontal: 20, marginTop: 4, marginBottom: 8 },
   option:      { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, marginHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
-  optionText:  { fontSize: 16, fontWeight: '500', color: colors.text },
+  optionText:  { fontSize: 16, fontWeight: '600', color: colors.text },
   empty:       { textAlign: 'center', fontSize: 15, color: colors.textSoft, marginTop: 40 },
 })

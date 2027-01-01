@@ -25,12 +25,12 @@ export default function TransactionItem({ tx, userId, onPress }) {
   const done = tx.status === 'completed'
 
   return (
-    <TouchableOpacity style={s.row} onPress={onPress} activeOpacity={onPress ? 0.7 : 1}>
+    <TouchableOpacity style={s.row} onPress={onPress} disabled={!onPress} activeOpacity={0.7} accessibilityRole={onPress ? 'button' : undefined}>
       <View style={s.iconBox}>
         <Icon size={18} color={colors.primary} />
       </View>
       <View style={s.info}>
-        <Text style={s.label}>{cfg.label}</Text>
+        <Text style={s.label} numberOfLines={1}>{cfg.label}</Text>
         <Text style={s.sub} numberOfLines={1}>{counterparty || date}</Text>
       </View>
       <View style={s.right}>
@@ -43,20 +43,20 @@ export default function TransactionItem({ tx, userId, onPress }) {
           : <Text style={[s.status, { color: STATUS_COLOR[tx.status] ?? colors.warn }]}>{tx.status?.replace(/_/g, ' ')}</Text>
         }
       </View>
-      {onPress && <ChevronRight size={14} color={colors.textSoft} style={{ marginLeft: 4 }} />}
+      {onPress && <ChevronRight size={14} color={colors.textSoft} />}
     </TouchableOpacity>
   )
 }
 
 const s = StyleSheet.create({
-  row:      { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 12 },
+  row:      { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 10 },
   iconBox:  { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   info:     { flex: 1, minWidth: 0 },
   label:    { fontSize: 15, fontWeight: '600', color: colors.text },
-  sub:      { fontSize: 12, color: colors.textSoft, marginTop: 3 },
+  sub:      { fontSize: 13, color: colors.textSoft, marginTop: 3 },
   right:    { alignItems: 'flex-end' },
   amount:   { fontSize: 15, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
   amountIn: { color: colors.good },
-  currency: { fontSize: 12, fontWeight: '400' },
-  status:   { fontSize: 12, fontWeight: '600', marginTop: 3, textTransform: 'capitalize' },
+  currency: { fontSize: 13, fontWeight: '400' },
+  status:   { fontSize: 13, fontWeight: '600', marginTop: 3, textTransform: 'capitalize' },
 })

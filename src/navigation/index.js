@@ -37,7 +37,6 @@ import RecipientsScreen   from '../screens/RecipientsScreen'
 import AddRecipientScreen from '../screens/AddRecipientScreen'
 import KYCScreen          from '../screens/KYCScreen'
 import PaymentMethodsScreen from '../screens/PaymentMethodsScreen'
-import DeviceManagerScreen  from '../screens/DeviceManagerScreen'
 
 const Stack = createNativeStackNavigator()
 const Tab   = createBottomTabNavigator()
@@ -61,7 +60,7 @@ function MainTabs({ navigation }) {
           height: bottom + 62,
         },
         tabBarLabelPosition: 'below-icon',
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
       }}
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen}
@@ -121,7 +120,6 @@ export default function RootNavigator() {
             <Stack.Screen name="AddRecipient"   component={AddRecipientScreen} />
             <Stack.Screen name="KYC"            component={KYCScreen} />
             <Stack.Screen name="PaymentMethods" component={PaymentMethodsScreen} />
-            <Stack.Screen name="DeviceManager"  component={DeviceManagerScreen} />
           </>
         )}
       </Stack.Navigator>

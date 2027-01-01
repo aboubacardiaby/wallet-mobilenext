@@ -13,6 +13,8 @@ import PurpleGlow from './PurpleGlow'
 import { colors } from '../theme/colors'
 
 // Each field draws its own focus border, so the browser's black box is not needed.
+// Phones break a long email or reference by themselves; a browser has to be told.
+export const breakLong = Platform.OS === 'web' ? { maxWidth: '100%', overflowWrap: 'anywhere' } : null
 export const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 
 // Browsers paint a blue patch behind saved details they fill in. This delays that colour forever.
@@ -277,7 +279,7 @@ export const ui = StyleSheet.create({
   topBar:      { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   topSide:     { flexGrow: 1, flexBasis: 0, minWidth: 44, alignItems: 'flex-start' },
   topRight:    { alignItems: 'flex-end' },
-  headerTitle: { flexShrink: 1, fontSize: 17, fontWeight: '700', textAlign: 'center', color: colors.onDark },
+  headerTitle: { flexShrink: 1, fontSize: 18, fontWeight: '700', textAlign: 'center', color: colors.onDark },
   headerGap:   { width: 44 },
   backBtn:     { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
 
@@ -296,7 +298,7 @@ export const ui = StyleSheet.create({
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
   section:      { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 28, marginBottom: 10 },
   sectionFirst: { marginTop: 0 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
   hint:         { fontSize: 13, lineHeight: 18, color: colors.textSoft },
   body:         { fontSize: 15, lineHeight: 22, color: colors.textSoft },
   link:         { fontSize: 14, fontWeight: '600', color: colors.primary },
@@ -304,10 +306,10 @@ export const ui = StyleSheet.create({
 
   row:       { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, paddingVertical: 12 },
   rowLabel:  { fontSize: 14, lineHeight: 20, color: colors.textSoft },
-  rowRight:  { flex: 1, alignItems: 'flex-end' },
-  rowValue:  { fontSize: 14, lineHeight: 20, fontWeight: '500', color: colors.text, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  rowRight:  { flex: 1, minWidth: 0, alignItems: 'flex-end' },
+  rowValue:  { fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.text, textAlign: 'right', fontVariant: ['tabular-nums'], ...breakLong },
   rowStrong: { fontSize: 16, fontWeight: '700' },
-  rowSub:    { fontSize: 12, color: colors.textSoft, marginTop: 2, textAlign: 'right' },
+  rowSub:    { fontSize: 13, color: colors.textSoft, marginTop: 2, textAlign: 'right' },
 
   menuRow:        { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 },
   menuIcon:       { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
@@ -342,9 +344,9 @@ export const ui = StyleSheet.create({
   segmentText:       { fontSize: 14, fontWeight: '600', color: colors.textSoft },
   segmentTextActive: { color: colors.primary },
 
-  chip:           { minHeight: 40, maxWidth: 220, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  chip:           { minHeight: 44, maxWidth: 220, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   chipActive:     { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  chipText:       { fontSize: 14, fontWeight: '500', color: colors.text },
+  chipText:       { fontSize: 14, fontWeight: '600', color: colors.text },
   chipTextActive: { color: colors.primary },
 
   overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.55)' },

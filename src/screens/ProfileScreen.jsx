@@ -1,13 +1,20 @@
 import { useState, useEffect } from 'react'
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
-import { Clock, CreditCard, HelpCircle, LogOut, Pencil, ShieldAlert, ShieldCheck, Smartphone, Users } from 'lucide-react-native'
+import { Clock, CreditCard, HelpCircle, LogOut, Pencil, QrCode, ShieldAlert, ShieldCheck, Users } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import { Button, Card, Field, Header, MenuRow, Row, ui } from '../components/ui'
+import Avatar from '../components/Avatar'
+import { Button, Card, Field, Header, MenuRow, Row, SectionTitle, SheetHeader, ui } from '../components/ui'
+import useHomeCurrency from '../hooks/useHomeCurrency'
+import { openHelp } from '../utils/help'
+import { countryOfPhone } from '../utils/phone'
+import COUNTRIES from '../data/countries'
+import { CURRENCY_NAMES } from '../data/currencyNames'
 import { colors } from '../theme/colors'
+import { expo } from '../../app.json'
 
 const KYC_CONFIG = {
   verified:     { Icon: ShieldCheck, label: 'Verified',      color: colors.good },
@@ -21,39 +28,10 @@ export default function ProfileScreen() {
   const navigation = useNavigation()
   const insets = useSafeAreaInsets()
   const { user, logout, refreshProfile } = useAuth()
+  const currency = useHomeCurrency()
+  const [editing, setEditing] = useState(false)
 
-  const [profile, setProfile]   = useState(user)
-  const [loading, setLoading]   = useState(false)
-  const [editMode, setEditMode] = useState(false)
-  const [fullName, setFullName] = useState(user?.full_name || '')
-  const [email, setEmail]       = useState(user?.email || '')
-
-  useEffect(() => {
-    refreshProfile().then(p => {
-      if (p) { setProfile(p); setFullName(p.full_name || ''); setEmail(p.email || '') }
-    })
-  }, [])
-
-  const save = async () => {
-    if (!fullName.trim()) return Toast.show({ type: 'error', text1: 'Enter your full name' })
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return Toast.show({ type: 'error', text1: 'Enter a valid email' })
-    }
-    setLoading(true)
-    try {
-      await api.put('user/profile', { full_name: fullName, email })
-      Toast.show({ type: 'success', text1: 'Profile updated!' })
-      const p = await refreshProfile()
-      if (p) setProfile(p)
-      setEditMode(false)
-    } catch (err) {
-      if (err.response?.status !== 401) {
-        Toast.show({ type: 'error', text1: 'Update failed' })
-      }
-    } finally {
-      setLoading(false)
-    }
-  }
+  useEffect(() => { refreshProfile() }, [refreshProfile])
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -62,107 +40,145 @@ export default function ProfileScreen() {
     ])
   }
 
-  const kycKey = profile?.kyc_status || 'pending'
-  const kyc    = KYC_CONFIG[kycKey] || KYC_CONFIG.pending
+  const kyc = KYC_CONFIG[user?.kyc_status] || KYC_CONFIG.pending
   const KycIcon = kyc.Icon
-
-  const initials = profile?.full_name
-    ? profile.full_name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
-    : (profile?.email?.[0] || 'U').toUpperCase()
+  const country = user?.country || countryOfPhone(user?.phone_number || '', COUNTRIES)?.name
 
   return (
     <View style={ui.page}>
-      <Header title="Profile" back={false} />
-      <ScrollView
-        contentContainerStyle={[ui.column, { paddingTop: 20, paddingBottom: insets.bottom + 32 }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Card style={s.identity}>
-          <View style={s.avatar}><Text style={s.avatarText}>{initials}</Text></View>
-          <View style={ui.flex}>
-            <Text style={s.name} numberOfLines={2}>{profile?.full_name || 'Set your name'}</Text>
-            <View style={s.kycLine}>
-              <KycIcon size={16} color={kyc.color} />
-              <Text style={[s.kycText, { color: kyc.color }]}>{kyc.label}</Text>
-            </View>
-          </View>
-        </Card>
-
-        {kyc.title && (
-          <Card style={s.kycCard}>
-            <Text style={s.kycTitle}>{kyc.title}</Text>
-            <Text style={ui.body}>{kyc.sub}</Text>
-            {kyc.cta && <Button title={kyc.cta} onPress={() => navigation.navigate('KYC')} style={s.kycBtn} />}
-          </Card>
-        )}
-
-        <View style={s.sectionRow}>
-          <Text style={ui.sectionTitle}>Personal info</Text>
-          {!editMode && (
-            <TouchableOpacity style={s.edit} onPress={() => setEditMode(true)} activeOpacity={0.7} accessibilityRole="button">
-              <Pencil size={15} color={colors.primary} />
-              <Text style={ui.link}>Edit</Text>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} showsVerticalScrollIndicator={false}>
+        <Header
+          title="Profile"
+          back={false}
+          right={(
+            <TouchableOpacity style={ui.backBtn} onPress={() => setEditing(true)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Edit profile">
+              <Pencil size={20} color={colors.onDark} />
             </TouchableOpacity>
           )}
-        </View>
-        {editMode ? (
-          <Card style={s.form}>
-            <Field label="Full name" value={fullName} onChangeText={setFullName} />
-            <Field
-              label="Email"
-              placeholder="you@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              value={email}
-              onChangeText={setEmail}
-            />
-            <Button title="Save" onPress={save} loading={loading} />
-            <Button title="Cancel" kind="text" onPress={() => setEditMode(false)} />
-          </Card>
-        ) : (
-          <Card>
-            <Row first label="Phone" value={profile?.phone_number || '—'} />
-            <Row label="Email" value={profile?.email || '—'} />
-          </Card>
-        )}
+        >
+          <View style={s.person}>
+            <Avatar size={76} onDark />
+            <Text style={s.name} numberOfLines={2}>{user?.full_name || 'Add your name'}</Text>
+            <Text style={s.phone}>{user?.phone_number}</Text>
+            <View style={s.badge}>
+              <KycIcon size={16} color={colors.onDark} />
+              <Text style={s.badgeText}>{kyc.label}</Text>
+            </View>
+          </View>
+        </Header>
 
-        <Text style={[ui.sectionTitle, s.section]}>Settings</Text>
-        <Card>
-          <MenuRow first icon={ShieldCheck} title="Identity verification" sub={kyc.label} subColor={kyc.color} onPress={() => navigation.navigate('KYC')} />
-          <MenuRow icon={Users} title="Recipients" sub="People you send money to" onPress={() => navigation.navigate('Recipients')} />
-          {profile?.user_type === 'sender' && (
-            <MenuRow icon={CreditCard} title="Payment methods" sub="Cards, bank and wallets" onPress={() => navigation.navigate('PaymentMethods')} />
+        <View style={[ui.column, s.content]}>
+          {kyc.title && (
+            <Card style={s.kycCard}>
+              <Text style={s.kycTitle}>{kyc.title}</Text>
+              <Text style={ui.body}>{kyc.sub}</Text>
+              {kyc.cta && <Button title={kyc.cta} onPress={() => navigation.navigate('KYC')} style={s.kycBtn} />}
+            </Card>
           )}
-          <MenuRow icon={Smartphone} title="Devices" sub="Phones and computers you trust" onPress={() => navigation.navigate('DeviceManager')} />
-          <MenuRow
-            icon={HelpCircle}
-            title="Help and support"
-            onPress={() => Alert.alert('Help & Support', 'Our help center and FAQs are coming soon. For urgent issues, contact your support team.')}
-          />
-        </Card>
 
-        <Card style={s.signOut}>
-          <MenuRow first danger icon={LogOut} title="Sign out" onPress={handleLogout} />
-        </Card>
+          <SectionTitle first>Your account</SectionTitle>
+          <Card>
+            <Row first label="Email" value={user?.email || 'Not added yet'} color={user?.email ? undefined : colors.textSoft} />
+            <Row label="Country" value={country} />
+            <Row label="Currency" value={[CURRENCY_NAMES[currency], currency].filter(Boolean).join(' · ')} />
+          </Card>
+
+          <SectionTitle>Money</SectionTitle>
+          <Card>
+            <MenuRow first icon={QrCode} title="My QR" sub="Let others scan to pay you" onPress={() => navigation.navigate('QR', { tab: 'receive' })} />
+            <MenuRow icon={Users} title="Recipients" sub="People you send money to" onPress={() => navigation.navigate('Recipients')} />
+            {user?.user_type === 'sender' && (
+              <MenuRow icon={CreditCard} title="Payment methods" sub="Cards, bank and wallets" onPress={() => navigation.navigate('PaymentMethods')} />
+            )}
+          </Card>
+
+          <SectionTitle>Security and help</SectionTitle>
+          <Card>
+            <MenuRow first icon={ShieldCheck} title="Identity verification" sub={kyc.label} subColor={kyc.color} onPress={() => navigation.navigate('KYC')} />
+            <MenuRow icon={HelpCircle} title="Help and support" sub="Write to our team" onPress={openHelp} />
+          </Card>
+
+          <Button title="Sign out" kind="danger" icon={LogOut} onPress={handleLogout} style={s.signOut} />
+          <Text style={[ui.hint, s.version]}>Kalipeh Wallet {expo.version}</Text>
+        </View>
       </ScrollView>
+
+      <Modal visible={editing} transparent animationType="slide" onRequestClose={() => setEditing(false)}>
+        <EditSheet user={user} onClose={() => setEditing(false)} refreshProfile={refreshProfile} />
+      </Modal>
     </View>
   )
 }
 
+// It opens with the saved details each time, so closing it throws away what was typed.
+function EditSheet({ user, onClose, refreshProfile }) {
+  const insets = useSafeAreaInsets()
+  const [fullName, setFullName] = useState(user?.full_name || '')
+  const [email, setEmail] = useState(user?.email || '')
+  const [errors, setErrors] = useState({})
+  const [loading, setLoading] = useState(false)
+
+  const save = async () => {
+    const mail = email.trim()
+    const found = {
+      name: fullName.trim() ? '' : 'Enter your full name',
+      email: !mail || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) ? '' : 'This email is not complete',
+    }
+    setErrors(found)
+    if (found.name || found.email) return
+    setLoading(true)
+    try {
+      await api.put('user/profile', { full_name: fullName.trim(), email: mail })
+      await refreshProfile()
+      onClose()
+      Toast.show({ type: 'success', text1: 'Profile saved' })
+    } catch (err) {
+      const detail = err.response?.data?.detail
+      setErrors({ save: !err.response ? 'Could not connect. Check your internet and try again.' : typeof detail === 'string' ? detail : 'Could not save. Try again.' })
+      setLoading(false)
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView style={ui.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+      <View style={[ui.sheet, { paddingBottom: insets.bottom + 20 }]}>
+        <SheetHeader title="Edit profile" onClose={onClose} />
+        <ScrollView style={ui.sheetScroll} contentContainerStyle={s.form} keyboardShouldPersistTaps="handled">
+          <Field label="Full name" value={fullName} onChangeText={setFullName} error={errors.name} autoCapitalize="words" autoComplete="name" />
+          <Field
+            label="Email"
+            placeholder="you@example.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            value={email}
+            onChangeText={setEmail}
+            error={errors.email}
+          />
+          <Field label="Phone number" value={user?.phone_number || ''} editable={false} hint="You sign in with this number, so it cannot be changed here." boxStyle={s.locked} />
+          {errors.save ? <Text style={s.saveError} accessibilityLiveRegion="polite">{errors.save}</Text> : null}
+          <Button title="Save" onPress={save} loading={loading} />
+        </ScrollView>
+      </View>
+    </KeyboardAvoidingView>
+  )
+}
+
 const s = StyleSheet.create({
-  identity:   { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16 },
-  avatar:     { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 20, fontWeight: '700', color: colors.onDark },
-  name:       { fontSize: 18, lineHeight: 24, fontWeight: '700', color: colors.text },
-  kycLine:    { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  kycText:    { fontSize: 14, fontWeight: '600' },
-  kycCard:    { marginTop: 12, paddingVertical: 16 },
-  kycTitle:   { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 4 },
-  kycBtn:     { marginTop: 14 },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginTop: 16 },
-  edit:       { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 4 },
-  form:       { paddingTop: 16 },
-  section:    { marginTop: 28, marginBottom: 10 },
-  signOut:    { marginTop: 20 },
+  person:    { alignItems: 'center', paddingTop: 12, paddingBottom: 4 },
+  name:      { marginTop: 12, fontSize: 22, lineHeight: 28, fontWeight: '700', color: colors.onDark, textAlign: 'center' },
+  phone:     { marginTop: 2, fontSize: 15, lineHeight: 20, color: colors.onDarkSoft, fontVariant: ['tabular-nums'] },
+  badge:     { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, marginTop: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)' },
+  badgeText: { fontSize: 14, fontWeight: '600', color: colors.onDark },
+  content:   { paddingTop: 20 },
+  kycCard:   { marginBottom: 28, paddingVertical: 16 },
+  kycTitle:  { marginBottom: 4, fontSize: 16, fontWeight: '700', color: colors.text },
+  kycBtn:    { marginTop: 14 },
+  signOut:   { marginTop: 28 },
+  version:   { marginTop: 16, textAlign: 'center' },
+  form:      { paddingTop: 8 },
+  locked:    { backgroundColor: colors.primarySoft },
+  saveError: { marginBottom: 12, fontSize: 14, lineHeight: 20, color: colors.bad },
 })

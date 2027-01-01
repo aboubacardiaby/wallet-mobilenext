@@ -90,6 +90,7 @@ export default function AmountPage({
             onChangeText={v => setPhone(v)}
             onFocus={() => setActive('phone')}
             active={active === 'phone'}
+            placeholder="Number"
             right={who.right}
           />
           {who.people.length > 0 && (

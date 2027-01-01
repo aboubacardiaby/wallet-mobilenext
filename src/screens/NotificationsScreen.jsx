@@ -78,8 +78,8 @@ const s = StyleSheet.create({
   icon:       { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   titleRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   title:      { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.text },
-  titleRead:  { fontWeight: '500' },
+  titleRead:  { fontWeight: '400' },
   dot:        { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: colors.primary },
   message:    { fontSize: 14, lineHeight: 20, color: colors.textSoft, marginTop: 4 },
-  date:       { fontSize: 12, color: colors.textSoft, marginTop: 8 },
+  date:       { fontSize: 13, color: colors.textSoft, marginTop: 8 },
 })

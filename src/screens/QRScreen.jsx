@@ -144,7 +144,7 @@ export default function QRScreen() {
 
       <Modal visible={!!sheet} transparent animationType="slide" onRequestClose={closeSheet}>
         <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={closeSheet} accessibilityLabel="Close" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeSheet} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
             <SheetHeader
               title={{ amount: 'Set amount', text: 'Type the code', found: 'Pay to', wrong: 'Code not found' }[sheet] || ''}

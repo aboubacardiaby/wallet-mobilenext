@@ -23,8 +23,9 @@ import ScanTab from '../components/ScanTab'
 import AmountPage, { Chips } from '../components/AmountPage'
 import { pad } from '../components/PadPage'
 import COUNTRIES from '../data/countries'
+import { SUPPORT_EMAIL } from '../utils/help'
 import { countryOfPhone, localPart, phoneError } from '../utils/phone'
-import { Lip } from '../components/ui'
+import { Lip, breakLong } from '../components/ui'
 import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
 import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
@@ -403,8 +404,6 @@ export default function SendMoneyScreen() {
 
   // "Confirm transfer" — routes to the correct backend endpoint per delivery method
   const confirmTransfer = async () => {
-    console.log('[CONFIRM] selectedPayMethod:', JSON.stringify(selectedPayMethod))
-    console.log('[CONFIRM] paymentChosen:', paymentChosen)
 
     // Check the PIN first, so a card is never charged for a transfer that will be refused.
     setConfirming(true)
@@ -441,17 +440,10 @@ export default function SendMoneyScreen() {
           currency: senderCcy.toLowerCase(),
           description: `Transfer to ${toPhone}`,
         }
-        console.log('[STRIPE PAY] Payload:', JSON.stringify(payload))
-        console.log('[STRIPE PAY] Selected method:', JSON.stringify(selectedPayMethod))
-        const stripeResponse = await api.post('stripe/pay', payload)
-        console.log('[STRIPE PAY] Success:', JSON.stringify(stripeResponse.data))
+        await api.post('stripe/pay', payload)
         // Card payment successful, now execute transfer
-        console.log('[STRIPE PAY] Now calling executeTransfer...')
         await executeTransfer(true) // skip balance check, payment already processed
-        console.log('[STRIPE PAY] executeTransfer completed')
       } catch (err) {
-        console.log('[STRIPE PAY] Error response:', JSON.stringify(err.response?.data))
-        console.log('[STRIPE PAY] Error status:', err.response?.status)
         const detail = err.response?.data?.detail
         let msg
         if (Array.isArray(detail)) {
@@ -757,7 +749,7 @@ export default function SendMoneyScreen() {
             <Text style={s.link}>View all transactions</Text>
           </TouchableOpacity>
 
-          <Text style={s.footer}>Questions? Contact support@kalipay.com</Text>
+          <Text style={s.footer}>Questions? Contact {SUPPORT_EMAIL}</Text>
         </View>
       </ScrollView>
     )
@@ -987,7 +979,7 @@ export default function SendMoneyScreen() {
             {/* ── Payment picker ── */}
             {showPayPicker && (
               <View style={s.pickerOverlay}>
-                <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowPayPicker(false)} accessibilityLabel="Close" />
+                <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowPayPicker(false)} accessibilityRole="button" accessibilityLabel="Close" />
                 <View style={[s.pickerSheet, { paddingBottom: insets.bottom + 12 }]}>
                   <SheetHeader title="Pay with" onClose={() => setShowPayPicker(false)} />
                   <ScrollView style={s.pickerScroll} showsVerticalScrollIndicator={false}>
@@ -1036,7 +1028,7 @@ export default function SendMoneyScreen() {
         onRequestClose={() => setShowInsufficientModal(false)}
       >
         <View style={s.overlay}>
-          <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowInsufficientModal(false)} accessibilityLabel="Close" />
+          <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowInsufficientModal(false)} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
             <SheetHeader title="Not enough in your wallet" onClose={() => setShowInsufficientModal(false)} />
             <ScrollView style={s.sheetScroll} showsVerticalScrollIndicator={false}>
@@ -1093,7 +1085,7 @@ export default function SendMoneyScreen() {
           in-tree instead keeps it under the Activity's own lifecycle owner. */}
       {showCardEntry && STRIPE_PK && (
         <KeyboardAvoidingView style={s.cardEntryOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowCardEntry(false)} accessibilityLabel="Close" />
+          <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowCardEntry(false)} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
             <SheetHeader title="Card details" onClose={() => setShowCardEntry(false)} />
             <View style={s.sheetBody}>
@@ -1214,10 +1206,10 @@ const s = StyleSheet.create({
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
   row:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, paddingVertical: 12 },
   rowLabel:     { fontSize: 14, lineHeight: 20, color: colors.textSoft },
-  rowRight:     { flex: 1, alignItems: 'flex-end' },
-  rowValue:     { fontSize: 14, lineHeight: 20, fontWeight: '500', color: colors.text, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  rowRight:     { flex: 1, minWidth: 0, alignItems: 'flex-end' },
+  rowValue:     { fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.text, textAlign: 'right', fontVariant: ['tabular-nums'], ...breakLong },
   rowStrong:    { fontSize: 16, fontWeight: '700' },
-  rowSub:       { fontSize: 12, color: colors.textSoft, marginTop: 2, textAlign: 'right' },
+  rowSub:       { fontSize: 13, color: colors.textSoft, marginTop: 2, textAlign: 'right' },
 
   // ── Fields ───────────────────────────────────────────────────────────────────
   field:        { flexDirection: 'row', alignItems: 'center', minHeight: 50, marginTop: 4, marginBottom: 8, paddingLeft: 14, paddingRight: 4, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.page },
@@ -1251,7 +1243,7 @@ const s = StyleSheet.create({
   sheetBtn:         { marginHorizontal: 20, marginTop: 12 },
   hero:             { paddingTop: 4, paddingBottom: 16 },
   heroAmount:       { fontSize: 32, lineHeight: 42, fontWeight: '700', color: colors.text, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  smallPrint:       { fontSize: 12, lineHeight: 17, color: colors.textSoft, marginTop: 12, marginBottom: 12 },
+  smallPrint:       { fontSize: 13, lineHeight: 17, color: colors.textSoft, marginTop: 12, marginBottom: 12 },
   pinRow:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
   pinLabel:         { fontSize: 15, fontWeight: '600', color: colors.text },
   pinInput:         { width: 140, height: 50, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, textAlign: 'center', fontSize: 20, letterSpacing: 8, color: colors.text, paddingVertical: 0 },
@@ -1263,7 +1255,7 @@ const s = StyleSheet.create({
   optionMain:   { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
   optionTitle:  { fontSize: 15, fontWeight: '600', color: colors.text },
   badge:        { width: 44, height: 32, borderRadius: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  badgeText:    { fontSize: 11, fontWeight: '800' },
+  badgeText:    { fontSize: 12, fontWeight: '700' },
 
   pickerOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.45)' },
   pickerSheet:   { maxHeight: '92%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
