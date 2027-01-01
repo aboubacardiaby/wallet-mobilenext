@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react'
-import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
-import { Clock, CreditCard, HelpCircle, LogOut, Moon, Pencil, ShieldAlert, ShieldCheck, Smartphone, Users } from 'lucide-react-native'
+import { Clock, CreditCard, HelpCircle, LogOut, Pencil, ShieldAlert, ShieldCheck, Smartphone, Users } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import { useTheme } from '../context/ThemeContext'
 import { Button, Card, Field, Header, MenuRow, Row, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 
@@ -22,7 +21,6 @@ export default function ProfileScreen() {
   const navigation = useNavigation()
   const insets = useSafeAreaInsets()
   const { user, logout, refreshProfile } = useAuth()
-  const { isDark, toggleTheme } = useTheme()
 
   const [profile, setProfile]   = useState(user)
   const [loading, setLoading]   = useState(false)
@@ -72,10 +70,8 @@ export default function ProfileScreen() {
     ? profile.full_name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
     : (profile?.email?.[0] || 'U').toUpperCase()
 
-  const titleColor = isDark ? colors.onDark : colors.text
-
   return (
-    <View style={[ui.page, isDark && { backgroundColor: colors.navy }]}>
+    <View style={ui.page}>
       <Header title="Profile" back={false} />
       <ScrollView
         contentContainerStyle={[ui.column, { paddingTop: 20, paddingBottom: insets.bottom + 32 }]}
@@ -102,11 +98,11 @@ export default function ProfileScreen() {
         )}
 
         <View style={s.sectionRow}>
-          <Text style={[ui.sectionTitle, { color: titleColor }]}>Personal info</Text>
+          <Text style={ui.sectionTitle}>Personal info</Text>
           {!editMode && (
             <TouchableOpacity style={s.edit} onPress={() => setEditMode(true)} activeOpacity={0.7} accessibilityRole="button">
-              <Pencil size={15} color={isDark ? colors.onDark : colors.primary} />
-              <Text style={[ui.link, isDark && { color: colors.onDark }]}>Edit</Text>
+              <Pencil size={15} color={colors.primary} />
+              <Text style={ui.link}>Edit</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -131,7 +127,7 @@ export default function ProfileScreen() {
           </Card>
         )}
 
-        <Text style={[ui.sectionTitle, s.section, { color: titleColor }]}>Settings</Text>
+        <Text style={[ui.sectionTitle, s.section]}>Settings</Text>
         <Card>
           <MenuRow first icon={ShieldCheck} title="Identity verification" sub={kyc.label} subColor={kyc.color} onPress={() => navigation.navigate('KYC')} />
           <MenuRow icon={Users} title="Recipients" sub="People you send money to" onPress={() => navigation.navigate('Recipients')} />
@@ -143,20 +139,6 @@ export default function ProfileScreen() {
             icon={HelpCircle}
             title="Help and support"
             onPress={() => Alert.alert('Help & Support', 'Our help center and FAQs are coming soon. For urgent issues, contact your support team.')}
-          />
-          <MenuRow
-            icon={Moon}
-            title="Dark mode"
-            right={
-              <Switch
-                value={isDark}
-                onValueChange={toggleTheme}
-                trackColor={{ true: colors.primary, false: '#C3C8D6' }}
-                thumbColor="#fff"
-                activeThumbColor="#fff"
-                accessibilityLabel="Dark mode"
-              />
-            }
           />
         </Card>
 
