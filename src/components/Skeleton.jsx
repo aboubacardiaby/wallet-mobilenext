@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { View, Animated, StyleSheet } from 'react-native'
+import { colors } from '../theme/colors'
 
-export default function Skeleton({ width, height, borderRadius = 8, color = '#E5E7EB', shimmerColor = 'rgba(255,255,255,0.5)' }) {
+export default function Skeleton({ width, height, borderRadius = 8, color = colors.line, shimmerColor = colors.page }) {
   const shimmer = useRef(new Animated.Value(0)).current
 
   useEffect(() => {

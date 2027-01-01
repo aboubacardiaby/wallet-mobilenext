@@ -89,19 +89,19 @@ export const pad = StyleSheet.create({
   input:   { width: '100%', alignItems: 'center', marginTop: 28 },
   inputBar: { marginTop: 4 },
   status:  { minHeight: 44, marginTop: 8, justifyContent: 'center' },
-  error:   { maxWidth: 320, fontSize: 14, lineHeight: 20, fontWeight: '600', color: '#FECACA', textAlign: 'center' },
+  error:   { maxWidth: 320, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.badOnDark, textAlign: 'center' },
   bottom:  { gap: 12, paddingTop: 8 },
   below:   { gap: 8 },
 
-  box:     { width: '100%', height: 58, flexDirection: 'row', alignItems: 'center', borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(255,255,255,0.14)' },
+  box:     { width: '100%', height: 58, flexDirection: 'row', alignItems: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass },
   text:    { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingHorizontal: 16, paddingVertical: 0, fontSize: 20, fontWeight: '600', color: colors.onDark, fontVariant: ['tabular-nums'], ...noOutline },
   // Lies over drawn digits, so a real keyboard, paste and SMS fill-in still work.
   hidden:  { ...StyleSheet.absoluteFillObject, opacity: 0, ...noOutline },
 
   btn:        { height: 52, borderRadius: 26, backgroundColor: colors.padCta, alignItems: 'center', justifyContent: 'center' },
-  btnOff:     { backgroundColor: 'rgba(255,255,255,0.3)' },
+  btnOff:     { backgroundColor: colors.glassLine },
   btnText:    { fontSize: 16, fontWeight: '700', color: colors.onPadCta },
   btnTextOff: { color: colors.onDark },
-  link:       { alignSelf: 'center', minHeight: 44, paddingHorizontal: 20, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' },
+  link:       { alignSelf: 'center', minHeight: 44, paddingHorizontal: 20, borderRadius: 22, backgroundColor: colors.glass, justifyContent: 'center' },
   linkText:   { fontSize: 15, fontWeight: '600', color: colors.onDark },
 })

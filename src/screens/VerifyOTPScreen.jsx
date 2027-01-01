@@ -181,7 +181,7 @@ export default function VerifyOTPScreen() {
 
 const s = StyleSheet.create({
   boxes:   { flexDirection: 'row', gap: 8, height: 58 },
-  box:     { width: 42, height: 58, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  box:     { width: 42, height: 58, borderRadius: 16, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
   boxNext: { borderWidth: 2, borderColor: colors.onDark },
   digit:   { fontSize: 24, fontWeight: '700', color: colors.onDark, fontVariant: ['tabular-nums'] },
   expiry:  { marginTop: 12, fontSize: 14, color: colors.onDarkSoft, fontVariant: ['tabular-nums'] },

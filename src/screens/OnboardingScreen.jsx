@@ -104,6 +104,6 @@ const s = StyleSheet.create({
   btnText:     { fontSize: 16, fontWeight: '600', color: colors.onCta },
   dots:      { flexDirection: 'row', justifyContent: 'center', marginTop: 4 },
   dotBtn:    { minWidth: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
-  dot:       { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.4)' },
+  dot:       { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.glassLine },
   dotActive: { backgroundColor: colors.onDark, width: 20 },
 })

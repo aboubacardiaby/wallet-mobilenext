@@ -23,8 +23,8 @@ export default function EmptyState({ icon: Icon, title, sub, cta, onCta }) {
 const s = StyleSheet.create({
   wrap:     { alignItems: 'center', padding: 32 },
   iconWrap: { width: 72, height: 72, borderRadius: 24, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  title:    { fontSize: 16, fontWeight: '700', color: '#111827' },
-  sub:      { fontSize: 13, color: '#5B6472', textAlign: 'center', marginTop: 6 },
+  title:    { fontSize: 16, fontWeight: '700', color: colors.text },
+  sub:      { fontSize: 13, color: colors.textSoft, textAlign: 'center', marginTop: 6 },
   cta:      { marginTop: 18, backgroundColor: colors.primary, borderRadius: 24, paddingHorizontal: 20, paddingVertical: 12 },
-  ctaText:  { color: '#fff', fontSize: 14, fontWeight: '700' },
+  ctaText:  { color: colors.card, fontSize: 14, fontWeight: '700' },
 })

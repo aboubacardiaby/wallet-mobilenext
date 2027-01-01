@@ -39,7 +39,7 @@ const POLL_MAX = 20
 // CardField's `cardStyle` prop is native-only config, not RN's `style` — it must be a
 // plain object; StyleSheet.create() refs resolve only for `style`.
 const CARD_FIELD_STYLE = {
-  backgroundColor: '#FFFFFF',
+  backgroundColor: colors.card,
   borderWidth: 1.5,
   borderColor: colors.line,
   borderRadius: 16,

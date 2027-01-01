@@ -34,9 +34,9 @@ export default function ProfileScreen() {
   useEffect(() => { refreshProfile() }, [refreshProfile])
 
   const handleLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+    Alert.alert('Sign out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: logout },
+      { text: 'Sign out', style: 'destructive', onPress: logout },
     ])
   }
 
@@ -170,7 +170,7 @@ const s = StyleSheet.create({
   person:    { alignItems: 'center', paddingTop: 12, paddingBottom: 4 },
   name:      { marginTop: 12, fontSize: 22, lineHeight: 28, fontWeight: '700', color: colors.onDark, textAlign: 'center' },
   phone:     { marginTop: 2, fontSize: 15, lineHeight: 20, color: colors.onDarkSoft, fontVariant: ['tabular-nums'] },
-  badge:     { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, marginTop: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)' },
+  badge:     { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, marginTop: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.glass },
   badgeText: { fontSize: 14, fontWeight: '600', color: colors.onDark },
   content:   { paddingTop: 20 },
   kycCard:   { marginBottom: 28, paddingVertical: 16 },

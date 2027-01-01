@@ -213,7 +213,7 @@ const s = StyleSheet.create({
   code:          { width: 220, height: 220, marginVertical: 20, alignItems: 'center', justifyContent: 'center' },
   amount:        { fontSize: 24, fontWeight: '700', color: colors.text, marginBottom: 6, fontVariant: ['tabular-nums'] },
   centerText:    { textAlign: 'center' },
-  setAmount:     { minHeight: 44, marginTop: 16, paddingHorizontal: 24, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', justifyContent: 'center' },
+  setAmount:     { minHeight: 44, marginTop: 16, paddingHorizontal: 24, borderRadius: 22, backgroundColor: colors.glass, justifyContent: 'center' },
   setAmountText: { fontSize: 15, fontWeight: '600', color: colors.onDark },
 
   switch:       { flexDirection: 'row', alignSelf: 'center', marginTop: 12, padding: 4, borderRadius: 30, backgroundColor: colors.track },
@@ -222,7 +222,7 @@ const s = StyleSheet.create({
   switchText:   { fontSize: 15, fontWeight: '600', color: colors.onDark },
   switchTextOn: { color: colors.primary },
 
-  overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,10,45,0.5)' },
+  overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet:       { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
   sheetBody:   { paddingHorizontal: 20 },
   foundName:   { fontSize: 22, fontWeight: '700', color: colors.text },

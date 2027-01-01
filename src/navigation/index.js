@@ -53,7 +53,7 @@ function MainTabs({ navigation }) {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSoft,
         tabBarStyle: {
-          backgroundColor: '#fff',
+          backgroundColor: colors.card,
           borderTopColor: colors.line,
           paddingTop: 4,
           paddingBottom: bottom + 6,
@@ -85,7 +85,7 @@ export default function RootNavigator() {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.card }}>
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     )

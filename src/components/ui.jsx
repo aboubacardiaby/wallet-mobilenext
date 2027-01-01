@@ -12,9 +12,9 @@ import Enter from './Enter'
 import PurpleGlow from './PurpleGlow'
 import { colors } from '../theme/colors'
 
-// Each field draws its own focus border, so the browser's black box is not needed.
 // Phones break a long email or reference by themselves; a browser has to be told.
 export const breakLong = Platform.OS === 'web' ? { maxWidth: '100%', overflowWrap: 'anywhere' } : null
+// Each field draws its own focus border, so the browser's black box is not needed.
 export const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 
 // Browsers paint a blue patch behind saved details they fill in. This delays that colour forever.
@@ -190,9 +190,9 @@ export function SwitchRow({ label, sub, value, onValueChange, style, onDark }) {
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={onDark ? { true: colors.lit, false: 'rgba(255,255,255,0.3)' } : { true: colors.primary, false: '#C3C8D6' }}
-        thumbColor="#fff"
-        activeThumbColor="#fff"
+        trackColor={onDark ? { true: colors.lit, false: colors.glassLine } : { true: colors.primary, false: colors.switchOff }}
+        thumbColor={colors.card}
+        activeThumbColor={colors.card}
         accessibilityLabel={label}
       />
     </View>
@@ -281,7 +281,7 @@ export const ui = StyleSheet.create({
   topRight:    { alignItems: 'flex-end' },
   headerTitle: { flexShrink: 1, fontSize: 18, fontWeight: '700', textAlign: 'center', color: colors.onDark },
   headerGap:   { width: 44 },
-  backBtn:     { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  backBtn:     { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
 
   amountTop:     { alignItems: 'center', paddingTop: 12 },
   amountTopText: { fontSize: 34, fontWeight: '700', color: colors.onDark, fontVariant: ['tabular-nums'] },
@@ -313,7 +313,7 @@ export const ui = StyleSheet.create({
 
   menuRow:        { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 },
   menuIcon:       { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  menuIconDanger: { backgroundColor: '#FEF2F2' },
+  menuIconDanger: { backgroundColor: colors.badSoft },
   menuTitle:      { fontSize: 15, fontWeight: '600', color: colors.text },
 
   fieldWrap:    { marginBottom: 16 },
@@ -349,7 +349,7 @@ export const ui = StyleSheet.create({
   chipText:       { fontSize: 14, fontWeight: '600', color: colors.text },
   chipTextActive: { color: colors.primary },
 
-  overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.55)' },
+  overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet:       { width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8, paddingTop: 10, paddingBottom: 4 },
   sheetTitle:  { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },

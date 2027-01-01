@@ -166,7 +166,7 @@ export default function DashboardScreen() {
 
           <View style={s.balanceRow}>
             {loadingWallet
-              ? <Skeleton width={200} height={32} color="rgba(255,255,255,0.12)" shimmerColor="rgba(255,255,255,0.12)" />
+              ? <Skeleton width={200} height={32} color={colors.glass} shimmerColor={colors.glass} />
               : <>
                   <Text
                     style={[s.balanceAmount, balanceDisplay.length > 12 && s.balanceAmountLong]}
@@ -337,14 +337,14 @@ const s = StyleSheet.create({
   greeting:   { fontSize: 13, color: colors.onDarkSoft, marginBottom: 2 },
   userName:   { fontSize: 20, fontWeight: '700', color: colors.onDark },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  iconBtn:    { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  iconBtn:    { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
 
   balanceLabel:      { fontSize: 14, color: colors.onDarkSoft, textAlign: 'center', marginTop: 8, marginBottom: 4 },
   balanceRow:        { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, minHeight: 50 },
   balanceAmount:     { fontSize: 40, lineHeight: 50, fontWeight: '700', color: colors.onDark, letterSpacing: -0.8, flexShrink: 1, fontVariant: ['tabular-nums'] },
   balanceAmountLong: { fontSize: 32 },
   balanceCents:      { color: colors.cents },
-  hideBtn:           { alignSelf: 'center', minHeight: 36, marginTop: 8, paddingHorizontal: 18, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' },
+  hideBtn:           { alignSelf: 'center', minHeight: 36, marginTop: 8, paddingHorizontal: 18, borderRadius: 18, backgroundColor: colors.glass, justifyContent: 'center' },
   hideText:          { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   mainActions:    { flexDirection: 'row', marginTop: 24 },
@@ -362,7 +362,7 @@ const s = StyleSheet.create({
   promoBtn:     { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 14, paddingRight: 20, borderRadius: 22, backgroundColor: colors.primary },
   promoBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDark },
 
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,10,45,0.5)' },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet:   { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
 
   section:           { marginTop: 28 },

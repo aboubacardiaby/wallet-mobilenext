@@ -3,7 +3,7 @@
 import { Alert } from 'react-native'
 import { colors } from '../theme/colors'
 
-const COLORS = { destructive: '#DC2626', cancel: '#5B6472', default: colors.primary }
+const COLORS = { destructive: colors.bad, cancel: colors.textSoft, default: colors.primary }
 
 Alert.alert = (title, message, buttons) => {
   const list = buttons?.length ? buttons : [{ text: 'OK' }]
@@ -20,8 +20,8 @@ Alert.alert = (title, message, buttons) => {
     el.style.cssText = css
     dialog.appendChild(el)
   }
-  addText(title, 'font-size:17px;font-weight:700;color:#111827')
-  addText(message, 'font-size:14px;color:#4B5563;margin-top:8px;line-height:1.45;white-space:pre-wrap')
+  addText(title, 'font-size:17px;font-weight:700;color:' + colors.text)
+  addText(message, 'font-size:14px;color:' + colors.textSoft + ';margin-top:8px;line-height:1.45;white-space:pre-wrap')
 
   const close = (button) => {
     dialog.close()

@@ -33,7 +33,7 @@ export default function Keypad({ onKey, decimal = true, disabled }) {
 const s = StyleSheet.create({
   pad:      { gap: 8 },
   row:      { flexDirection: 'row', gap: 8 },
-  key:      { flex: 1, height: 46, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  key:      { flex: 1, height: 46, borderRadius: 10, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
   keyPlain: { backgroundColor: 'transparent' },
   text:     { fontSize: 24, fontWeight: '600', color: colors.onDark },
 })

@@ -1233,8 +1233,8 @@ const s = StyleSheet.create({
   trustRow:         { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 12 },
 
   // ── Sheets ───────────────────────────────────────────────────────────────────
-  overlay:          { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.55)' },
-  cardEntryOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.55)', zIndex: 1000, elevation: 20 },
+  overlay:          { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
+  cardEntryOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: colors.overlay, zIndex: 1000, elevation: 20 },
   sheet:            { width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '94%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   sheetHeader:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8, paddingTop: 10, paddingBottom: 4 },
   sheetTitle:       { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
@@ -1257,7 +1257,7 @@ const s = StyleSheet.create({
   badge:        { width: 44, height: 32, borderRadius: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   badgeText:    { fontSize: 12, fontWeight: '700' },
 
-  pickerOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.45)' },
+  pickerOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   pickerSheet:   { maxHeight: '92%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   pickerScroll:  { flexGrow: 0, flexShrink: 1, paddingHorizontal: 20, paddingTop: 4 },
 

@@ -41,7 +41,7 @@ export default function PhoneBox({ country, countries, onCountry, active, right,
 
 const s = StyleSheet.create({
   active:   { borderColor: colors.onDark },
-  country:  { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch', paddingLeft: 16, paddingRight: 12, borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.28)' },
+  country:  { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch', paddingLeft: 16, paddingRight: 12, borderRightWidth: 1, borderRightColor: colors.glassLine },
   flag:     { fontSize: 18, color: colors.onDark },
   listFlag: { fontSize: 18, width: 26, textAlign: 'center', color: colors.text },
   dial:     { fontSize: 20, fontWeight: '600', color: colors.onDark, fontVariant: ['tabular-nums'] },
