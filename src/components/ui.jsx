@@ -6,13 +6,20 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
-import { ArrowLeft, ChevronRight, Eye, EyeOff, X } from 'lucide-react-native'
+import { ArrowLeft, ChevronRight, X } from 'lucide-react-native'
 import Spinner from './Spinner'
 import PurpleGlow from './PurpleGlow'
 import { colors } from '../theme/colors'
 
 // Each field draws its own focus border, so the browser's black box is not needed.
 export const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
+
+// Browsers paint a blue patch behind saved details they fill in. This delays that colour forever.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const style = document.createElement('style')
+  style.textContent = 'input:-webkit-autofill { transition: background-color 999999s, color 999999s; }'
+  document.head.appendChild(style)
+}
 
 // The light page starts with round corners on top of the purple. Put it last in a purple header.
 export const Lip = () => <View style={ui.lip} />
@@ -81,26 +88,6 @@ export function Page({ title, back, onBack, right, hero, children, ...scrollProp
         {...scrollProps}
       >
         <View style={ui.column}>{children}</View>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  )
-}
-
-// The screens before sign-in: purple top like Welcome, the form on a light sheet.
-export function AuthPage({ icon: Icon, title, sub, children }) {
-  const { top, bottom } = useSafeAreaInsets()
-  return (
-    <KeyboardAvoidingView style={ui.authPage} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <PurpleGlow />
-      <ScrollView contentContainerStyle={ui.grow} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={[ui.authTop, { paddingTop: top + 32 }]}>
-          <View style={ui.authIcon}><Icon size={28} color={colors.onDark} /></View>
-          <Text style={ui.authTitle} accessibilityRole="header">{title}</Text>
-          {sub ? <Text style={ui.authSub}>{sub}</Text> : null}
-        </View>
-        <View style={ui.authSheet}>
-          <View style={[ui.auth, { paddingBottom: bottom + 24 }]}>{children}</View>
-        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   )
@@ -194,43 +181,18 @@ export const Field = forwardRef(function Field(
   )
 })
 
-export function PinField({ value, onChangeText, ...rest }) {
-  const [show, setShow] = useState(false)
-  return (
-    <Field
-      placeholder="••••"
-      secureTextEntry={!show}
-      keyboardType="number-pad"
-      maxLength={4}
-      value={value}
-      onChangeText={onChangeText}
-      inputStyle={ui.pin}
-      right={
-        <TouchableOpacity
-          style={ui.eye}
-          onPress={() => setShow(v => !v)}
-          accessibilityRole="button"
-          accessibilityLabel={show ? 'Hide PIN' : 'Show PIN'}
-        >
-          {show ? <EyeOff size={20} color={colors.textSoft} /> : <Eye size={20} color={colors.textSoft} />}
-        </TouchableOpacity>
-      }
-      {...rest}
-    />
-  )
-}
-
-export function SwitchRow({ label, sub, value, onValueChange, style }) {
+// `onDark` is for the purple pages.
+export function SwitchRow({ label, sub, value, onValueChange, style, onDark }) {
   return (
     <View style={[ui.switchRow, style]}>
       <View style={ui.flex}>
-        <Text style={ui.menuTitle}>{label}</Text>
+        <Text style={[ui.menuTitle, onDark && { color: colors.onDark }]}>{label}</Text>
         {sub ? <Text style={ui.hint}>{sub}</Text> : null}
       </View>
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ true: colors.primary, false: '#C3C8D6' }}
+        trackColor={onDark ? { true: '#A987FF', false: 'rgba(255,255,255,0.3)' } : { true: colors.primary, false: '#C3C8D6' }}
         thumbColor="#fff"
         activeThumbColor="#fff"
         accessibilityLabel={label}
@@ -329,22 +291,12 @@ export const ui = StyleSheet.create({
   heroCcy:       { fontSize: 16, fontWeight: '600', color: colors.onDark },
   heroHint:      { marginTop: 8, maxWidth: 320, fontSize: 13, lineHeight: 18, color: colors.onDarkSoft, textAlign: 'center' },
 
-  grow:      { flexGrow: 1 },
-  authPage:  { flex: 1, backgroundColor: colors.deep, overflow: 'hidden' },
-  authTop:   { alignItems: 'center', paddingHorizontal: 24, paddingBottom: 28 },
-  authIcon:  { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.violet, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  authTitle: { fontSize: 26, fontWeight: '700', color: colors.onDark, textAlign: 'center' },
-  authSub:   { maxWidth: 340, marginTop: 6, fontSize: 15, lineHeight: 22, color: colors.onDarkSoft, textAlign: 'center' },
-  authSheet: { flexGrow: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.page },
-  auth:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 28 },
-
   steps:     { marginBottom: 20 },
   track:     { height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 8, overflow: 'hidden' },
   trackFill: { height: 4, borderRadius: 2, backgroundColor: colors.primary },
   stepLabel: { fontSize: 18, fontWeight: '700', color: colors.text, marginTop: 20 },
 
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, marginBottom: 12 },
-  eye:       { width: 44, height: 46, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
 
   card:         { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },

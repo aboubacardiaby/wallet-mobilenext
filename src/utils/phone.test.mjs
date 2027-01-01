@@ -1,0 +1,25 @@
+// Run with: node --test src/utils/phone.test.mjs
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { groupDigits, onlyDigits, phoneError } from './phone.js'
+
+const gambia = { code: 'GM', name: 'Gambia' }
+
+test('groups digits evenly while typing', () => {
+  assert.equal(groupDigits(''), '')
+  assert.equal(groupDigits('123'), '123')
+  assert.equal(groupDigits('1234'), '1234')
+  assert.equal(groupDigits('1234567'), '123 4567')
+  assert.equal(groupDigits('770000000'), '770 000 000')
+  assert.equal(groupDigits('5551234567'), '555 123 4567')
+  assert.equal(onlyDigits('123 45-67'), '1234567')
+})
+test('accepts only a complete number for the country', () => {
+  assert.equal(phoneError('123 4567', gambia), '')
+  assert.equal(phoneError('123 456', gambia), 'A number in Gambia has 7 digits')
+  assert.equal(phoneError('', gambia), 'Enter your phone number')
+  assert.equal(phoneError('612345678', { code: 'FR', name: 'France' }), '')
+  assert.equal(phoneError('0612345678', { code: 'FR', name: 'France' }), 'Leave out the 0 at the start')
+  assert.equal(phoneError('0712345678', { code: 'CI', name: 'Ivory Coast' }), '')
+  assert.equal(phoneError('123', { code: 'XX', name: 'Other' }), 'This number is not complete')
+})

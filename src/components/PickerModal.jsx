@@ -12,9 +12,10 @@ import { colors } from '../theme/colors'
 // `renderLeading(item)` renders optional per-row content (e.g. a flag emoji)
 // before the label, both in the trigger and in each list row. `subField` is an
 // optional second line in the list, which the search also looks at.
+// `renderTrigger(selected, open)` replaces the button that opens the list.
 export default function PickerModal({
   value, onChange, options, placeholder = 'Select',
-  keyField = 'code', labelField = 'name', renderLeading, subField,
+  keyField = 'code', labelField = 'name', renderLeading, subField, renderTrigger,
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -32,17 +33,19 @@ export default function PickerModal({
 
   return (
     <>
-      <TouchableOpacity style={pm.trigger} onPress={() => setOpen(true)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`${placeholder}: ${selected ? selected[labelField] : 'not chosen'}`}>
-        {selected ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-            {renderLeading && renderLeading(selected)}
-            <Text style={pm.triggerText} numberOfLines={1}>{selected[labelField]}</Text>
-          </View>
-        ) : (
-          <Text style={pm.placeholder} numberOfLines={1}>{placeholder}</Text>
-        )}
-        <ChevronDown size={18} color={colors.textSoft} />
-      </TouchableOpacity>
+      {renderTrigger ? renderTrigger(selected, () => setOpen(true)) : (
+        <TouchableOpacity style={pm.trigger} onPress={() => setOpen(true)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`${placeholder}: ${selected ? selected[labelField] : 'not chosen'}`}>
+          {selected ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+              {renderLeading && renderLeading(selected)}
+              <Text style={pm.triggerText} numberOfLines={1}>{selected[labelField]}</Text>
+            </View>
+          ) : (
+            <Text style={pm.placeholder} numberOfLines={1}>{placeholder}</Text>
+          )}
+          <ChevronDown size={18} color={colors.textSoft} />
+        </TouchableOpacity>
+      )}
 
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={pm.modal}>

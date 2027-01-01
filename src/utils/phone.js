@@ -1,0 +1,35 @@
+// Phone numbers on the sign-in page: how they look while typing and when they are complete.
+
+// How many digits follow the country code. Countries not listed accept any sensible length.
+const LENGTHS = {
+  GM: [7], SN: [9], CI: [10], ML: [8], GN: [9], BF: [8], NE: [8], TG: [8], BJ: [8, 10], CM: [9], MR: [8],
+  GW: [7, 9], NG: [10], GH: [9], MA: [9], KE: [9], ZA: [9], EG: [10], ET: [9], CD: [9],
+  US: [10], CA: [10], FR: [9], GB: [10], ES: [9], PT: [9], CH: [9], BE: [8, 9], IT: [9, 10],
+}
+// In these countries a full number can really start with 0.
+const KEEPS_ZERO = ['CI', 'BJ', 'IT']
+const MAX_DIGITS = 12
+
+export const onlyDigits = (text) => String(text).replace(/\D/g, '')
+
+// Groups of three, without a single digit left over at the end: 210 5505, 770 000 000.
+export function groupDigits(text) {
+  const digits = onlyDigits(text).slice(0, MAX_DIGITS)
+  const groups = digits.match(/\d{1,3}/g) || []
+  if (groups.length > 1 && groups[groups.length - 1].length === 1) {
+    const last = groups.pop()
+    groups[groups.length - 1] += last
+  }
+  return groups.join(' ')
+}
+
+// Returns what is wrong with the number, or '' when it is valid.
+export function phoneError(text, country) {
+  const digits = onlyDigits(text)
+  if (!digits) return 'Enter your phone number'
+  if (digits.startsWith('0') && !KEEPS_ZERO.includes(country.code)) return 'Leave out the 0 at the start'
+  const lengths = LENGTHS[country.code] || [6, 7, 8, 9, 10, 11, 12]
+  if (lengths.includes(digits.length)) return ''
+  if (LENGTHS[country.code]) return `A number in ${country.name} has ${lengths.join(' or ')} digits`
+  return 'This number is not complete'
+}

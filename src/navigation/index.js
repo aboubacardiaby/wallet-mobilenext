@@ -1,11 +1,9 @@
-import { useState, useEffect } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { NavigationContainer } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { ActivityIndicator, View } from 'react-native'
 import { Home, ArrowLeftRight, TrendingUp } from 'lucide-react-native'
-import AsyncStorage from '@react-native-async-storage/async-storage'
 
 import { useAuth } from '../context/AuthContext'
 import Avatar from '../components/Avatar'
@@ -16,6 +14,7 @@ import { colors } from '../theme/colors'
 import LoginScreen        from '../screens/LoginScreen'
 import RegisterScreen     from '../screens/RegisterScreen'
 import VerifyOTPScreen    from '../screens/VerifyOTPScreen'
+import EnterPINScreen     from '../screens/EnterPINScreen'
 import SetPINScreen       from '../screens/SetPINScreen'
 import OnboardingScreen   from '../screens/OnboardingScreen'
 
@@ -83,16 +82,8 @@ function MainTabs({ navigation }) {
 
 export default function RootNavigator() {
   const { isAuthenticated, loading } = useAuth()
-  const [onboardingLoading, setOnboardingLoading] = useState(true)
-  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false)
 
-  useEffect(() => {
-    AsyncStorage.getItem('has_seen_onboarding')
-      .then(v => setHasSeenOnboarding(v === '1'))
-      .finally(() => setOnboardingLoading(false))
-  }, [])
-
-  if (loading || onboardingLoading) {
+  if (loading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -102,12 +93,13 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={isAuthenticated ? 'Main' : (hasSeenOnboarding ? 'Login' : 'Onboarding')}>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!isAuthenticated ? (
           <>
-            {/* Keep Login first: the first screen here is where users land after signing out. */}
-            <Stack.Screen name="Login"      component={LoginScreen} />
+            {/* Keep Onboarding first: the first screen here is where signed-out users land. */}
             <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+            <Stack.Screen name="Login"      component={LoginScreen} />
+            <Stack.Screen name="EnterPIN"   component={EnterPINScreen} />
             <Stack.Screen name="Register"   component={RegisterScreen} />
             <Stack.Screen name="VerifyOTP"  component={VerifyOTPScreen} />
             <Stack.Screen name="SetPIN"     component={SetPINScreen} />
