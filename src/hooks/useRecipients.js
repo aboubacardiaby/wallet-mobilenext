@@ -1,9 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../api/client'
+import useRemembered from './useRemembered'
+
+const NOBODY = []
 
 // Fetch and manage the current user's saved recipients.
 export default function useRecipients() {
-  const [recipients, setRecipients] = useState([])
+  const [recipients, setRecipients] = useRemembered('recipients', NOBODY)
   const [loading, setLoading] = useState(true)
 
   const refresh = useCallback(async () => {
@@ -16,7 +19,7 @@ export default function useRecipients() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [setRecipients])
 
   useEffect(() => {
     refresh()

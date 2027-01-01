@@ -21,6 +21,8 @@ import { Card, MenuRow, SheetHeader, SIDE } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
 import useMoneyRequests from '../hooks/useMoneyRequests'
 import useRates from '../hooks/useRates'
+import useRecipients from '../hooks/useRecipients'
+import useRemembered from '../hooks/useRemembered'
 import { openHelp } from '../utils/help'
 import { formatRate, rateBetween } from '../utils/rates'
 import { updateWave } from '../utils/waveStatus'
@@ -57,7 +59,8 @@ export default function DashboardScreen() {
   const { rates, fetchedAt, refresh: refreshRates } = useRates()
   const { requests, refresh: refreshRequests } = useMoneyRequests()
 
-  const [wallet, setWallet]           = useState(null)
+  useRecipients() // asked here already, so Send and Request open complete
+  const [wallet, setWallet]           = useRemembered('wallet', null)
   const [txs, setTxs]                 = useState([])
   const [loadingWallet, setLoadingWallet] = useState(true)
   const [loadingTxs, setLoadingTxs]   = useState(true)

@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../api/client'
+import useRemembered from './useRemembered'
 
 // Fetch and manage the current user's wallet balance and recent transactions.
 export default function useWalletBalance() {
-  const [wallet, setWallet] = useState(null)
+  const [wallet, setWallet] = useRemembered('wallet', null)
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -21,7 +22,7 @@ export default function useWalletBalance() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [setWallet])
 
   useEffect(() => {
     refresh()
