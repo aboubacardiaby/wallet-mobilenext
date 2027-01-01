@@ -129,7 +129,7 @@ export default function TransactionsScreen() {
   const money = n => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })
 
   const renderItem = ({ item, index, section }) => (
-    <View style={[s.item, index === 0 && s.itemFirst, index === section.data.length - 1 && s.itemLast]}>
+    <View style={[s.item, index === section.data.length - 1 && s.itemLast]}>
       <TransactionItem tx={item} userId={user?.id} onPress={() => setSelectedTx(item)} />
     </View>
   )
@@ -144,7 +144,6 @@ export default function TransactionsScreen() {
           value={query}
           onChangeText={setQuery}
           autoCorrect={false}
-          soft
           left={<Search size={18} color={colors.textSoft} />}
           style={s.search}
         />
@@ -239,11 +238,10 @@ const s = StyleSheet.create({
   tools:       { paddingTop: 16 },
   search:      { marginBottom: 12 },
   list:        { paddingBottom: 40 },
-  dayRow:      { backgroundColor: colors.page, paddingTop: 20, paddingBottom: 8 },
+  dayRow:      { backgroundColor: colors.page, paddingTop: 20, paddingBottom: 0 },
   day:         { fontSize: 14, fontWeight: '600', color: colors.textSoft },
-  item:        { backgroundColor: colors.card, paddingHorizontal: 16, borderWidth: 1, borderTopWidth: 0, borderColor: colors.edge, borderBottomColor: colors.line },
-  itemFirst:   { borderTopWidth: 1, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
-  itemLast:    { borderBottomColor: colors.edge, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
+  item:        { borderBottomWidth: 1, borderBottomColor: colors.line },
+  itemLast:    { borderBottomWidth: 0 },
   more:        { paddingVertical: 16, alignItems: 'center' },
   amount:      { fontSize: 32, fontWeight: '700', color: colors.text, textAlign: 'center', marginTop: 8, fontVariant: ['tabular-nums'] },
   amountCcy:   { fontSize: 18, fontWeight: '600' },

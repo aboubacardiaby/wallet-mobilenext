@@ -85,7 +85,7 @@ export default function PickerModal({
 }
 
 const pm = StyleSheet.create({
-  trigger:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 50, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: 16, paddingHorizontal: 16 },
+  trigger:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 50, backgroundColor: colors.tint, borderRadius: 16, paddingHorizontal: 16 },
   triggerText: { fontSize: 16, fontWeight: '600', color: colors.text, flexShrink: 1 },
   placeholder: { flex: 1, fontSize: 16, color: colors.textSoft },
   modal:       { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.card },

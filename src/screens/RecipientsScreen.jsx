@@ -164,7 +164,7 @@ export default function RecipientsScreen() {
     const country = detectCountry(r.phone, r.country_name)
     const isFav   = favorites.has(r.id)
     return (
-      <View style={[s.item, index === 0 && s.itemFirst, index === filtered.length - 1 && s.itemLast]}>
+      <View style={[s.item, index === filtered.length - 1 && s.itemLast]}>
         <TouchableOpacity style={s.person} onPress={() => setPickedRecipient(r)} activeOpacity={0.7} accessibilityRole="button">
           <Text style={s.flag}>{country.flag}</Text>
           <View style={ui.flex}>
@@ -182,7 +182,7 @@ export default function RecipientsScreen() {
           <Star size={20} color={isFav ? colors.primary : colors.textSoft} fill={isFav ? colors.primary : 'none'} />
         </TouchableOpacity>
         <TouchableOpacity
-          style={ui.iconBtn}
+          style={[ui.iconBtn, s.lastIcon]}
           onPress={() => openEdit(r)}
           activeOpacity={0.7}
           accessibilityRole="button"
@@ -219,7 +219,6 @@ export default function RecipientsScreen() {
                 value={query}
                 onChangeText={setQuery}
                 autoCorrect={false}
-                soft
                 left={<Search size={18} color={colors.textSoft} />}
                 style={s.search}
               />
@@ -283,9 +282,9 @@ export default function RecipientsScreen() {
 const s = StyleSheet.create({
   search:    { marginTop: 20, marginBottom: 12 },
   chips:     { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  item:      { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, paddingLeft: 16, paddingRight: 4, borderWidth: 1, borderTopWidth: 0, borderColor: colors.edge, borderBottomColor: colors.line },
-  itemFirst: { borderTopWidth: 1, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
-  itemLast:  { borderBottomColor: colors.edge, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
+  item:      { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line },
+  lastIcon:  { marginRight: -12 }, // the picture itself ends on the line
+  itemLast:  { borderBottomWidth: 0 },
   person:    { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 },
   flag:      { fontSize: 22, width: 30, textAlign: 'center' },
   name:      { fontSize: 15, fontWeight: '600', color: colors.text, marginBottom: 2 },

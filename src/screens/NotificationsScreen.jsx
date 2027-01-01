@@ -84,8 +84,8 @@ export default function NotificationsScreen() {
 }
 
 const s = StyleSheet.create({
-  list:       { gap: 12 },
-  card:       { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.edge, backgroundColor: colors.card },
+  list:       { gap: 16 },
+  card:       { flexDirection: 'row', gap: 12, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
   icon:       { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   titleRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   title:      { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.text },

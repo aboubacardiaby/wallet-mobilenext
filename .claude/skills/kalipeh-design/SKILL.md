@@ -26,7 +26,7 @@ If nothing fits, pick the closest name. Add a new colour only when the user asks
 | Accent: main button, links, active tab, icons | `primary` | `#6D2FE0` |
 | Behind accent icons, chosen chip, locked field | `primarySoft` | `#F1EBFF` |
 | Button that cannot be tapped yet | `primaryOff` | `#E4DCF7` |
-| Page and card (the same white), card edge, lines, light fill | `page`, `card`, `edge`, `line`, `tint` | `#FFFFFF`, `#FFFFFF`, `#F0EBF9`, `#EAE5F4`, `#F7F4FD` |
+| Page and card (the same white), lines between rows, light fill | `page`, `card`, `line`, `tint` | `#FFFFFF`, `#FFFFFF`, `#EAE5F4`, `#F4F0FC` |
 | Text, quieter text | `text`, `textSoft` | `#111827`, `#5B6472` |
 | Text on dark, quieter text on dark | `onDark`, `onDarkSoft` | `#FFFFFF`, `#D9DCF2` |
 | Cents of the balance on dark | `cents` | `#BFA8F5` |
@@ -80,11 +80,11 @@ If a part is almost right, add a small prop to it. Do not copy it into a screen.
 
 ## Spacing and shape
 
-- Steps of 4: 4, 8, 12, 16, 20, 24, 28. Page and sheet sides 16 (`SIDE`), inside cards 16, between sections 28, title to card 10.
+- Steps of 4: 4, 8, 12, 16, 20, 24, 28. Page and sheet sides 16 (`SIDE`), between sections 24, title to its rows 4.
 - A page starts 24 under the purple (`Page`, or `ui.tabPage` on pages with the bottom bar). Between cards 12, sheets end 20 above the phone's buttons, a few short choices use `ChipRow`, which fills the line so none is cut off; only long lists of people or providers scroll sideways.
 - Pages with the bottom bar do not add `insets.bottom`: the bar already has it.
 - Corners: cards 18, fields 16, sheets and the light page 24, buttons fully round (52 high, 26).
-- The page and the cards are the same white, so cards never look like patches. A card has only a thin, very soft `edge` border and no shadow. `line` is only for lines between rows and around inputs. Never put a card inside a card.
+- No borders. The page and the cards are the same white, and what a card holds stands on the same left line as the titles. Thin `line` only between rows. Search boxes, fields, filters and second buttons have the light `tint` fill; a field gets a purple border while it is used.
 - Everything tappable is at least 44 high.
 - Icons come from `lucide-react-native`, 18 to 22. No emoji as icons.
 

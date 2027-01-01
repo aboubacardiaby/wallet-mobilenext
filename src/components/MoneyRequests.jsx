@@ -82,7 +82,7 @@ export default function MoneyRequests({ requests, onChange }) {
 const s = StyleSheet.create({
   wrap:    { marginBottom: 16 },
   list:    { gap: 12 },
-  card:    { paddingVertical: 16 },
+  card:    { paddingTop: 4, paddingBottom: 12 },
   amount:  { marginVertical: 4, fontSize: 24, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   note:    { marginTop: 4 },
   buttons: { flexDirection: 'row', gap: 12, marginTop: 16 },

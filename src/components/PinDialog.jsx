@@ -82,7 +82,7 @@ const dialog = StyleSheet.create({
 
 const s = StyleSheet.create({
   slots:    { flexDirection: 'row', gap: 12, marginTop: 20 },
-  slot:     { width: 52, height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tint },
+  slot:     { width: 52, height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: colors.tint, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tint },
   slotNext: { borderColor: colors.primary },
   slotBad:  { borderColor: colors.bad },
   dot:      { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.primary },

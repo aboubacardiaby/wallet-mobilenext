@@ -137,7 +137,7 @@ const CORNERS = [
 ]
 
 const s = StyleSheet.create({
-  box:      { borderRadius: 18, borderWidth: 1, borderColor: colors.edge, backgroundColor: colors.card, overflow: 'hidden' },
+  box:      { borderRadius: 18, borderWidth: 1, borderColor: colors.tint, backgroundColor: colors.tint, overflow: 'hidden' },
   boxEmpty: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
   boxDone:  { borderColor: colors.primary },
   boxBad:   { borderColor: colors.bad },

@@ -247,12 +247,12 @@ export default function SendMoneyScreen() {
     }
     if (user?.kyc_status !== 'verified') {
       Alert.alert(
-        'KYC Required',
-        'You need to complete identity verification before sending money.',
+        'Verify your identity first',
+        'Send your ID, then you can send money.',
         [
           { text: 'Later', style: 'cancel' },
           {
-            text: 'Verify Now',
+            text: 'Verify now',
             onPress: () => navigation.navigate('KYC'),
           },
         ]
@@ -431,7 +431,7 @@ export default function SendMoneyScreen() {
         'Transfer failed. Please try again.'
       setAskPin(false)
       // Alert renders above the modal so the user always sees the error
-      Alert.alert('Transfer Failed', String(msg))
+      Alert.alert('Transfer failed', String(msg))
     } finally {
       setConfirming(false)
     }
@@ -792,7 +792,7 @@ const s = StyleSheet.create({
   inviteBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDarkSoft },
 
   // ── Cards and rows ───────────────────────────────────────────────────────────
-  card:         { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.edge, paddingHorizontal: 16, paddingVertical: 6 },
+  card:         { backgroundColor: colors.card, paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
   row:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, paddingVertical: 12 },
   rowLabel:     { fontSize: 14, lineHeight: 20, color: colors.textSoft },
@@ -807,14 +807,14 @@ const s = StyleSheet.create({
   // ── Buttons ──────────────────────────────────────────────────────────────────
   primaryBtn:       { minHeight: 52, marginTop: 24, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   primaryBtnText:   { fontSize: 16, fontWeight: '600', color: colors.onDark },
-  secondaryBtn:     { minHeight: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  secondaryBtn:     { minHeight: 52, borderRadius: 26, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   secondaryBtnText: { fontSize: 16, fontWeight: '600', color: colors.text },
   textBtn:          { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 
   // ── Sheets ───────────────────────────────────────────────────────────────────
   overlay:          { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet:            { width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '94%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  sheetHeader:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: SIDE + 4, paddingRight: 4, paddingTop: 10, paddingBottom: 4 },
+  sheetHeader:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: SIDE, paddingRight: 4, paddingTop: 10, paddingBottom: 4 },
   sheetTitle:       { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
   sheetScroll:      { flexGrow: 0, flexShrink: 1, paddingHorizontal: SIDE },
   sheetBtn:         { marginHorizontal: SIDE, marginTop: 12 },
@@ -822,7 +822,7 @@ const s = StyleSheet.create({
   heroAmount:       { fontSize: 32, lineHeight: 42, fontWeight: '700', color: colors.text, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   smallPrint:       { fontSize: 13, lineHeight: 17, color: colors.textSoft, marginTop: 12, marginBottom: 12 },
 
-  option:       { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  option:       { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1.5, borderColor: colors.tint, backgroundColor: colors.tint },
   optionShort:  { borderColor: colors.bad },
   optionTitle:  { fontSize: 15, fontWeight: '600', color: colors.text },
   badge:        { width: 44, height: 32, borderRadius: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },

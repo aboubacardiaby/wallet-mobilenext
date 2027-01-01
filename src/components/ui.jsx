@@ -156,15 +156,14 @@ export function MenuRow({ icon: Icon, title, sub, subColor, onPress, first, dang
   )
 }
 
-// `soft` is for a search box that stands between cards.
 export const Field = forwardRef(function Field(
-  { label, hint, error, left, right, style, boxStyle, inputStyle, onFocus, onBlur, multiline, soft, ...input }, ref,
+  { label, hint, error, left, right, style, boxStyle, inputStyle, onFocus, onBlur, multiline, ...input }, ref,
 ) {
   const [focused, setFocused] = useState(false)
   return (
     <View style={[ui.fieldWrap, style]}>
       {label ? <Text style={ui.label}>{label}</Text> : null}
-      <View style={[ui.field, multiline && ui.fieldTall, soft && ui.fieldSoft, focused && ui.fieldFocused, error && ui.fieldError, boxStyle]}>
+      <View style={[ui.field, multiline && ui.fieldTall, focused && ui.fieldFocused, error && ui.fieldError, boxStyle]}>
         {left}
         <TextInput
           ref={ref}
@@ -314,9 +313,10 @@ export const ui = StyleSheet.create({
 
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, marginBottom: 12 },
 
-  card:         { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.edge, paddingHorizontal: 16, paddingVertical: 6 },
+  // No border and no side space: the words stand on the same line as the titles.
+  card:         { backgroundColor: colors.card, paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
-  section:      { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 28, marginBottom: 10 },
+  section:      { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 24, marginBottom: 4 },
   sectionFirst: { marginTop: 0 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
   hint:         { fontSize: 13, lineHeight: 18, color: colors.textSoft },
@@ -338,9 +338,8 @@ export const ui = StyleSheet.create({
 
   fieldWrap:    { marginBottom: 16 },
   label:        { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 8 },
-  field:        { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 50, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, overflow: 'hidden' },
+  field:        { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 50, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderColor: colors.tint, backgroundColor: colors.tint, overflow: 'hidden' },
   fieldTall:    { alignItems: 'stretch', paddingVertical: 12 },
-  fieldSoft:    { borderColor: colors.edge },
   fieldFocused: { borderColor: colors.primary },
   fieldError:   { borderColor: colors.bad },
   fieldHint:    { marginTop: 6 },
@@ -352,8 +351,8 @@ export const ui = StyleSheet.create({
 
   btn:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, borderRadius: 26, paddingHorizontal: 20 },
   btn_primary:   { backgroundColor: colors.primary },
-  btn_secondary: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
-  btn_danger:    { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
+  btn_secondary: { backgroundColor: colors.tint },
+  btn_danger:    { backgroundColor: colors.tint },
   btn_text:      { minHeight: 48 },
   btnOff:        { backgroundColor: colors.primaryOff, borderColor: colors.primaryOff },
   btnText:       { fontSize: 16, fontWeight: '600', textAlign: 'center' },
@@ -365,7 +364,7 @@ export const ui = StyleSheet.create({
   segmentText:       { fontSize: 14, fontWeight: '600', color: colors.textSoft },
   segmentTextActive: { color: colors.primary },
 
-  chip:           { minHeight: 44, maxWidth: 220, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: colors.edge, backgroundColor: colors.card },
+  chip:           { minHeight: 44, maxWidth: 220, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: colors.tint, backgroundColor: colors.tint },
   chipRow:        { flexDirection: 'row', gap: 6 },
   chipFill:       { flexGrow: 1, flexShrink: 1, alignItems: 'center', paddingHorizontal: 4 },
   chipActive:     { backgroundColor: colors.primarySoft, borderColor: colors.primary },
@@ -374,7 +373,7 @@ export const ui = StyleSheet.create({
 
   overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet:       { width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: SIDE + 4, paddingRight: 4, paddingTop: 10, paddingBottom: 4 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: SIDE, paddingRight: 4, paddingTop: 10, paddingBottom: 4 },
   sheetTitle:  { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
   sheetScroll: { flexGrow: 0, flexShrink: 1, paddingHorizontal: SIDE },
 })

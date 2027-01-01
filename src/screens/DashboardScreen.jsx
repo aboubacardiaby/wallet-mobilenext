@@ -380,8 +380,8 @@ const s = StyleSheet.create({
   mainLabel:      { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   // ── Body ─────────────────────────────────────────────────────────────────────
-  sheetRows:    { paddingHorizontal: SIDE + 4 },
-  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.edge, backgroundColor: colors.card },
+  sheetRows:    { paddingHorizontal: SIDE },
+  promo:        { flexDirection: 'row', alignItems: 'center', gap: 8 },
   promoText:    { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   promoTitle:   { fontSize: 18, fontWeight: '700', color: colors.text },
   promoSub:     { fontSize: 13, color: colors.textSoft, marginTop: 4, marginBottom: 12 },
@@ -391,14 +391,14 @@ const s = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet:   { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
 
-  section:           { marginTop: 28 },
-  sectionHeader:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
+  section:           { marginTop: 24 },
+  sectionHeader:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 },
   sectionTitle:      { fontSize: 18, fontWeight: '700', color: colors.text },
-  sectionTitleAlone: { marginBottom: 10 },
+  sectionTitleAlone: { marginBottom: 4 },
   sectionNote:       { fontSize: 13, color: colors.textSoft },
   seeAll:            { fontSize: 14, fontWeight: '600', color: colors.primary },
 
-  card:    { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.edge, paddingHorizontal: 16 },
+  card:    { backgroundColor: colors.card },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
 
   skeletonRow:  { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },

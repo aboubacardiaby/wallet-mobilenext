@@ -191,7 +191,7 @@ const s = StyleSheet.create({
   phone:     { marginTop: 2, fontSize: 15, lineHeight: 20, color: colors.onDarkSoft, fontVariant: ['tabular-nums'] },
   badge:     { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, marginTop: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.glass },
   badgeText: { fontSize: 14, fontWeight: '600', color: colors.onDark },
-  kycCard:   { marginBottom: 28, paddingVertical: 16 },
+  kycCard:   { marginBottom: 24, paddingVertical: 0 },
   kycTitle:  { marginBottom: 4, fontSize: 16, fontWeight: '700', color: colors.text },
   kycBtn:    { marginTop: 16 },
   switch:  { marginBottom: 0 },
