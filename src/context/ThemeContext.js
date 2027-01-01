@@ -17,7 +17,7 @@ export const themes = {
     sub: '#6B7280',
     muted: '#9CA3AF',
     border: '#E5E7EB',
-    primary: '#0E9E98',
+    primary: '#4F46E5',
   },
   dark: {
     background: '#0A1628',
@@ -26,7 +26,7 @@ export const themes = {
     sub: '#9CA3AF',
     muted: '#6B7280',
     border: '#1F2937',
-    primary: '#2DD4BF',
+    primary: '#818CF8',
   },
 }
 
