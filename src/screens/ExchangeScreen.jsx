@@ -1,41 +1,17 @@
-import { useState, useEffect, useCallback } from 'react'
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import Toast from 'react-native-toast-message'
+import { useEffect, useMemo, useState } from 'react'
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { ArrowUpDown, RefreshCw, Search, TrendingDown, TrendingUp } from 'lucide-react-native'
-import api from '../api/client'
 import Spinner from '../components/Spinner'
 import PickerModal from '../components/PickerModal'
-import { Card, Field, Header, SectionTitle, ui } from '../components/ui'
+import { Button, Card, Field, Header, SectionTitle, ui } from '../components/ui'
+import useHomeCurrency from '../hooks/useHomeCurrency'
+import useRates from '../hooks/useRates'
+import { formatRate, listCurrencies, rateBetween } from '../utils/rates'
+import COUNTRIES from '../data/countries'
+import { CURRENCY_NAMES } from '../data/currencyNames'
 import { colors } from '../theme/colors'
 
-const TABLE_CURRENCIES = [
-  { code: 'EUR', name: 'Euro',            flag: '🇪🇺' },
-  { code: 'USD', name: 'US Dollar',       flag: '🇺🇸' },
-  { code: 'GBP', name: 'British Pound',   flag: '🇬🇧' },
-  { code: 'XAF', name: 'CFA Franc BEAC',  flag: '🌍' },
-  { code: 'MAD', name: 'Moroccan Dirham', flag: '🇲🇦' },
-  { code: 'NGN', name: 'Nigerian Naira',  flag: '🇳🇬' },
-  { code: 'GHS', name: 'Ghanaian Cedi',   flag: '🇬🇭' },
-  { code: 'KES', name: 'Kenyan Shilling', flag: '🇰🇪' },
-  { code: 'ZAR', name: 'S. African Rand', flag: '🇿🇦' },
-  { code: 'CAD', name: 'Canadian Dollar', flag: '🇨🇦' },
-  { code: 'CHF', name: 'Swiss Franc',     flag: '🇨🇭' },
-  { code: 'AED', name: 'UAE Dirham',      flag: '🇦🇪' },
-  { code: 'SAR', name: 'Saudi Riyal',     flag: '🇸🇦' },
-  { code: 'CNY', name: 'Chinese Yuan',    flag: '🇨🇳' },
-  { code: 'INR', name: 'Indian Rupee',    flag: '🇮🇳' },
-  { code: 'BRL', name: 'Brazilian Real',  flag: '🇧🇷' },
-  { code: 'JPY', name: 'Japanese Yen',    flag: '🇯🇵' },
-]
-
-const ALL_CURRENCIES = [{ code: 'XOF', name: 'West African CFA', flag: '🌍' }, ...TABLE_CURRENCIES]
-
-function fmt(n) {
-  if (n == null) return '—'
-  if (n >= 1000) return n.toLocaleString(undefined, { maximumFractionDigits: 2 })
-  if (n >= 1) return n.toLocaleString(undefined, { maximumFractionDigits: 4 })
-  return n.toFixed(6)
-}
+const CURRENCIES = listCurrencies(COUNTRIES, CURRENCY_NAMES, ['EUR', 'USD', 'GBP', 'XOF', 'GMD', 'XAF', 'NGN', 'GHS', 'MAD', 'CAD', 'CHF'])
 
 function timeAgo(ts) {
   if (!ts) return ''
@@ -46,64 +22,67 @@ function timeAgo(ts) {
 }
 
 export default function ExchangeScreen() {
-  const [rates, setRates] = useState({})
-  const [prevRates, setPrevRates] = useState({})
-  const [fetchedAt, setFetchedAt] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
+  const home = useHomeCurrency()
+  const { rates, previous, fetchedAt, loading, failed, refresh } = useRates()
+  // Nothing chosen yet: from the money of the account to euros.
+  const [from, setFrom] = useState(null)
+  const [to, setTo] = useState(null)
+  const fromCcy = from || home
+  const toCcy = to || (fromCcy === 'EUR' ? 'USD' : 'EUR')
+  const [amount, setAmount] = useState('1000')
   const [search, setSearch] = useState('')
-  const [fromCcy, setFromCcy] = useState('XOF')
-  const [toCcy, setToCcy] = useState('EUR')
-  const [fromAmt, setFromAmt] = useState('10000')
-  const [toAmt, setToAmt] = useState('')
-  const [converting, setConverting] = useState(false)
 
-  const loadRates = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true); else setRefreshing(true)
-    try {
-      const { data } = await api.get('exchange/rates?base=XOF&popular_only=true')
-      setPrevRates(rates)
-      setRates(data.rates)
-      setFetchedAt(data.fetched_at)
-    } catch {
-      if (!silent) Toast.show({ type: 'error', text1: 'Could not load exchange rates' })
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
-    }
-  }, [])
-
-  useEffect(() => { loadRates() }, [loadRates])
-
-  const convert = useCallback(async (amount, from, to) => {
-    if (!amount || isNaN(parseFloat(amount))) { setToAmt(''); return }
-    setConverting(true)
-    try {
-      const { data } = await api.get(`/exchange/convert?from=${from}&to=${to}&amount=${parseFloat(amount)}`)
-      setToAmt(fmt(data.result))
-    } catch { setToAmt('error') }
-    finally { setConverting(false) }
-  }, [])
-
+  // "Updated 2m ago" counts on while the page is open.
+  const [, tick] = useState(0)
   useEffect(() => {
-    const t = setTimeout(() => convert(fromAmt, fromCcy, toCcy), 400)
-    return () => clearTimeout(t)
-  }, [fromAmt, fromCcy, toCcy, convert])
+    const timer = setInterval(() => tick(n => n + 1), 30000)
+    return () => clearInterval(timer)
+  }, [])
 
-  // The converted amount as a number; NaN while empty or after a failed request.
-  const toValue = parseFloat(toAmt.replace(/,/g, ''))
-  const fromValue = parseFloat(fromAmt.replace(/,/g, ''))
+  const rate = rateBetween(rates, fromCcy, toCcy)
+  const value = parseFloat(amount.replace(/,/g, ''))
+  const result = rate && value >= 0 ? value * rate : null
+  const resultText = result == null ? '—'
+    : result > 0 && result < 0.01 ? formatRate(result)
+      : result.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
   const swap = () => {
-    setFromCcy(toCcy)
-    setToCcy(fromCcy)
-    if (!isNaN(toValue)) setFromAmt(String(toValue))
+    setFrom(toCcy)
+    setTo(fromCcy)
+    if (result > 0) setAmount(String(Number(result < 0.01 ? result.toPrecision(4) : result.toFixed(2))))
   }
 
-  const filtered = TABLE_CURRENCIES.filter(c =>
-    !search || c.code.toLowerCase().includes(search.toLowerCase()) ||
-    c.name.toLowerCase().includes(search.toLowerCase())
-  )
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return CURRENCIES.filter(c =>
+      c.code !== fromCcy && rateBetween(rates, fromCcy, c.code) &&
+      (!q || `${c.code} ${c.name} ${c.countries}`.toLowerCase().includes(q)))
+  }, [search, fromCcy, rates])
+
+  const renderRow = ({ item: c, index }) => {
+    const now = rateBetween(rates, fromCcy, c.code)
+    const before = rateBetween(previous, fromCcy, c.code)
+    const change = before ? now - before : 0
+    const Direction = change > 0 ? TrendingUp : change < 0 ? TrendingDown : null
+    return (
+      <View style={[s.rowBox, index === 0 && s.rowFirst, index === rows.length - 1 && s.rowLast]}>
+        <View style={[s.rateRow, index > 0 && ui.line]}>
+          <Text style={s.flag}>{c.flag}</Text>
+          <View style={ui.flex}>
+            <Text style={s.code}>{c.code}</Text>
+            <Text style={ui.hint} numberOfLines={1}>{c.name}</Text>
+          </View>
+          <View style={s.rateRight}>
+            <View style={s.rateValueRow}>
+              {Direction && <Direction size={14} color={change > 0 ? colors.good : colors.bad} />}
+              <Text style={s.rateValue}>{formatRate(now)}</Text>
+            </View>
+            <Text style={ui.hint}>1 {c.code} = {formatRate(1 / now)} {fromCcy}</Text>
+          </View>
+        </View>
+      </View>
+    )
+  }
 
   return (
     <View style={ui.page}>
@@ -113,100 +92,77 @@ export default function ExchangeScreen() {
         right={
           <TouchableOpacity
             style={s.refresh}
-            onPress={() => loadRates(true)}
-            disabled={refreshing}
+            onPress={refresh}
+            disabled={loading}
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel="Refresh rates"
           >
-            {refreshing
+            {loading
               ? <ActivityIndicator size="small" color={colors.onDark} />
               : <RefreshCw size={20} color={colors.onDark} />}
           </TouchableOpacity>
         }
       />
-      <ScrollView
+      <FlatList
+        data={rows}
+        keyExtractor={c => c.code}
+        renderItem={renderRow}
         contentContainerStyle={[ui.column, s.content]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadRates(true)} tintColor={colors.primary} />}
-      >
-        <Card style={s.converter}>
-          <View style={s.line}>
-            <CurrencyPicker label="Change from" value={fromCcy} onChange={setFromCcy} exclude={toCcy} />
-            <Field
-              style={s.amountField}
-              inputStyle={s.amountInput}
-              value={fromAmt}
-              onChangeText={setFromAmt}
-              keyboardType="numeric"
-              placeholder="0"
-              accessibilityLabel="Amount"
-            />
-          </View>
+        refreshControl={<RefreshControl refreshing={loading && !!rates} onRefresh={refresh} tintColor={colors.primary} />}
+        ListHeaderComponent={(
+          <>
+            <Card style={s.converter}>
+              <View style={s.line}>
+                <CurrencyPicker label="Change from" value={fromCcy} onChange={code => { setFrom(code); setTo(toCcy) }} exclude={toCcy} />
+                <Field
+                  style={s.amountField}
+                  inputStyle={s.amountInput}
+                  value={amount}
+                  onChangeText={setAmount}
+                  keyboardType="numeric"
+                  placeholder="0"
+                  accessibilityLabel="Amount"
+                />
+              </View>
 
-          <TouchableOpacity style={s.swap} onPress={swap} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Swap currencies">
-            <ArrowUpDown size={20} color={colors.primary} />
-          </TouchableOpacity>
+              <TouchableOpacity style={s.swap} onPress={swap} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Swap currencies">
+                <ArrowUpDown size={20} color={colors.primary} />
+              </TouchableOpacity>
 
-          <View style={s.line}>
-            <CurrencyPicker label="Change to" value={toCcy} onChange={setToCcy} exclude={fromCcy} />
-            <View style={s.result}>
-              {converting
-                ? <Spinner size="sm" />
-                : <Text style={s.resultText} numberOfLines={1} adjustsFontSizeToFit>{toAmt === 'error' ? 'Not available' : toAmt || '—'}</Text>}
-            </View>
-          </View>
-
-          {toValue > 0 && fromValue > 0 ? (
-            <Text style={[ui.hint, s.rateHint]}>1 {fromCcy} = {fmt(toValue / fromValue)} {toCcy}</Text>
-          ) : null}
-        </Card>
-
-        <SectionTitle right={fetchedAt ? <Text style={ui.hint}>Updated {timeAgo(fetchedAt)}</Text> : null}>
-          Value of 1 XOF
-        </SectionTitle>
-        <Field
-          placeholder="Search currency"
-          value={search}
-          onChangeText={setSearch}
-          autoCorrect={false}
-          left={<Search size={18} color={colors.textSoft} />}
-          style={s.search}
-        />
-
-        {loading ? (
-          <View style={s.loading}><Spinner /></View>
-        ) : filtered.length === 0 ? (
-          <Text style={[ui.body, s.none]}>No currency found</Text>
-        ) : (
-          <Card>
-            {filtered.map((c, i) => {
-              const rate = rates[c.code]
-              const prev = prevRates[c.code]
-              const change = prev != null ? rate - prev : 0
-              const Direction = change > 0 ? TrendingUp : change < 0 ? TrendingDown : null
-              return (
-                <View key={c.code} style={[s.rateRow, i > 0 && ui.line]}>
-                  <Text style={s.flag}>{c.flag}</Text>
-                  <View style={ui.flex}>
-                    <Text style={s.code}>{c.code}</Text>
-                    <Text style={ui.hint} numberOfLines={1}>{c.name}</Text>
-                  </View>
-                  <View style={s.rateRight}>
-                    <View style={s.rateValueRow}>
-                      {Direction && <Direction size={14} color={change > 0 ? colors.good : colors.bad} />}
-                      <Text style={s.rateValue}>{rate !== undefined ? fmt(rate) : '—'}</Text>
-                    </View>
-                    {rate ? <Text style={ui.hint}>1 {c.code} = {fmt(1 / rate)} XOF</Text> : null}
-                  </View>
+              <View style={s.line}>
+                <CurrencyPicker label="Change to" value={toCcy} onChange={code => { setTo(code); setFrom(fromCcy) }} exclude={fromCcy} />
+                <View style={s.result}>
+                  <Text style={s.resultText} numberOfLines={1} adjustsFontSizeToFit>{resultText}</Text>
                 </View>
-              )
-            })}
-          </Card>
+              </View>
+
+              {rate ? <Text style={[ui.hint, s.rateHint]}>1 {fromCcy} = {formatRate(rate)} {toCcy}</Text> : null}
+            </Card>
+
+            <SectionTitle right={fetchedAt ? <Text style={ui.hint}>Updated {timeAgo(fetchedAt)}</Text> : null}>
+              Value of 1 {fromCcy}
+            </SectionTitle>
+            {failed && rates ? <Text style={[ui.hint, s.old]}>Could not update. These are the last rates we have.</Text> : null}
+            <Field
+              placeholder="Search currency or country"
+              value={search}
+              onChangeText={setSearch}
+              autoCorrect={false}
+              left={<Search size={18} color={colors.textSoft} />}
+              style={s.search}
+            />
+          </>
         )}
-        <Text style={[ui.hint, s.disclaimer]}>Rates are indicative · Source: exchangerate-api.com</Text>
-      </ScrollView>
+        ListEmptyComponent={rates
+          ? <Text style={[ui.body, s.none]}>No currency found</Text>
+          : failed
+            ? <><Text style={[ui.body, s.none]}>Could not load the rates. Check your internet.</Text><Button title="Try again" onPress={refresh} loading={loading} /></>
+            : <View style={s.loading}><Spinner /></View>}
+        ListFooterComponent={<Text style={[ui.hint, s.disclaimer]}>Rates are indicative · Source: exchangerate-api.com</Text>}
+      />
     </View>
   )
 }
@@ -217,7 +173,7 @@ function CurrencyPicker({ label, value, onChange, exclude }) {
       <PickerModal
         value={value}
         onChange={c => onChange(c.code)}
-        options={ALL_CURRENCIES.filter(c => c.code !== exclude)}
+        options={CURRENCIES.filter(c => c.code !== exclude)}
         placeholder={label}
         labelField="code"
         subField="name"
@@ -243,6 +199,10 @@ const s = StyleSheet.create({
   search:       { marginBottom: 12 },
   loading:      { paddingVertical: 40, alignItems: 'center' },
   none:         { textAlign: 'center', paddingVertical: 24 },
+  old:          { marginBottom: 8, color: colors.warn },
+  rowBox:       { paddingHorizontal: 16, backgroundColor: colors.card, borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.line },
+  rowFirst:     { borderTopWidth: 1, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
+  rowLast:      { borderBottomWidth: 1, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
   rateRow:      { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   flag:         { fontSize: 20, width: 28, textAlign: 'center' },
   code:         { fontSize: 15, fontWeight: '600', color: colors.text },

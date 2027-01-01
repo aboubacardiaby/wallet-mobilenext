@@ -18,6 +18,9 @@ import EmptyState from '../components/EmptyState'
 import PurpleGlow from '../components/PurpleGlow'
 import { TopUpArt } from '../components/WelcomeArt'
 import { MenuRow, SheetHeader } from '../components/ui'
+import useHomeCurrency from '../hooks/useHomeCurrency'
+import useRates from '../hooks/useRates'
+import { formatRate, rateBetween } from '../utils/rates'
 import { colors } from '../theme/colors'
 
 const MAIN_ACTIONS = [
@@ -46,6 +49,8 @@ export default function DashboardScreen() {
   const navigation  = useNavigation()
   const insets      = useSafeAreaInsets()
   const { user }    = useAuth()
+  const homeCurrency = useHomeCurrency()
+  const { rates, fetchedAt, refresh: refreshRates } = useRates()
 
   const [wallet, setWallet]           = useState(null)
   const [txs, setTxs]                 = useState([])
@@ -53,8 +58,6 @@ export default function DashboardScreen() {
   const [loadingTxs, setLoadingTxs]   = useState(true)
   const [hideBalance, setHideBalance] = useState(false)
   const [moreOpen, setMoreOpen]       = useState(false)
-  const [ticker, setTicker]           = useState(null)
-  const [tickerAt, setTickerAt]       = useState(null)
   const [refreshing, setRefreshing]   = useState(false)
 
   const fetchWallet = async () => {
@@ -73,22 +76,20 @@ export default function DashboardScreen() {
     finally { setLoadingTxs(false) }
   }
 
-  const fetchTicker = async () => {
-    try {
-      const { data } = await api.get('exchange/rates?base=XOF&popular_only=true')
-      const picks = ['EUR', 'USD', 'GBP']
-      setTicker(picks.map(code => ({ code, rate: data.rates[code] })).filter(x => x.rate))
-      setTickerAt(new Date())
-    } catch { /* silent */ }
-  }
+  const home = wallet?.currency || homeCurrency
+  const ticker = ['EUR', 'USD', 'GBP', 'XOF']
+    .filter(code => code !== home)
+    .slice(0, 3)
+    .map(code => ({ code, rate: rateBetween(rates, code, home) }))
+    .filter(x => x.rate)
 
   const onRefresh = async () => {
     setRefreshing(true)
-    await Promise.all([fetchWallet(), fetchTxs(), fetchTicker()])
+    await Promise.all([fetchWallet(), fetchTxs(), refreshRates()])
     setRefreshing(false)
   }
 
-  useEffect(() => { fetchWallet(); fetchTxs(); fetchTicker() }, [])
+  useEffect(() => { fetchWallet(); fetchTxs() }, [])
 
   // This tab stays mounted while other screens open on top of it, so it must refresh when it
   // regains focus; otherwise a completed top-up leaves the old balance on screen until the
@@ -239,11 +240,11 @@ export default function DashboardScreen() {
         )}
 
         {/* ── Exchange rates ── */}
-        {ticker && ticker.length > 0 && (
+        {ticker.length > 0 && (
           <View style={s.section}>
             <View style={s.sectionHeader}>
               <Text style={s.sectionTitle}>Exchange rates</Text>
-              <Text style={s.sectionNote}>Updated {formatTime(tickerAt)}</Text>
+              <Text style={s.sectionNote}>Updated {formatTime(new Date(fetchedAt * 1000))}</Text>
             </View>
             <TouchableOpacity
               style={[s.card, s.rates]}
@@ -253,10 +254,8 @@ export default function DashboardScreen() {
             >
               {ticker.map(({ code, rate }) => (
                 <View key={code} style={s.rate}>
-                  <Text style={s.rateCode}>1 XOF in {code}</Text>
-                  <Text style={s.rateValue}>
-                    {rate < 0.01 ? rate.toFixed(6) : rate.toFixed(4)}
-                  </Text>
+                  <Text style={s.rateCode}>1 {code}</Text>
+                  <Text style={s.rateValue}>{formatRate(rate)} <Text style={s.rateUnit}>{home}</Text></Text>
                 </View>
               ))}
             </TouchableOpacity>
@@ -381,5 +380,6 @@ const s = StyleSheet.create({
   rates:     { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 14 },
   rate:      { gap: 4 },
   rateCode:  { fontSize: 12, color: colors.textSoft },
+  rateUnit:  { fontSize: 12, fontWeight: '400' },
   rateValue: { fontSize: 15, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
 })

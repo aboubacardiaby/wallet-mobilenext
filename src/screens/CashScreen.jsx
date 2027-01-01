@@ -4,17 +4,17 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ShieldCheck } from 'lucide-react-native'
 import api from '../api/client'
-import { useAuth } from '../context/AuthContext'
 import AmountPage from '../components/AmountPage'
 import { PadLink } from '../components/PadPage'
 import useStepBack from '../hooks/useStepBack'
 import { AmountTop, Button, Card, Field, Page, ui } from '../components/ui'
+import useHomeCurrency from '../hooks/useHomeCurrency'
 import { colors } from '../theme/colors'
 
 export default function CashScreen() {
   const navigation = useNavigation()
   const route = useRoute()
-  const { user } = useAuth()
+  const currency = useHomeCurrency()
   const isCashIn = route.params?.type === 'in'
 
   // First the amount, then the rest.
@@ -89,7 +89,7 @@ export default function CashScreen() {
         title={title}
         amount={amount}
         onChange={setAmount}
-        currency={user?.home_currency}
+        currency={currency}
         hint={isCashIn ? 'Give this amount to an agent' : 'Collect this amount from an agent'}
         onNext={() => setStep('details')}
         onBack={() => navigation.goBack()}
@@ -102,7 +102,7 @@ export default function CashScreen() {
     <Page
       title={title}
       onBack={waiting ? undefined : backToAmount}
-      hero={waiting ? null : <AmountTop text={`${Number(amount).toLocaleString()} ${user?.home_currency || ''}`} onPress={backToAmount} />}
+      hero={waiting ? null : <AmountTop text={`${Number(amount).toLocaleString()} ${currency}`} onPress={backToAmount} />}
     >
       {waiting ? (
         <>

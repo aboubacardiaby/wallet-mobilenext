@@ -4,6 +4,7 @@ import Toast from 'react-native-toast-message'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import AmountPage from '../components/AmountPage'
+import useHomeCurrency from '../hooks/useHomeCurrency'
 import useCountries from '../hooks/useCountries'
 import useRecipients from '../hooks/useRecipients'
 import { countryOfPhone, localPart, phoneError } from '../utils/phone'
@@ -11,6 +12,7 @@ import { countryOfPhone, localPart, phoneError } from '../utils/phone'
 export default function RequestMoneyScreen() {
   const navigation = useNavigation()
   const { user } = useAuth()
+  const currency = useHomeCurrency()
   const { countries } = useCountries()
   const { recipients } = useRecipients()
   const [picked, setPicked] = useState(null)
@@ -46,7 +48,7 @@ export default function RequestMoneyScreen() {
       title="Request money"
       amount={amount}
       onChange={setAmount}
-      currency={user?.home_currency}
+      currency={currency}
       who={{
         label: 'Request from',
         phone: fromPhone,

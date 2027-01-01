@@ -15,6 +15,7 @@ import Spinner from '../components/Spinner'
 import COUNTRIES from '../data/countries'
 import { qrPayment } from '../utils/qrPayment'
 import { Button, Field, SheetHeader, TopBar, ui } from '../components/ui'
+import useHomeCurrency from '../hooks/useHomeCurrency'
 import { colors } from '../theme/colors'
 
 const TABS = [
@@ -28,6 +29,7 @@ export default function QRScreen() {
   const insets = useSafeAreaInsets()
   const focused = useIsFocused()
   const { user } = useAuth()
+  const currency = useHomeCurrency()
   const [tab, setTab] = useState(route.params?.tab || 'receive')
   const [sheet, setSheet] = useState(null) // 'amount', 'text', 'found' or 'wrong'
   const [amount, setAmount] = useState('')
@@ -116,7 +118,7 @@ export default function QRScreen() {
                     ? <Button title="Try again" kind="secondary" onPress={() => generate(0)} />
                     : <Spinner color={colors.primary} />}
               </View>
-              {shownAmount > 0 && <Text style={s.amount}>{shownAmount.toLocaleString()} {qrPayload?.currency || user?.home_currency}</Text>}
+              {shownAmount > 0 && <Text style={s.amount}>{shownAmount.toLocaleString()} {qrPayload?.currency || currency}</Text>}
               <Text style={[ui.hint, s.centerText]}>Ask the sender to scan this code</Text>
             </View>
             {qrPayload && (
@@ -157,7 +159,7 @@ export default function QRScreen() {
                     keyboardType="decimal-pad"
                     value={amount}
                     onChangeText={setAmount}
-                    right={qrPayload?.currency || user?.home_currency ? <Text style={ui.unit}>{qrPayload?.currency || user.home_currency}</Text> : null}
+                    right={qrPayload?.currency || currency ? <Text style={ui.unit}>{qrPayload?.currency || currency}</Text> : null}
                   />
                   <Button title="Update code" onPress={() => generate(parseFloat(amount) || 0)} loading={loading} />
                 </>
