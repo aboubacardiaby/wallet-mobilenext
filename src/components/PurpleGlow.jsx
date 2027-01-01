@@ -1,14 +1,15 @@
 // The purple background behind headers. Our own drawing, made in code: no outside artwork.
-// Place it first inside a view that has `overflow: 'hidden'`.
-import { useId } from 'react'
-import { StyleSheet, View } from 'react-native'
+// Place it first inside a view that has `overflow: 'hidden'`. It is always as tall as the window,
+// so a short header and a full page show the same picture and nothing jumps between pages.
+import { useId, useRef } from 'react'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { colors } from '../theme/colors'
 
 // Soft lights over the purple: violet in the middle, a cool one left, a warm one right.
 const LIGHTS = [
-  { key: 'v', color: colors.glow, opacity: '0.6',  cx: '0.55', cy: '0.35', rx: '0.7', ry: '0.45' },
+  { key: 'v', color: colors.glow, opacity: '0.6',  cx: '0.55', cy: '0.2', rx: '0.75', ry: '0.5' },
   { key: 'c', color: '#2F6F8F',   opacity: '0.55', cx: '0',    cy: '0.7',  rx: '0.6', ry: '0.35' },
   { key: 'w', color: '#8A4A5E',   opacity: '0.6',  cx: '1',    cy: '0.75', rx: '0.6', ry: '0.35' },
 ]
@@ -16,10 +17,13 @@ const LIGHTS = [
 export default function PurpleGlow() {
   // Several screens stay open at once in the tabs, so each drawing needs its own ids.
   const id = useId().replace(/:/g, '')
+  // The window gets shorter when the keyboard opens; the background should not move then.
+  const tallest = useRef(0)
+  tallest.current = Math.max(tallest.current, useWindowDimensions().height)
   return (
     <View style={[StyleSheet.absoluteFill, s.base]}>
       <StatusBar style="light" />
-      <Svg width="100%" height="100%">
+      <Svg width="100%" height={tallest.current} style={s.picture}>
         <Defs>
           <LinearGradient id={`a${id}`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={colors.deep} />
@@ -40,5 +44,6 @@ export default function PurpleGlow() {
 }
 
 const s = StyleSheet.create({
-  base: { backgroundColor: colors.deep, pointerEvents: 'none' },
+  picture: { flexShrink: 0 }, // a short header shows the top of it, not a squeezed copy
+  base: { backgroundColor: colors.deep, pointerEvents: 'none', overflow: 'hidden' },
 })
