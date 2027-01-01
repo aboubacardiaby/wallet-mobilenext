@@ -151,7 +151,7 @@ export default function ProfileScreen() {
               <Switch
                 value={isDark}
                 onValueChange={toggleTheme}
-                trackColor={{ true: colors.primary }}
+                trackColor={{ true: colors.primary, false: '#C3C8D6' }}
                 thumbColor="#fff"
                 activeThumbColor="#fff"
                 accessibilityLabel="Dark mode"

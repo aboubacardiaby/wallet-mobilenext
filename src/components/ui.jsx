@@ -1,19 +1,19 @@
 // The shared look of the app. Build screens from these so they all match.
 import { forwardRef, useState } from 'react'
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
+  View, Text, TextInput, TouchableOpacity, StyleSheet, Switch,
   ScrollView, KeyboardAvoidingView, Platform,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
-import { ArrowLeft, ChevronRight, X } from 'lucide-react-native'
+import { ArrowLeft, ChevronRight, Eye, EyeOff, X } from 'lucide-react-native'
 import Spinner from './Spinner'
 import { colors } from '../theme/colors'
 
 // Each field draws its own focus border, so the browser's black box is not needed.
 export const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 
-export function Header({ title, back = true, right }) {
+export function Header({ title, back = true, onBack, right }) {
   const { top } = useSafeAreaInsets()
   const navigation = useNavigation()
   return (
@@ -22,7 +22,7 @@ export function Header({ title, back = true, right }) {
         {back && (
           <TouchableOpacity
             style={ui.backBtn}
-            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'))}
+            onPress={onBack ?? (() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main')))}
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel="Go back"
@@ -38,11 +38,11 @@ export function Header({ title, back = true, right }) {
 }
 
 // Header plus a scrolling page that stays clear of the keyboard.
-export function Page({ title, back, right, children, ...scrollProps }) {
+export function Page({ title, back, onBack, right, children, ...scrollProps }) {
   const { bottom } = useSafeAreaInsets()
   return (
     <KeyboardAvoidingView style={ui.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Header title={title} back={back} right={right} />
+      <Header title={title} back={back} onBack={onBack} right={right} />
       <ScrollView
         style={ui.flex}
         contentContainerStyle={{ paddingTop: 20, paddingBottom: bottom + 32 }}
@@ -53,6 +53,38 @@ export function Page({ title, back, right, children, ...scrollProps }) {
         <View style={ui.column}>{children}</View>
       </ScrollView>
     </KeyboardAvoidingView>
+  )
+}
+
+// The screens before sign-in: no header, content in the middle.
+export function AuthPage({ icon: Icon, title, sub, children }) {
+  const { top, bottom } = useSafeAreaInsets()
+  return (
+    <KeyboardAvoidingView style={ui.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        contentContainerStyle={[ui.auth, { paddingTop: top + 32, paddingBottom: bottom + 24 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={ui.authTop}>
+          <View style={ui.authIcon}><Icon size={30} color={colors.onDark} /></View>
+          <Text style={ui.authTitle} accessibilityRole="header">{title}</Text>
+          {sub ? <Text style={[ui.body, ui.authSub]}>{sub}</Text> : null}
+        </View>
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  )
+}
+
+// "Step 2 of 4" with a thin bar, for forms split over several pages.
+export function Steps({ step, total, label }) {
+  return (
+    <View style={ui.steps} accessibilityLabel={`Step ${step} of ${total}${label ? `, ${label}` : ''}`}>
+      <Text style={ui.hint}>Step {step} of {total}</Text>
+      <View style={ui.track}><View style={[ui.trackFill, { width: `${(step / total) * 100}%` }]} /></View>
+      {label ? <Text style={ui.stepLabel}>{label}</Text> : null}
+    </View>
   )
 }
 
@@ -133,6 +165,51 @@ export const Field = forwardRef(function Field(
   )
 })
 
+export function PinField({ value, onChangeText, ...rest }) {
+  const [show, setShow] = useState(false)
+  return (
+    <Field
+      placeholder="••••"
+      secureTextEntry={!show}
+      keyboardType="number-pad"
+      maxLength={4}
+      value={value}
+      onChangeText={onChangeText}
+      inputStyle={ui.pin}
+      right={
+        <TouchableOpacity
+          style={ui.eye}
+          onPress={() => setShow(v => !v)}
+          accessibilityRole="button"
+          accessibilityLabel={show ? 'Hide PIN' : 'Show PIN'}
+        >
+          {show ? <EyeOff size={20} color={colors.textSoft} /> : <Eye size={20} color={colors.textSoft} />}
+        </TouchableOpacity>
+      }
+      {...rest}
+    />
+  )
+}
+
+export function SwitchRow({ label, sub, value, onValueChange, style }) {
+  return (
+    <View style={[ui.switchRow, style]}>
+      <View style={ui.flex}>
+        <Text style={ui.menuTitle}>{label}</Text>
+        {sub ? <Text style={ui.hint}>{sub}</Text> : null}
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{ true: colors.primary, false: '#C3C8D6' }}
+        thumbColor="#fff"
+        activeThumbColor="#fff"
+        accessibilityLabel={label}
+      />
+    </View>
+  )
+}
+
 // kind: primary (one per screen), secondary, danger or text
 export function Button({ title, onPress, loading, disabled, kind = 'primary', icon: Icon, style }) {
   const off = disabled && !loading
@@ -212,6 +289,20 @@ export const ui = StyleSheet.create({
   headerRow:   { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
   headerTitle: { flex: 1, fontSize: 20, fontWeight: '700', color: colors.onDark },
   backBtn:     { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' },
+
+  auth:      { flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 24 },
+  authTop:   { alignItems: 'center', marginBottom: 32 },
+  authIcon:  { width: 64, height: 64, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  authTitle: { fontSize: 26, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  authSub:   { textAlign: 'center', marginTop: 6 },
+
+  steps:     { marginBottom: 20 },
+  track:     { height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 8, overflow: 'hidden' },
+  trackFill: { height: 4, borderRadius: 2, backgroundColor: colors.primary },
+  stepLabel: { fontSize: 18, fontWeight: '700', color: colors.text, marginTop: 20 },
+
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, marginBottom: 12 },
+  eye:       { width: 44, height: 46, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
 
   card:         { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
