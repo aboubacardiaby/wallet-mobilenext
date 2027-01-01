@@ -94,7 +94,7 @@ export function MenuRow({ icon: Icon, title, sub, subColor, onPress, first, dang
         <Text style={[ui.menuTitle, danger && { color: colors.bad }]}>{title}</Text>
         {sub ? <Text style={[ui.hint, subColor && { color: subColor }]}>{sub}</Text> : null}
       </View>
-      {right ?? (danger ? null : <ChevronRight size={18} color={colors.textSoft} />)}
+      {right ?? (danger || !onPress ? null : <ChevronRight size={18} color={colors.textSoft} />)}
     </>
   )
   if (!onPress) return <View style={[ui.menuRow, !first && ui.line]}>{body}</View>
