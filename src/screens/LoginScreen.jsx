@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { ChevronDown } from 'lucide-react-native'
 import { Haptics } from '../utils/haptics'
 import { groupDigits, onlyDigits, phoneError } from '../utils/phone'
 import api from '../api/client'
 import useCountries from '../hooks/useCountries'
-import PickerModal from '../components/PickerModal'
-import PadPage, { PadButton, pad, padInput } from '../components/PadPage'
-import { colors } from '../theme/colors'
+import PhoneBox from '../components/PhoneBox'
+import PadPage, { PadButton } from '../components/PadPage'
 
 // People in Africa mostly receive money, people abroad mostly send it.
 const AFRICA = [
@@ -87,44 +84,16 @@ export default function LoginScreen() {
       onKey={press}
       below={<PadButton title="Continue" onPress={submit} disabled={!phone || loading} />}
     >
-      <View style={pad.box}>
-        <PickerModal
-          value={country.name}
-          onChange={c => { setCode(c.code); setError('') }}
-          options={countries}
-          placeholder="Country"
-          subField="dial"
-          renderLeading={c => <Text style={s.listFlag}>{c.flag}</Text>}
-          renderTrigger={(_, open) => (
-            <TouchableOpacity style={s.country} onPress={open} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Country: ${country.name}, ${country.dial}. Change`}>
-              <Text style={s.flag}>{country.flag}</Text>
-              <Text style={s.dial}>{country.dial}</Text>
-              <ChevronDown size={16} color={colors.onDark} />
-            </TouchableOpacity>
-          )}
-        />
-        <TextInput
-          {...padInput}
-          style={pad.text}
-          placeholder="Phone number"
-          placeholderTextColor={colors.onDarkSoft}
-          selectionColor={colors.onDark}
-          accessibilityLabel="Phone number"
-          autoComplete="off"
-          value={phone}
-          onChangeText={v => { setPhone(groupDigits(v)); setError('') }}
-          onSubmitEditing={submit}
-          editable={!loading}
-          autoFocus
-        />
-      </View>
+      <PhoneBox
+        country={country}
+        countries={countries}
+        onCountry={c => { setCode(c.code); setError('') }}
+        value={phone}
+        onChangeText={v => { setPhone(groupDigits(v)); setError('') }}
+        onSubmitEditing={submit}
+        editable={!loading}
+        autoFocus
+      />
     </PadPage>
   )
 }
-
-const s = StyleSheet.create({
-  country:  { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch', paddingLeft: 16, paddingRight: 12, borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.28)' },
-  flag:     { fontSize: 18, color: colors.onDark },
-  listFlag: { fontSize: 18, width: 26, textAlign: 'center', color: colors.text },
-  dial:     { fontSize: 20, fontWeight: '600', color: colors.onDark, fontVariant: ['tabular-nums'] },
-})

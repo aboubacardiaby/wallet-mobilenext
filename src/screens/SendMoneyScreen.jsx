@@ -8,8 +8,8 @@ import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/nativ
 import { CardField, useStripe } from '@stripe/stripe-react-native'
 import Toast from 'react-native-toast-message'
 import {
-  ArrowLeftRight, Building2, Check, CheckCircle, ChevronDown, ChevronRight, ChevronUp,
-  CreditCard, Home, Mail, Plus, Shield, Smartphone, Trash2, TrendingUp, UserPlus, Wallet, X,
+  Building2, Check, CheckCircle, ChevronRight, 
+  CreditCard, Mail, Plus, Shield, Smartphone, Trash2, UserPlus, Wallet, X,
 } from 'lucide-react-native'
 import { Haptics } from '../utils/haptics'
 import { inviteFriend } from '../utils/invite'
@@ -20,10 +20,11 @@ import TransactionItem from '../components/TransactionItem'
 import PurpleGlow from '../components/PurpleGlow'
 import Avatar from '../components/Avatar'
 import ScanTab from '../components/ScanTab'
-import AmountPage from '../components/AmountPage'
-import Enter from '../components/Enter'
-import useStepBack from '../hooks/useStepBack'
-import { AmountTop, Header, Lip } from '../components/ui'
+import AmountPage, { Chips } from '../components/AmountPage'
+import { pad } from '../components/PadPage'
+import COUNTRIES from '../data/countries'
+import { countryOfPhone, localPart, phoneError } from '../utils/phone'
+import { Lip } from '../components/ui'
 import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
 import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
@@ -106,14 +107,6 @@ const TYPE_BADGE = {
   google_pay:   { text: 'G',  bg: '#4285F4', fg: '#fff' },
 }
 
-const NAV_TABS = [
-  { label: 'Home',     icon: Home,           screen: 'Dashboard' },
-  { label: 'History',  icon: ArrowLeftRight, screen: 'Transactions' },
-  { screen: 'QR' }, // the round button in the middle
-  { label: 'Exchange', icon: TrendingUp,     screen: 'Exchange' },
-  { label: 'Profile',  icon: Avatar,         screen: 'Profile' },
-]
-
 const DELIVERY_NAMES = { wave: 'Wave Mobile Money', cash: 'Cash Pickup', mobile_wallet: 'Mobile Money' }
 const deliveryName = (id) => DELIVERY_NAMES[id] || 'Kalipeh Wallet'
 
@@ -150,17 +143,13 @@ export default function SendMoneyScreen() {
   const { user } = useAuth()
   const { createPaymentMethod } = useStripe()
 
-  // First the amount on its own page, then who gets it and how.
-  const [step, setStep]                     = useState(route.params?.autoConfirm ? 'details' : 'amount')
   const [toPhone, setToPhone]               = useState(route.params?.to_phone || '')
   const [delivery, setDelivery]             = useState(route.params?.delivery || 'wallet')
   const [mobileWalletProvider, setMobileWalletProvider] = useState('')
   const [description, setDescription]       = useState('')
   const [amount, setAmount]                 = useState('')
   const [recipientName, setRecipientName]   = useState('')
-  const [touchedPhone, setTouchedPhone]     = useState(false)
   const [destCountry, setDestCountry]       = useState(DEST_COUNTRIES[16])
-  const [showCountryPicker, setShowCountryPicker] = useState(false)
   const [liveRate, setLiveRate]             = useState(null)
   const [rateLoading, setRateLoading]       = useState(false)
   const [loading, setLoading]               = useState(false)
@@ -179,13 +168,19 @@ export default function SendMoneyScreen() {
   const [saveCard, setSaveCard]                   = useState(true)
 
   const deviceCcy = useDeviceCurrency()
-  const { wallet, setWallet, transactions, setTransactions, refresh: refreshWallet } = useWalletBalance()
+  const { wallet, setWallet, refresh: refreshWallet } = useWalletBalance()
   const { paymentMethods, setPaymentMethods, refresh: refreshPaymentMethods } = usePaymentMethods()
   const { recipients: savedRecipients, setRecipients: setSavedRecipients, refresh: refreshRecipients } = useRecipients()
   const countryCcy   = getCurrencyByCountryName(user?.country || user?.home_country)
   const senderCcy    = countryCcy || user?.home_currency || deviceCcy || wallet?.currency || 'USD'
   const destCcy      = destCountry.currency
-  const { quote, loading: quoteLoading, refresh: fetchQuote } = useTransferQuote(toPhone, amount, senderCcy, destCcy)
+  // Empty when the number is complete. The recipient is only looked up then.
+  const destCode     = COUNTRIES.find(c => c.dial === destCountry.dial)?.code
+  const phoneProblem = !toPhone.trim() ? 'Enter a phone number'
+    : toPhone.startsWith(destCountry.dial) ? phoneError(localPart(toPhone, destCountry), { ...destCountry, code: destCode })
+      : toPhone.trim().length > 5 ? '' : 'This number is not complete'
+  const phoneOk      = !phoneProblem
+  const { quote, loading: quoteLoading, refresh: fetchQuote } = useTransferQuote(phoneOk ? toPhone : '', amount, senderCcy, destCcy)
   const sendAmt      = parseFloat(amount) || 0
   const fee          = parseFloat((sendAmt * FEE_RATE).toFixed(2))
   const netAmt       = parseFloat((sendAmt - fee).toFixed(2))
@@ -193,7 +188,6 @@ export default function SendMoneyScreen() {
   const receivedAmt  = effectiveRate && netAmt > 0
     ? parseFloat((netAmt * effectiveRate).toFixed(2))
     : null
-  const isValid    = toPhone.trim().length > 5 && sendAmt > 0
   const savedCards = paymentMethods.filter(m => m.type === 'card')
   const savedACH   = paymentMethods.filter(m => m.type === 'ach' || m.type === 'bank_transfer')
   const savedMobileWallets = paymentMethods.filter(m => getProviderById(m.type))
@@ -210,8 +204,15 @@ export default function SendMoneyScreen() {
       if (match) setDestCountry(match)
     }
     // Reset trigger when a new autoConfirm signal arrives
-    if (route.params?.autoConfirm) { autoConfirmTriggered.current = false; setStep('details') }
+    if (route.params?.autoConfirm) { autoConfirmTriggered.current = false }
   }, [route.params?.to_phone, route.params?.country_name, route.params?.delivery, route.params?.amount, route.params?.autoConfirm])
+
+  // A saved or pasted number brings its own country, so the right currency is used.
+  useEffect(() => {
+    if (!toPhone.startsWith('+') || toPhone.startsWith(destCountry.dial)) return
+    const match = countryOfPhone(toPhone, DEST_COUNTRIES)
+    if (match) setDestCountry(match)
+  }, [toPhone, destCountry])
 
   // Auto-open confirm sheet when navigated here from "Repeat Transfer"
   useEffect(() => {
@@ -244,9 +245,6 @@ export default function SendMoneyScreen() {
   useEffect(() => {
     if (quote?.recipient_found && quote?.exchange_rate) setLiveRate(quote.exchange_rate)
   }, [quote])
-
-  const backToAmount = useCallback(() => setStep('amount'), [])
-  useStepBack(step === 'details' && !result, backToAmount)
 
   // Refresh payment methods and recipients when the screen is focused
   useFocusEffect(useCallback(() => {
@@ -742,7 +740,6 @@ export default function SendMoneyScreen() {
               setAmount('')
               setToPhone('')
               setDescription('')
-              setStep('amount')
               setSelectedPayMethod(null)
               setPaymentChosen(false)
             }}
@@ -768,8 +765,6 @@ export default function SendMoneyScreen() {
 
   // ── Main screen ───────────────────────────────────────────────────────────────
   const providers = getWalletProvidersForCountry(destCountry.name)
-  const phoneEntered = toPhone.length > 5
-  const phoneMissing = touchedPhone && !toPhone.trim()
   const canConfirm = paymentChosen && pin.length === 4 && !confirming
   const rateText = `1 ${senderCcy} = ${effectiveRate ? effectiveRate.toFixed(4) : '—'} ${destCcy}`
 
@@ -814,270 +809,87 @@ export default function SendMoneyScreen() {
     </TouchableOpacity>
   )
 
-  if (step === 'amount') {
-    return (
-      <AmountPage
-        title="Send money"
-        amount={amount}
-        onChange={setAmount}
-        currency={senderCcy}
-        hint={sendAmt > 0 ? `Fee ${money(fee, senderCcy)} (1.5%)` : 'Fee 1.5%'}
-        balance={wallet ? `Wallet • ${money(wallet.balance, wallet.currency || senderCcy)}` : 'Wallet'}
-        note={description}
-        onNote={setDescription}
-        onNext={() => setStep('details')}
-        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'))}
-      />
-    )
-  }
+  const newPerson = !quoteLoading && phoneOk && quote && !quote.recipient_found
+  const status = !phoneOk ? ''
+    : quoteLoading ? 'Checking…'
+      : quote?.recipient_found ? `✓ ${quote.recipient_name} · Verified`
+        : newPerson ? 'No Kalipeh account yet' : ''
 
   return (
-    <KeyboardAvoidingView style={s.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Header
+    <View style={s.page}>
+      <AmountPage
         title="Send money"
-        onBack={backToAmount}
         right={(
           <TouchableOpacity style={s.inviteBtn} onPress={inviteFriend} activeOpacity={0.7} accessibilityRole="button">
             <Text style={s.inviteBtnText}>Invite friends</Text>
           </TouchableOpacity>
         )}
-      >
-        <AmountTop text={money(sendAmt, senderCcy)} onPress={backToAmount} />
-      </Header>
-      <ScrollView
-        style={s.flex}
-        contentContainerStyle={s.pageContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Enter style={s.column}>
-
-          {/* ── Who ── */}
-          <Text style={s.sectionTitle}>Recipient</Text>
-          <View style={s.card}>
+        amount={amount}
+        onChange={setAmount}
+        currency={senderCcy}
+        hint={sendAmt > 0
+          ? `Fee ${money(fee, senderCcy)} · They get ${rateLoading ? '…' : receivedAmt != null ? money(receivedAmt, destCcy) : '—'}`
+          : 'Fee 1.5%'}
+        balance={wallet ? `Wallet • ${money(wallet.balance, wallet.currency || senderCcy)}` : 'Wallet'}
+        who={{
+          label: 'Send to',
+          status,
+          phone: toPhone,
+          onPhone: setToPhone,
+          country: destCountry,
+          onCountry: setDestCountry,
+          countries: DEST_COUNTRIES,
+          people: savedRecipients,
+          check: () => phoneProblem,
+          right: (
             <TouchableOpacity
-              style={s.countryRow}
-              onPress={() => setShowCountryPicker(v => !v)}
+              style={s.iconBtn}
+              onPress={() => navigation.navigate('Recipients')}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel={`Country: ${destCountry.name}. Change`}
+              accessibilityLabel="Saved recipients"
             >
-              <Text style={s.flag}>{destCountry.flag}</Text>
-              <Text style={s.countryName}>{destCountry.name}</Text>
-              <Text style={s.hint}>{destCcy}</Text>
-              {showCountryPicker
-                ? <ChevronUp size={18} color={colors.textSoft} />
-                : <ChevronDown size={18} color={colors.textSoft} />}
+              <UserPlus size={20} color={colors.onDark} />
             </TouchableOpacity>
-
-            {showCountryPicker && (
-              <ScrollView style={s.countryList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                {DEST_COUNTRIES.map(c => (
-                  <TouchableOpacity
-                    key={c.name}
-                    style={[s.countryOption, c.name === destCountry.name && s.countryOptionActive]}
-                    onPress={() => { setDestCountry(c); setShowCountryPicker(false) }}
-                    activeOpacity={0.7}
-                    accessibilityRole="button"
-                  >
-                    <Text style={s.flag}>{c.flag}</Text>
-                    <Text style={s.countryName}>{c.name}</Text>
-                    <Text style={s.hint}>{c.currency}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
-
-            <View style={[s.field, focused === 'phone' && s.fieldFocused, phoneMissing && s.fieldError]}>
-              <TextInput
-                style={s.input}
-                placeholder="Phone number"
-                placeholderTextColor={colors.textSoft}
-                accessibilityLabel="Recipient phone number"
-                value={toPhone}
-                onChangeText={setToPhone}
-                onFocus={() => setFocused('phone')}
-                onBlur={() => { setFocused(null); setTouchedPhone(true) }}
-                keyboardType="phone-pad"
-                autoCorrect={false}
-              />
-              <TouchableOpacity
-                style={s.iconBtn}
-                onPress={() => navigation.navigate('Recipients')}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Saved recipients"
-              >
-                <UserPlus size={20} color={colors.primary} />
-              </TouchableOpacity>
-            </View>
-            {phoneMissing && <Text style={s.errorText}>Enter the recipient's phone number</Text>}
-
-            {quoteLoading && (
-              <View style={s.statusRow}>
-                <Spinner size="sm" color={colors.primary} />
-                <Text style={s.hint}>Checking recipient…</Text>
-              </View>
-            )}
-            {!quoteLoading && quote?.recipient_found && (
-              <View style={s.statusRow}>
-                <CheckCircle size={16} color={colors.good} />
-                <Text style={s.verified}>{quote.recipient_name} · Verified</Text>
-              </View>
-            )}
-            {!quoteLoading && phoneEntered && quote && !quote.recipient_found && (
-              <View style={[s.field, focused === 'name' && s.fieldFocused]}>
-                <TextInput
-                  style={s.input}
-                  placeholder="Recipient full name (required)"
-                  placeholderTextColor={colors.textSoft}
-                  value={recipientName}
-                  onChangeText={setRecipientName}
-                  onFocus={() => setFocused('name')}
-                  onBlur={() => setFocused(null)}
-                  autoCorrect={false}
-                />
-              </View>
-            )}
-
-            {savedRecipients.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={s.chipScroll}
-                contentContainerStyle={s.chips}
-                keyboardShouldPersistTaps="handled"
-              >
-                {savedRecipients.map(r => {
-                  const active = toPhone === r.phone_number
-                  return (
-                    <TouchableOpacity
-                      key={r.id || r.phone_number}
-                      style={[s.chip, active && s.chipActive]}
-                      onPress={() => { setToPhone(r.phone_number); setRecipientName(r.nickname || r.full_name || '') }}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                    >
-                      <Text style={[s.chipText, active && s.chipTextActive]} numberOfLines={1}>
-                        {r.nickname || r.full_name || r.phone_number}
-                      </Text>
-                    </TouchableOpacity>
-                  )
-                })}
-              </ScrollView>
-            )}
+          ),
+        }}
+        note={description}
+        onNote={setDescription}
+        busy={loading}
+        onNext={handleContinue}
+        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'))}
+      >
+        {newPerson && (
+          <View style={[pad.box, s.nameBox]}>
+            <TextInput
+              style={[pad.text, s.nameText]}
+              placeholder="Recipient full name"
+              placeholderTextColor={colors.onDarkSoft}
+              selectionColor={colors.onDark}
+              accessibilityLabel="Recipient full name"
+              value={recipientName}
+              onChangeText={setRecipientName}
+              autoCorrect={false}
+            />
           </View>
-
-          {/* ── How ── */}
-          {phoneEntered && (
-            <>
-              <Text style={s.sectionTitle}>How they get it</Text>
-              <View style={s.tiles}>
-                {DELIVERY_OPTIONS.map(opt => {
-                  const Icon = opt.icon
-                  const disabled = opt.needsAccount && quote && !quote.recipient_found
-                  const active = delivery === opt.id
-                  const soon = opt.id === 'mobile_wallet' && !MOBILE_MONEY_READY
-                  return (
-                    <TouchableOpacity
-                      key={opt.id}
-                      style={[s.tile, active && s.tileActive, disabled && s.tileDisabled]}
-                      onPress={() => selectDelivery(opt.id)}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active, disabled: !!disabled }}
-                    >
-                      <Icon size={20} color={active ? colors.primary : colors.textSoft} />
-                      <View style={s.flex}>
-                        <Text style={[s.tileText, active && s.tileTextActive]} numberOfLines={2}>{opt.label}</Text>
-                        {(soon || disabled) && (
-                          <Text style={s.tileNote} numberOfLines={1}>{soon ? 'Coming soon' : 'No account yet'}</Text>
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  )
-                })}
-              </View>
-
-              {delivery === 'mobile_wallet' && (
-                <View style={s.providers}>
-                  {providers.map(p => {
-                    const active = mobileWalletProvider === p.id
-                    return (
-                      <TouchableOpacity
-                        key={p.id}
-                        style={[s.chip, s.chipOnPage, active && s.chipActive]}
-                        onPress={() => setMobileWalletProvider(p.id)}
-                        activeOpacity={0.7}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                      >
-                        <Text style={[s.chipText, active && s.chipTextActive]}>{p.name}</Text>
-                      </TouchableOpacity>
-                    )
-                  })}
-                  {!providers.length && (
-                    <Text style={s.hint}>No mobile money providers available in {destCountry.name}</Text>
-                  )}
-                </View>
-              )}
-            </>
-          )}
-
-          {/* ── Cost ── */}
-          <View style={[s.card, s.costCard]}>
-            <View>
-              <Row label="Fee (1.5%)" value={money(fee, senderCcy)} first />
-              {senderCcy !== destCcy && <Row label="Exchange rate" value={rateLoading ? '…' : rateText} />}
-              <Row
-                label="They get"
-                value={rateLoading ? '…' : receivedAmt != null ? money(receivedAmt, destCcy) : sendAmt > 0 ? '—' : money(0, destCcy)}
-                strong
-              />
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={[s.primaryBtn, (!isValid || loading) && s.btnOff]}
-            onPress={handleContinue}
-            disabled={!isValid || loading}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-          >
-            {loading
-              ? <Spinner size="sm" color={colors.onDark} />
-              : <Text style={[s.primaryBtnText, !isValid && s.btnOffText]}>Continue</Text>}
-          </TouchableOpacity>
-          <View style={s.trustRow}>
-            <Shield size={14} color={colors.textSoft} />
-            <Text style={s.hint}>Secure · Under a minute</Text>
-          </View>
-
-          {/* ── Recent ── */}
-          <View style={s.recentHeader}>
-            <Text style={s.recentTitle}>Last transactions</Text>
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Main', { screen: 'Transactions' })}
-              hitSlop={14}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-            >
-              <Text style={s.link}>Show all</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={[s.card, s.listCard]}>
-            {transactions.length === 0
-              ? <Text style={s.empty}>No transactions yet</Text>
-              : transactions.map((tx, i) => (
-                  <View key={tx.id} style={i > 0 && s.line}>
-                    <TransactionItem tx={tx} userId={user?.id} />
-                  </View>
-                ))
-            }
-          </View>
-        </Enter>
-      </ScrollView>
+        )}
+        <View style={s.how}>
+          <Text style={s.howLabel}>How they get it</Text>
+          <Chips
+            items={DELIVERY_OPTIONS.map(opt => ({
+              id: opt.id,
+              label: opt.id === 'mobile_wallet' && !MOBILE_MONEY_READY ? `${opt.label} · Soon` : opt.label,
+              icon: opt.icon,
+              dim: opt.needsAccount && newPerson,
+            }))}
+            value={delivery}
+            onPick={selectDelivery}
+          />
+          {delivery === 'mobile_wallet' && (providers.length
+            ? <Chips items={providers.map(p => ({ id: p.id, label: p.name }))} value={mobileWalletProvider} onPick={setMobileWalletProvider} />
+            : <Text style={s.howNone}>No mobile money providers available in {destCountry.name}</Text>)}
+        </View>
+      </AmountPage>
 
       {/* ── Review sheet ──
           Hidden (not unmounted) while the card-entry overlay shows: it's a
@@ -1280,7 +1092,7 @@ export default function SendMoneyScreen() {
           Compose on mount ("ViewTreeLifecycleOwner not found"). Rendering this
           in-tree instead keeps it under the Activity's own lifecycle owner. */}
       {showCardEntry && STRIPE_PK && (
-        <View style={s.cardEntryOverlay}>
+        <KeyboardAvoidingView style={s.cardEntryOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <TouchableOpacity style={s.flex} activeOpacity={1} onPress={() => setShowCardEntry(false)} accessibilityLabel="Close" />
           <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
             <SheetHeader title="Card details" onClose={() => setShowCardEntry(false)} />
@@ -1327,28 +1139,11 @@ export default function SendMoneyScreen() {
               <Text style={s.hint}>Your card details are encrypted</Text>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       )}
 
       {/* ── Bottom bar, same look as the main tabs ── */}
-      <View style={[s.nav, { paddingBottom: insets.bottom + 6 }]}>
-        {NAV_TABS.map(({ label, icon: Icon, screen }) => screen === 'QR' ? (
-          <ScanTab key={screen} onPress={() => navigation.navigate('QR', { tab: 'pay' })} />
-        ) : (
-          <TouchableOpacity
-            key={screen}
-            style={s.navTab}
-            onPress={() => navigation.navigate('Main', { screen })}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-          >
-            <Icon size={Icon === Avatar ? 26 : 24} color={colors.textSoft} />
-            <Text style={s.navLabel}>{label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-    </KeyboardAvoidingView>
+    </View>
   )
 }
 
@@ -1399,7 +1194,6 @@ const noOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null
 const s = StyleSheet.create({
   flex:        { flex: 1, minWidth: 0 },
   page:        { flex: 1, backgroundColor: colors.page },
-  pageContent: { paddingBottom: 32 },
   column:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
   capital:     { textTransform: 'capitalize' },
   hint:        { fontSize: 13, color: colors.textSoft },
@@ -1407,11 +1201,15 @@ const s = StyleSheet.create({
   iconBtn:     { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
   // ── Header ───────────────────────────────────────────────────────────────────
+  nameBox:     { height: 48, marginTop: 8 },
+  nameText:    { fontSize: 16, fontWeight: '400' },
+  how:         { width: '100%', marginTop: 8, gap: 8 },
+  howLabel:    { fontSize: 14, fontWeight: '600', color: colors.onDark },
+  howNone:     { fontSize: 14, color: colors.onDarkSoft },
   inviteBtn:     { height: 44, justifyContent: 'center' },
   inviteBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDarkSoft },
 
   // ── Cards and rows ───────────────────────────────────────────────────────────
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: 24, marginBottom: 10 },
   card:         { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
   row:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, paddingVertical: 12 },
@@ -1425,41 +1223,12 @@ const s = StyleSheet.create({
   field:        { flexDirection: 'row', alignItems: 'center', minHeight: 50, marginTop: 4, marginBottom: 8, paddingLeft: 14, paddingRight: 4, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.page },
   fieldOnPage:  { backgroundColor: colors.card },
   fieldFocused: { borderColor: colors.primary, backgroundColor: colors.card },
-  fieldError:   { borderColor: colors.bad },
   fieldLabel:   { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 20, marginBottom: 8 },
-  errorText:    { fontSize: 13, color: colors.bad, marginTop: -2, marginBottom: 8 },
   input:        { flex: 1, minWidth: 0, alignSelf: 'stretch', fontSize: 16, color: colors.text, paddingVertical: 0, ...noOutline },
 
-  countryRow:          { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
-  flag:                { fontSize: 20, color: colors.text },
-  countryName:         { flex: 1, fontSize: 16, fontWeight: '500', color: colors.text },
-  countryList:         { maxHeight: 264, marginHorizontal: -8, marginBottom: 8 },
-  countryOption:       { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 8, borderRadius: 10 },
-  countryOptionActive: { backgroundColor: colors.primarySoft },
-
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  verified:  { flex: 1, fontSize: 14, fontWeight: '500', color: colors.good },
-
-  chipScroll:     { marginHorizontal: -16, marginBottom: 6 },
-  chips:          { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
-  chip:           { minHeight: 40, maxWidth: 200, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: colors.page },
-  chipOnPage:     { backgroundColor: colors.card, borderColor: colors.line },
-  chipActive:     { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  chipText:       { fontSize: 14, fontWeight: '500', color: colors.text },
-  chipTextActive: { color: colors.primary },
-
   // ── Delivery ─────────────────────────────────────────────────────────────────
-  tiles:          { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile:           { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
-  tileActive:     { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  tileDisabled:   { backgroundColor: colors.page },
-  tileText:       { fontSize: 14, fontWeight: '600', color: colors.text },
-  tileTextActive: { color: colors.primary },
-  tileNote:       { fontSize: 12, color: colors.textSoft, marginTop: 2 },
-  providers:      { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
 
   // ── Amount, in the header ───────────────────────────────────────────────────────────────────
-  costCard:        { marginTop: 24 },
 
   // ── Buttons ──────────────────────────────────────────────────────────────────
   primaryBtn:       { minHeight: 52, marginTop: 24, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
@@ -1470,11 +1239,6 @@ const s = StyleSheet.create({
   secondaryBtnText: { fontSize: 16, fontWeight: '600', color: colors.text },
   textBtn:          { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   trustRow:         { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 12 },
-
-  recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 32, marginBottom: 10 },
-  recentTitle:  { fontSize: 17, fontWeight: '700', color: colors.text },
-  listCard:     { paddingVertical: 0 },
-  empty:        { fontSize: 14, color: colors.textSoft, textAlign: 'center', paddingVertical: 28 },
 
   // ── Sheets ───────────────────────────────────────────────────────────────────
   overlay:          { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10,22,40,0.55)' },
@@ -1526,7 +1290,4 @@ const s = StyleSheet.create({
   footer:         { fontSize: 13, color: colors.textSoft, textAlign: 'center' },
 
   // ── Bottom bar ───────────────────────────────────────────────────────────────
-  nav:      { flexDirection: 'row', backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 },
-  navTab:   { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
-  navLabel: { fontSize: 11, fontWeight: '600', color: colors.textSoft, marginTop: 3 },
 })

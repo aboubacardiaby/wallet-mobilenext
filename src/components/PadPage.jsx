@@ -1,6 +1,7 @@
 // The purple page used from the phone number to the PIN, so all those steps look the same:
-// title and input in the middle, `below` under them, and the number pad at the bottom.
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+// title and input in the middle, and `below` with the number pad always in view at the bottom.
+import { useEffect, useState } from 'react'
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Enter from './Enter'
 import Keypad from './Keypad'
@@ -16,30 +17,44 @@ export const padInput = {
 }
 
 // `bar` puts the title in the top line instead, as on the pages inside the app.
-export default function PadPage({ bar, title, sub, error, busy, onBack, onKey, decimal = false, children, below }) {
+export default function PadPage({ bar, right, title, sub, error, busy, onBack, onKey, decimal = false, children, below }) {
   const insets = useSafeAreaInsets()
+  // While someone types text with the phone's own keyboard, the number pad makes room for it.
+  const [typing, setTyping] = useState(false)
+  useEffect(() => {
+    const subs = [
+      Keyboard.addListener('keyboardDidShow', () => setTyping(true)),
+      Keyboard.addListener('keyboardDidHide', () => setTyping(false)),
+    ]
+    return () => subs.forEach(s => s?.remove())
+  }, [])
   return (
     <KeyboardAvoidingView style={pad.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <PurpleGlow />
+      <View style={[pad.column, { paddingTop: insets.top + 12 }]}>
+        <TopBar title={bar} onBack={onBack} right={right} />
+      </View>
       <ScrollView
-        contentContainerStyle={[pad.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}
+        style={pad.scroll}
+        contentContainerStyle={[pad.column, pad.content]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <TopBar title={bar} onBack={onBack} />
         <Enter style={[pad.middle, bar && pad.middleBar]}>
           {title ? <Text style={pad.title} accessibilityRole="header">{title}</Text> : null}
           {sub ? <Text style={pad.sub}>{sub}</Text> : null}
-          <View style={pad.input}>{children}</View>
+          <View style={[pad.input, bar && pad.inputBar]}>{children}</View>
           <View style={[pad.status, bar && !busy && !error && pad.statusNone]}>
             {busy
               ? <Spinner size="sm" color={colors.onDark} />
               : error ? <Text style={pad.error} accessibilityLiveRegion="polite">{error}</Text> : null}
           </View>
         </Enter>
-        <View style={pad.below}>{below}</View>
-        {onKey && <Keypad onKey={onKey} decimal={decimal} disabled={busy} />}
       </ScrollView>
+      <View style={[pad.column, pad.bottom, { paddingBottom: insets.bottom + 16 }]}>
+        {below ? <View style={pad.below}>{below}</View> : null}
+        {onKey && !typing && <Keypad onKey={onKey} decimal={decimal} disabled={busy} />}
+      </View>
     </KeyboardAvoidingView>
   )
 }
@@ -62,17 +77,21 @@ export function PadLink({ title, onPress, disabled }) {
 
 export const pad = StyleSheet.create({
   page:    { flex: 1, backgroundColor: colors.deep, overflow: 'hidden' },
-  content: { flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
+  column:  { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
+  scroll:  { flex: 1 },
+  content: { flexGrow: 1 },
   // Starts at the top, so the title does not jump between steps.
   middle:  { flexGrow: 1, alignItems: 'center', paddingTop: 28, paddingBottom: 8 },
-  middleBar:  { paddingTop: 48 },
+  middleBar:  { paddingTop: 0 },
   statusNone: { minHeight: 0, marginTop: 0 },
   title:   { fontSize: 26, fontWeight: '700', color: colors.onDark, textAlign: 'center' },
   sub:     { maxWidth: 320, marginTop: 6, fontSize: 15, lineHeight: 22, color: colors.onDarkSoft, textAlign: 'center' },
   input:   { width: '100%', alignItems: 'center', marginTop: 28 },
+  inputBar: { marginTop: 4 },
   status:  { minHeight: 44, marginTop: 8, justifyContent: 'center' },
   error:   { maxWidth: 320, fontSize: 14, lineHeight: 20, fontWeight: '600', color: '#FECACA', textAlign: 'center' },
-  below:   { gap: 8, marginBottom: 16 },
+  bottom:  { gap: 12, paddingTop: 8 },
+  below:   { gap: 8 },
 
   box:     { width: '100%', height: 58, flexDirection: 'row', alignItems: 'center', borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(255,255,255,0.14)' },
   text:    { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingHorizontal: 16, paddingVertical: 0, fontSize: 20, fontWeight: '600', color: colors.onDark, fontVariant: ['tabular-nums'], ...noOutline },

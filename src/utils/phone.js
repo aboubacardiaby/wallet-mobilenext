@@ -33,3 +33,23 @@ export function phoneError(text, country) {
   if (LENGTHS[country.code]) return `A number in ${country.name} has ${lengths.join(' or ')} digits`
   return 'This number is not complete'
 }
+
+// The part after the country code, as it is shown in the field. A number that belongs to
+// another country, or was saved without a code, is shown as it is.
+export function localPart(full, country) {
+  return full.startsWith(country.dial) ? groupDigits(full.slice(country.dial.length)) : full
+}
+
+// What is typed or pasted in the field becomes a full number with the country code.
+export function fullPhone(text, country) {
+  const digits = onlyDigits(text)
+  if (text.trim().startsWith('+')) return `+${digits}`
+  return digits ? country.dial + digits.slice(0, MAX_DIGITS) : ''
+}
+
+// The country a full number belongs to. The longest code wins: +1 and +1868 both fit +1868….
+export function countryOfPhone(full, countries) {
+  return countries
+    .filter(c => full.startsWith(c.dial))
+    .sort((a, b) => b.dial.length - a.dial.length)[0]
+}

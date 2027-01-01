@@ -1,38 +1,49 @@
-// Step one of every money page: a big amount with the number pad. Step two asks for the rest.
-import { StyleSheet, Text, TextInput, View } from 'react-native'
+// Every money page starts here: a big amount, and with `who` also the person, on one page.
+// The number pad types into the field that was tapped last.
+import { useState } from 'react'
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Wallet } from 'lucide-react-native'
 import PadPage, { PadButton, pad, padInput } from './PadPage'
+import PhoneBox from './PhoneBox'
 import { noOutline } from './ui'
 import { pressKey } from '../utils/amountKeys'
+import { fullPhone, localPart, onlyDigits } from '../utils/phone'
 import { colors } from '../theme/colors'
 
+// who: { label, status, phone, onPhone, country, onCountry, countries, people, right, check }
+// `phone` is the full number with the country code. `check()` returns what is wrong with it, or ''.
 export default function AmountPage({
-  title, amount, onChange, currency, hint, balance, note, onNote, canGoOn = Number(amount) > 0, onNext, onBack, extra,
+  title, right, amount, onChange, currency, hint, balance, who, children, note, onNote,
+  button = 'Continue', busy, canGoOn = Number(amount) > 0, onNext, onBack, extra,
 }) {
+  const [active, setActive] = useState('amount')
+  const [error, setError] = useState('')
+
+  const setPhone = (text, country = who.country) => { setError(''); who.onPhone(fullPhone(text, country)) }
+  const press = (key) => {
+    if (active === 'amount') return onChange(a => pressKey(String(a), key))
+    const local = localPart(who.phone, who.country)
+    if (local.startsWith('+')) return who.onPhone(key === 'back' ? local.slice(0, -1) : local + key)
+    setPhone(key === 'back' ? onlyDigits(local).slice(0, -1) : onlyDigits(local) + key)
+  }
+  const next = () => {
+    const problem = who?.check()
+    if (!problem) return onNext()
+    setError(problem)
+    setActive('phone')
+  }
+
   return (
     <PadPage
       bar={title}
+      right={right}
       onBack={onBack}
-      decimal
-      onKey={key => onChange(a => pressKey(String(a), key))}
+      busy={busy}
+      decimal={active === 'amount'}
+      onKey={press}
       below={(
         <>
-          {onNote && (
-            <View style={[pad.box, s.note]}>
-              <TextInput
-                style={[pad.text, s.noteText]}
-                placeholder="Add note"
-                placeholderTextColor={colors.onDarkSoft}
-                selectionColor={colors.onDark}
-                accessibilityLabel="Add note"
-                value={note}
-                onChangeText={onNote}
-                maxLength={140}
-                returnKeyType="done"
-              />
-            </View>
-          )}
-          <PadButton title="Continue" onPress={onNext} disabled={!canGoOn} />
+          <PadButton title={button} onPress={next} disabled={!canGoOn || busy} />
           {extra}
         </>
       )}
@@ -46,10 +57,11 @@ export default function AmountPage({
         accessibilityLabel={`Amount${currency ? ` in ${currency}` : ''}`}
         value={amount}
         onChangeText={onChange}
+        onFocus={() => setActive('amount')}
         maxLength={12}
         autoFocus
       />
-      {currency ? <Text style={s.currency}>{currency}</Text> : null}
+      {currency && !balance ? <Text style={s.currency}>{currency}</Text> : null}
       {hint ? <Text style={s.hint}>{hint}</Text> : null}
       {balance ? (
         <View style={s.pill}>
@@ -57,17 +69,94 @@ export default function AmountPage({
           <Text style={s.pillText} numberOfLines={1}>{balance}</Text>
         </View>
       ) : null}
+
+      {who && (
+        <View style={s.group}>
+          <View style={s.labelRow}>
+            <Text style={s.label}>{who.label}</Text>
+            {error
+              ? <Text style={[s.status, s.error]} numberOfLines={1} accessibilityLiveRegion="polite">{error}</Text>
+              : <Text style={s.status} numberOfLines={1} accessibilityLiveRegion="polite">{who.status}</Text>}
+          </View>
+          <PhoneBox
+            country={who.country}
+            countries={who.countries}
+            onCountry={c => {
+              who.onCountry(c)
+              setPhone(onlyDigits(localPart(who.phone, who.country)), c)
+              setActive('phone')
+            }}
+            value={localPart(who.phone, who.country)}
+            onChangeText={v => setPhone(v)}
+            onFocus={() => setActive('phone')}
+            active={active === 'phone'}
+            right={who.right}
+          />
+          {who.people.length > 0 && (
+            <Chips
+              items={who.people.map(p => ({ id: p.phone_number, label: p.nickname || p.full_name || p.phone_number }))}
+              value={who.phone}
+              onPick={phone => { setError(''); who.onPhone(phone) }}
+            />
+          )}
+        </View>
+      )}
+      {children}
+      {onNote && (
+        <View style={[pad.box, s.note]}>
+          <TextInput
+            style={[pad.text, s.noteText]}
+            placeholder="Add note"
+            placeholderTextColor={colors.onDarkSoft}
+            selectionColor={colors.onDark}
+            accessibilityLabel="Add note"
+            value={note}
+            onChangeText={onNote}
+            maxLength={140}
+            returnKeyType="done"
+          />
+        </View>
+      )}
     </PadPage>
   )
 }
 
+// A row of choices that scrolls sideways. items: { id, label, icon, dim }
+export function Chips({ items, value, onPick }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipScroll} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled">
+      {items.map(({ id, label, icon: Icon, dim }) => {
+        const on = id === value
+        return (
+          <TouchableOpacity key={id} style={[s.chip, on && s.chipOn, dim && s.chipDim]} onPress={() => onPick(id)} activeOpacity={0.7} accessibilityRole="button" accessibilityState={{ selected: on }}>
+            {Icon ? <Icon size={16} color={on ? colors.primary : colors.onDark} /> : null}
+            <Text style={[s.chipText, on && s.chipTextOn]} numberOfLines={1}>{label}</Text>
+          </TouchableOpacity>
+        )
+      })}
+    </ScrollView>
+  )
+}
+
 const s = StyleSheet.create({
-  amount:     { width: '100%', height: 68, fontSize: 56, fontWeight: '600', textAlign: 'center', color: colors.onDark, paddingVertical: 0, fontVariant: ['tabular-nums'], ...noOutline },
+  amount:     { width: '100%', height: 60, fontSize: 52, fontWeight: '600', textAlign: 'center', color: colors.onDark, paddingVertical: 0, fontVariant: ['tabular-nums'], ...noOutline },
   amountLong: { fontSize: 38 },
   currency:   { fontSize: 16, fontWeight: '600', color: colors.onDark },
-  hint:       { maxWidth: 320, marginTop: 8, fontSize: 14, lineHeight: 20, color: colors.onDarkSoft, textAlign: 'center' },
-  pill:       { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 36, marginTop: 14, paddingHorizontal: 16, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' },
+  hint:       { maxWidth: 320, marginTop: 4, fontSize: 14, lineHeight: 20, color: colors.onDarkSoft, textAlign: 'center' },
+  pill:       { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 32, marginTop: 8, paddingHorizontal: 16, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' },
   pillText:   { flexShrink: 1, fontSize: 14, fontWeight: '600', color: colors.onDark },
-  note:       { height: 50 },
+  group:      { width: '100%', marginTop: 8, gap: 8 },
+  labelRow:   { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  label:      { fontSize: 14, fontWeight: '600', color: colors.onDark },
+  status:     { flex: 1, fontSize: 14, color: colors.onDarkSoft, textAlign: 'right' },
+  error:      { fontWeight: '600', color: '#FECACA' },
+  chipScroll: { flexGrow: 0, width: '100%' },
+  chips:      { gap: 8 },
+  chip:       { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, maxWidth: 200, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)' },
+  chipOn:     { backgroundColor: colors.card },
+  chipDim:    { opacity: 0.55 },
+  chipText:   { flexShrink: 1, fontSize: 14, fontWeight: '600', color: colors.onDark },
+  chipTextOn: { color: colors.primary },
+  note:       { height: 46, marginTop: 10 },
   noteText:   { fontSize: 16, fontWeight: '400' },
 })

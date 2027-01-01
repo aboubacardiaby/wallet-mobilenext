@@ -1,7 +1,7 @@
 // Run with: node --test src/utils/phone.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { groupDigits, onlyDigits, phoneError } from './phone.js'
+import { countryOfPhone, fullPhone, groupDigits, localPart, onlyDigits, phoneError } from './phone.js'
 
 const gambia = { code: 'GM', name: 'Gambia' }
 
@@ -22,4 +22,20 @@ test('accepts only a complete number for the country', () => {
   assert.equal(phoneError('0612345678', { code: 'FR', name: 'France' }), 'Leave out the 0 at the start')
   assert.equal(phoneError('0712345678', { code: 'CI', name: 'Ivory Coast' }), '')
   assert.equal(phoneError('123', { code: 'XX', name: 'Other' }), 'This number is not complete')
+})
+
+test('a typed or pasted number gets the country code once', () => {
+  const gm = { code: 'GM', dial: '+220' }
+  assert.equal(fullPhone('700 0002', gm), '+2207000002')
+  assert.equal(fullPhone('+220 700 0002', gm), '+2207000002')
+  assert.equal(fullPhone('', gm), '')
+  assert.equal(localPart('+2207000002', gm), groupDigits('7000002'))
+  assert.equal(localPart('+221770000000', gm), '+221770000000')
+})
+
+test('the country follows the number', () => {
+  const list = [{ dial: '+1' }, { dial: '+1868' }, { dial: '+220' }]
+  assert.equal(countryOfPhone('+18681234567', list).dial, '+1868')
+  assert.equal(countryOfPhone('+2207000002', list).dial, '+220')
+  assert.equal(countryOfPhone('7000002', list), undefined)
 })
