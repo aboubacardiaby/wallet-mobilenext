@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { CardField, useStripe } from '@stripe/stripe-react-native'
-import { AlertCircle, CheckCircle2, Landmark } from 'lucide-react-native'
+import { Banknote, AlertCircle, CheckCircle2, Landmark } from 'lucide-react-native'
 import api from '../api/client'
 import Spinner from '../components/Spinner'
 import useWalletBalance from '../hooks/useWalletBalance'
@@ -310,15 +310,23 @@ export default function TopUpScreen() {
 
           <Text style={[ui.sectionTitle, s.other]}>Other ways</Text>
           <Card>
-            {/* Bank (ACH) has its own screen: Stripe links and verifies the account, and the
-                customer accepts the debit authorization there (T034d). */}
             <MenuRow
               first
-              icon={Landmark}
-              title="Bank account (ACH)"
-              sub={BANK_FLOW_AVAILABLE ? 'Up to 4 business days' : 'Coming soon'}
-              onPress={BANK_FLOW_AVAILABLE && !hasSession && !busy ? () => navigation.navigate('BankTopUp') : null}
+              icon={Banknote}
+              title="Cash with an agent"
+              sub="Give cash and a code to an agent"
+              onPress={!hasSession && !busy ? () => navigation.navigate('CashIn') : null}
             />
+            {/* Bank (ACH) has its own screen: Stripe links and verifies the account, and the
+                customer accepts the debit authorization there (T034d). US accounts only. */}
+            {currency === 'USD' && (
+              <MenuRow
+                icon={Landmark}
+                title="Bank account (ACH)"
+                sub={BANK_FLOW_AVAILABLE ? 'Up to 4 business days' : 'Coming soon'}
+                onPress={BANK_FLOW_AVAILABLE && !hasSession && !busy ? () => navigation.navigate('BankTopUp') : null}
+              />
+            )}
           </Card>
         </>
       )}

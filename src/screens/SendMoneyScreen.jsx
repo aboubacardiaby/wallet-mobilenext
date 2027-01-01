@@ -254,10 +254,9 @@ export default function SendMoneyScreen() {
 
   const notEnough     = !!wallet && shortfall > 0
 
-  // Only USD wallets can be topped up by card. The others add cash with an agent.
   const addMoney = () => {
     setShowConfirm(false)
-    navigation.navigate(senderCcy === 'USD' ? 'TopUp' : 'CashIn')
+    navigation.navigate('TopUp')
   }
 
   // "Continue to send" — validate fields then open confirmation sheet
