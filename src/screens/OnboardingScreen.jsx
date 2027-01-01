@@ -1,10 +1,10 @@
 import { useState, useRef } from 'react'
-import { Dimensions, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
-import { Send, ShieldCheck, TrendingUp } from 'lucide-react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import PurpleGlow from '../components/PurpleGlow'
+import { SecureArt, SendArt, TrackArt } from '../components/WelcomeArt'
 import { Button, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 
@@ -12,17 +12,17 @@ const { width: SCREEN_W } = Dimensions.get('window')
 
 const SLIDES = [
   {
-    icon: Send,
+    Art: SendArt,
     title: 'Send money home',
     body: 'Transfer money to friends and family across Africa in under a minute.',
   },
   {
-    icon: ShieldCheck,
+    Art: SecureArt,
     title: 'Secure by design',
     body: 'Every transfer is protected by PIN and bank-grade encryption.',
   },
   {
-    icon: TrendingUp,
+    Art: TrackArt,
     title: 'Track it all',
     body: 'Watch live rates and follow every transaction from send to delivery.',
   },
@@ -40,9 +40,11 @@ export default function OnboardingScreen() {
     if (index !== active) setActive(index)
   }
 
-  const finish = async () => {
+  // Create account opens on top of Sign in, so going back lands there.
+  const finish = async (screen) => {
     await AsyncStorage.setItem('has_seen_onboarding', '1')
     navigation.replace('Login')
+    if (screen === 'Register') navigation.navigate('Register')
   }
 
   return (
@@ -57,9 +59,9 @@ export default function OnboardingScreen() {
         scrollEventThrottle={32}
         contentContainerStyle={{ flexGrow: 1 }}
       >
-        {SLIDES.map(({ icon: Icon, title, body }) => (
+        {SLIDES.map(({ Art, title, body }) => (
           <View key={title} style={[s.slide, { width: SCREEN_W }]}>
-            <View style={s.icon}><Icon size={52} color={colors.onDark} strokeWidth={1.75} /></View>
+            <Art />
             <Text style={s.title}>{title}</Text>
             <Text style={s.body}>{body}</Text>
           </View>
@@ -70,11 +72,10 @@ export default function OnboardingScreen() {
         {SLIDES.map((slide, i) => <View key={slide.title} style={[s.dot, i === active && s.dotActive]} />)}
       </View>
       <View style={ui.column}>
-        <Button
-          title={active === SLIDES.length - 1 ? 'Get started' : 'Skip'}
-          kind="secondary"
-          onPress={finish}
-        />
+        <Button title="Create account" kind="secondary" onPress={() => finish('Register')} style={s.create} />
+        <TouchableOpacity style={s.signIn} onPress={() => finish('Login')} activeOpacity={0.7} accessibilityRole="button">
+          <Text style={s.signInText}>Sign in</Text>
+        </TouchableOpacity>
       </View>
     </View>
   )
@@ -82,9 +83,11 @@ export default function OnboardingScreen() {
 
 const s = StyleSheet.create({
   slide:     { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
-  icon:      { width: 112, height: 112, borderRadius: 32, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', marginBottom: 32 },
-  title:     { fontSize: 26, fontWeight: '700', color: colors.onDark, marginBottom: 10, textAlign: 'center' },
+  title:     { marginTop: 28, fontSize: 28, fontWeight: '700', color: colors.onDark, marginBottom: 10, textAlign: 'center' },
   body:      { maxWidth: 340, fontSize: 16, lineHeight: 24, color: colors.onDarkSoft, textAlign: 'center' },
+  create:     { borderColor: colors.card, borderRadius: 26 },
+  signIn:     { minHeight: 52, marginTop: 12, borderRadius: 26, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.5)', alignItems: 'center', justifyContent: 'center' },
+  signInText: { fontSize: 16, fontWeight: '600', color: colors.onDark },
   dots:      { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 28 },
   dot:       { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.4)' },
   dotActive: { backgroundColor: colors.onDark, width: 20 },
