@@ -17,7 +17,7 @@ import Skeleton from '../components/Skeleton'
 import EmptyState from '../components/EmptyState'
 import PurpleGlow from '../components/PurpleGlow'
 import { TopUpArt } from '../components/WelcomeArt'
-import { Card, MenuRow, SheetHeader } from '../components/ui'
+import { Card, Lip, MenuRow, SheetHeader } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
 import useMoneyRequests from '../hooks/useMoneyRequests'
 import useRates from '../hooks/useRates'
@@ -200,9 +200,23 @@ export default function DashboardScreen() {
             <RoundAction label="More" icon={LayoutGrid} onPress={() => setMoreOpen(true)} />
           </View>
         </View>
+        <Lip />
       </View>
 
-      <View style={[s.column, s.body]}>
+      <View style={s.column}>
+
+        {/* ── Top up card ── */}
+        <View style={s.promo}>
+          <View style={s.promoText}>
+            <Text style={s.promoTitle}>Top up your wallet</Text>
+            <Text style={s.promoSub}>Add money, then send it home</Text>
+            <TouchableOpacity style={s.promoBtn} onPress={() => navigation.navigate('TopUp')} activeOpacity={0.8} accessibilityRole="button">
+              <Plus size={18} color={colors.onDark} />
+              <Text style={s.promoBtnText}>Top up</Text>
+            </TouchableOpacity>
+          </View>
+          <TopUpArt />
+        </View>
 
         {/* ── Someone is waiting for money ── */}
         {toPay.length > 0 && (
@@ -219,19 +233,6 @@ export default function DashboardScreen() {
             ))}
           </Card>
         )}
-
-        {/* ── Top up card ── */}
-        <View style={s.promo}>
-          <View style={s.promoText}>
-            <Text style={s.promoTitle}>Top up your wallet</Text>
-            <Text style={s.promoSub}>Add money, then send it home</Text>
-            <TouchableOpacity style={s.promoBtn} onPress={() => navigation.navigate('TopUp')} activeOpacity={0.8} accessibilityRole="button">
-              <Plus size={18} color={colors.onDark} />
-              <Text style={s.promoBtnText}>Top up</Text>
-            </TouchableOpacity>
-          </View>
-          <TopUpArt />
-        </View>
 
         {/* ── Pending transactions ── */}
         {!loadingTxs && pendingTxs.length > 0 && (
@@ -350,14 +351,14 @@ function TxSkeleton({ first }) {
 }
 
 const s = StyleSheet.create({
-  requests:    { marginBottom: 16 },
+  requests:    { marginTop: 16 },
   page:        { flex: 1, backgroundColor: colors.page },
   pageContent: { paddingBottom: 32 },
   // Keeps lines readable when the app is open in a wide browser window.
   column:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
 
   // ── Header ───────────────────────────────────────────────────────────────────
-  header:     { backgroundColor: colors.deep, paddingBottom: 84, overflow: 'hidden' },
+  header:     { backgroundColor: colors.deep, overflow: 'hidden' },
   topRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 24 },
   hello:      { flex: 1, minWidth: 0 },
   greeting:   { fontSize: 13, color: colors.onDarkSoft, marginBottom: 2 },
@@ -379,7 +380,6 @@ const s = StyleSheet.create({
   mainLabel:      { fontSize: 13, fontWeight: '600', color: colors.onDark },
 
   // ── Body ─────────────────────────────────────────────────────────────────────
-  body:       { marginTop: -56 },
   sheetRows:    { paddingHorizontal: 20 },
   promo:        { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   promoText:    { flex: 1, minWidth: 0, alignItems: 'flex-start' },
