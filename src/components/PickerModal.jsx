@@ -12,17 +12,18 @@ import { colors } from '../theme/colors'
 // `renderLeading(item)` renders optional per-row content (e.g. a flag emoji)
 // before the label, both in the trigger and in each list row. `subField` is an
 // optional second line in the list, which the search also looks at.
+// `searchField` is searched too, but not shown.
 // `renderTrigger(selected, open)` replaces the button that opens the list.
 export default function PickerModal({
   value, onChange, options, placeholder = 'Select',
-  keyField = 'code', labelField = 'name', renderLeading, subField, renderTrigger,
+  keyField = 'code', labelField = 'name', renderLeading, subField, searchField, renderTrigger,
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
 
   const selected = options.find(o => o[labelField] === value)
   const filtered = search
-    ? options.filter(o => `${o[labelField]} ${subField ? o[subField] : ''}`.toLowerCase().includes(search.toLowerCase()))
+    ? options.filter(o => `${o[labelField]} ${subField ? o[subField] : ''} ${searchField ? o[searchField] : ''}`.toLowerCase().includes(search.toLowerCase()))
     : options
 
   const select = (o) => {

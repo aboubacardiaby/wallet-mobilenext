@@ -28,3 +28,10 @@ export function listCurrencies(countries, names, first) {
   const place = (code) => (first.indexOf(code) + 1) || first.length + 1
   return Object.values(byCode).sort((a, b) => place(a.code) - place(b.code) || a.name.localeCompare(b.name))
 }
+
+// Picking a currency for one box of the converter. When the other box already has it, that box
+// gets the currency of the account, or what this box had before if the account's was picked.
+export function pickCurrency(picked, current, other, home) {
+  if (picked !== other) return { current: picked, other }
+  return { current: picked, other: picked === home ? current : home }
+}

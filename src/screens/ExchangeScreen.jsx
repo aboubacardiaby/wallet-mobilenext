@@ -6,7 +6,7 @@ import PickerModal from '../components/PickerModal'
 import { Button, Card, Field, Header, SectionTitle, ui } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
 import useRates from '../hooks/useRates'
-import { formatRate, listCurrencies, rateBetween } from '../utils/rates'
+import { formatRate, listCurrencies, pickCurrency, rateBetween } from '../utils/rates'
 import COUNTRIES from '../data/countries'
 import { CURRENCY_NAMES } from '../data/currencyNames'
 import { colors } from '../theme/colors'
@@ -45,6 +45,17 @@ export default function ExchangeScreen() {
   const resultText = result == null ? '—'
     : result > 0 && result < 0.01 ? formatRate(result)
       : result.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+  const pickFrom = (code) => {
+    const next = pickCurrency(code, fromCcy, toCcy, home)
+    setFrom(next.current)
+    setTo(next.other)
+  }
+  const pickTo = (code) => {
+    const next = pickCurrency(code, toCcy, fromCcy, home)
+    setTo(next.current)
+    setFrom(next.other)
+  }
 
   const swap = () => {
     setFrom(toCcy)
@@ -116,7 +127,7 @@ export default function ExchangeScreen() {
           <>
             <Card style={s.converter}>
               <View style={s.line}>
-                <CurrencyPicker label="Change from" value={fromCcy} onChange={code => { setFrom(code); setTo(toCcy) }} exclude={toCcy} />
+                <CurrencyPicker label="Change from" value={fromCcy} onChange={pickFrom} />
                 <Field
                   style={s.amountField}
                   inputStyle={s.amountInput}
@@ -133,7 +144,7 @@ export default function ExchangeScreen() {
               </TouchableOpacity>
 
               <View style={s.line}>
-                <CurrencyPicker label="Change to" value={toCcy} onChange={code => { setTo(code); setFrom(fromCcy) }} exclude={fromCcy} />
+                <CurrencyPicker label="Change to" value={toCcy} onChange={pickTo} />
                 <View style={s.result}>
                   <Text style={s.resultText} numberOfLines={1} adjustsFontSizeToFit>{resultText}</Text>
                 </View>
@@ -167,16 +178,17 @@ export default function ExchangeScreen() {
   )
 }
 
-function CurrencyPicker({ label, value, onChange, exclude }) {
+function CurrencyPicker({ label, value, onChange }) {
   return (
     <View style={s.picker}>
       <PickerModal
         value={value}
         onChange={c => onChange(c.code)}
-        options={CURRENCIES.filter(c => c.code !== exclude)}
+        options={CURRENCIES}
         placeholder={label}
         labelField="code"
         subField="name"
+        searchField="countries"
         renderLeading={c => <Text style={s.pickerFlag}>{c.flag}</Text>}
       />
     </View>
@@ -189,7 +201,7 @@ const s = StyleSheet.create({
   converter:    { paddingVertical: 16 },
   line:         { flexDirection: 'row', alignItems: 'center', gap: 10 },
   picker:       { width: 128 },
-  pickerFlag:   { fontSize: 18 },
+  pickerFlag:   { width: 26, fontSize: 18, textAlign: 'center' },
   amountField:  { flex: 1, minWidth: 0, marginBottom: 0 },
   amountInput:  { fontSize: 20, fontWeight: '700', textAlign: 'right' },
   swap:         { width: 44, height: 44, borderRadius: 22, alignSelf: 'center', marginVertical: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { formatRate, listCurrencies, rateBetween } from './rates.js'
+import { formatRate, listCurrencies, pickCurrency, rateBetween } from './rates.js'
 
 test('every pair is worked out from one list', () => {
   const rates = { XOF: 1, GMD: 0.125, EUR: 0.0015 }
@@ -27,4 +27,11 @@ test('one entry per currency, popular first, with its own flag', () => {
   ], { USD: 'US Dollar', GMD: 'Gambian Dalasi' }, ['USD'])
   assert.deepEqual(list.map(c => [c.code, c.flag]), [['USD', 'us'], ['GMD', 'gm']])
   assert.match(list[1].countries, /Gambia/)
+})
+
+test('picking the currency of the other box never leaves the same one twice', () => {
+  assert.deepEqual(pickCurrency('USD', 'GMD', 'EUR', 'GMD'), { current: 'USD', other: 'EUR' })
+  assert.deepEqual(pickCurrency('EUR', 'GMD', 'EUR', 'GMD'), { current: 'EUR', other: 'GMD' })
+  assert.deepEqual(pickCurrency('EUR', 'USD', 'EUR', 'GMD'), { current: 'EUR', other: 'GMD' })
+  assert.deepEqual(pickCurrency('GMD', 'EUR', 'GMD', 'GMD'), { current: 'GMD', other: 'EUR' })
 })
