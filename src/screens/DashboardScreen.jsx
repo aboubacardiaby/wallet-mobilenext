@@ -23,6 +23,7 @@ import useMoneyRequests from '../hooks/useMoneyRequests'
 import useRates from '../hooks/useRates'
 import { openHelp } from '../utils/help'
 import { formatRate, rateBetween } from '../utils/rates'
+import { updateWave } from '../utils/waveStatus'
 import { colors } from '../theme/colors'
 
 const MAIN_ACTIONS = [
@@ -75,6 +76,11 @@ export default function DashboardScreen() {
     try {
       const { data } = await api.get('wallet/transactions?limit=5')
       setTxs(data.transactions)
+      const updated = await updateWave(data.transactions, user?.id)
+      if (updated !== data.transactions) {
+        setTxs(updated)
+        fetchWallet() // a failed transfer was paid back
+      }
     } catch { /* silent */ }
     finally { setLoadingTxs(false) }
   }

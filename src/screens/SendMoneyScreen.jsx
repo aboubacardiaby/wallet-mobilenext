@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import {
-  Building2, Check, Mail, Smartphone, UserPlus, Wallet, X,
+  Building2, Check, Clock, Mail, Smartphone, UserPlus, Wallet, X,
 } from 'lucide-react-native'
 import { Haptics } from '../utils/haptics'
 import { inviteFriend } from '../utils/invite'
@@ -31,6 +31,7 @@ import useDeviceCurrency from '../hooks/useDeviceCurrency'
 import useRecipients from '../hooks/useRecipients'
 import useWalletBalance from '../hooks/useWalletBalance'
 import useTransferQuote from '../hooks/useTransferQuote'
+import { waveStatus } from '../utils/waveStatus'
 
 const DEST_COUNTRIES = [
   { name: 'Senegal',       flag: '🇸🇳', currency: 'XOF', dial: '+221' },
@@ -433,6 +434,21 @@ export default function SendMoneyScreen() {
     }
   }
 
+  // Wave may still be working on it, so ask until it is done. After two minutes History takes over.
+  const waitingRef = result?.status === 'pending' ? result.transaction_ref : null
+  useEffect(() => {
+    if (!waitingRef) return
+    let tries = 0
+    const timer = setInterval(async () => {
+      if (++tries >= 24) clearInterval(timer)
+      const answer = await waveStatus(waitingRef)
+      if (!answer || answer.status === 'pending') return
+      clearInterval(timer)
+      setResult(r => (r?.transaction_ref === waitingRef ? { ...r, status: answer.status } : r))
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [waitingRef])
+
   // ── Receipt ───────────────────────────────────────────────────────────────────
   if (result) {
     const sentDate = result.sent_at
@@ -444,19 +460,29 @@ export default function SendMoneyScreen() {
     const recipientDisplayName = result.recipient_name && result.recipient_name !== toPhone
       ? result.recipient_name : null
     const converted = result.recv_currency !== result.send_currency
+    const waiting = result.status === 'pending'
+    const failed = result.status === 'failed'
+    const StatusIcon = waiting ? Clock : failed ? X : Check
 
     return (
       <ScrollView style={s.page} contentContainerStyle={s.receiptContent} showsVerticalScrollIndicator={false}>
         <View style={[s.receiptHeader, { paddingTop: insets.top + 32 }]}>
           <PurpleGlow />
-          <View style={s.receiptCheck}>
-            <Check size={30} color={colors.onDark} strokeWidth={3} />
+          <View style={[s.receiptCheck, waiting && { backgroundColor: colors.warn }, failed && { backgroundColor: colors.bad }]}>
+            <StatusIcon size={30} color={colors.onDark} strokeWidth={3} />
           </View>
-          <Text style={s.receiptTitle}>Transfer successful</Text>
+          <Text style={s.receiptTitle}>{waiting ? 'On its way' : failed ? 'Transfer failed' : 'Transfer successful'}</Text>
           <Text style={s.receiptAmount} numberOfLines={1} adjustsFontSizeToFit>
             {money(result.send_amount, result.send_currency)}
           </Text>
           <Text style={s.receiptTo}>to {recipientDisplayName || toPhone}</Text>
+          {(waiting || failed) && (
+            <Text style={s.receiptNote}>
+              {waiting
+                ? 'Wave has not confirmed it yet. Do not send it again. You can leave this page and follow it in History.'
+                : 'Wave could not pay it. The money is back in your wallet.'}
+            </Text>
+          )}
           <View style={s.receiptLip}><Lip /></View>
         </View>
 
@@ -651,7 +677,7 @@ export default function SendMoneyScreen() {
 
               <View style={s.card}>
                 <Row label="To" value={quote?.recipient_name || recipientName.trim() || toPhone} sub={`${toPhone} · ${destCountry.name}`} first />
-                <Row label="Delivery" value={deliveryName(delivery)} sub="Under a minute" />
+                <Row label="Delivery" value={deliveryName(delivery)} sub={delivery === 'wallet' ? 'Under a minute' : null} />
                 <Row label="Transfer fee" value={money(price?.fee, senderCcy)} />
                 {senderCcy !== receivedCcy && <Row label="Exchange rate" value={rateText} />}
                 <Row label="They get" value={money(receivedAmt, receivedCcy)} strong />
@@ -815,6 +841,7 @@ const s = StyleSheet.create({
   receiptAmount:  { paddingHorizontal: 20, fontSize: 34, lineHeight: 46, fontWeight: '700', color: colors.onDark, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   receiptLip: { alignSelf: 'stretch' },
   receiptTo:      { paddingHorizontal: 20, fontSize: 15, color: colors.onDark, textAlign: 'center' },
+  receiptNote:      { maxWidth: 320, marginTop: 12, paddingHorizontal: 20, fontSize: 14, lineHeight: 20, color: colors.onDarkSoft, textAlign: 'center' },
   pickup:         { alignItems: 'center', paddingVertical: 18, borderColor: colors.primary, borderWidth: 1.5 },
   pickupLabel:    { fontSize: 14, fontWeight: '600', color: colors.text },
   pickupCode:     { fontSize: 36, lineHeight: 48, fontWeight: '700', letterSpacing: 6, color: colors.primary, fontVariant: ['tabular-nums'] },

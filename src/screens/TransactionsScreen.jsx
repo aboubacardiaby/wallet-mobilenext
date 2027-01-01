@@ -10,6 +10,7 @@ import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import TransactionItem from '../components/TransactionItem'
 import { transactionView } from '../utils/transactionView'
+import { updateWave } from '../utils/waveStatus'
 import { Button, Card, Chip, Field, Header, Row, SheetHeader, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 
@@ -50,6 +51,11 @@ export default function TransactionsScreen() {
       const { data } = await api.get(`/wallet/transactions?page=${p}&limit=20`)
       setTxs(prev => replace ? data.transactions : [...prev, ...data.transactions])
       setHasMore(data.transactions.length === 20)
+      updateWave(data.transactions, user?.id).then(updated => {
+        if (updated === data.transactions) return
+        const byId = new Map(updated.map(tx => [tx.id, tx]))
+        setTxs(prev => prev.map(tx => byId.get(tx.id) || tx))
+      })
     } catch (err) {
       if (p === 1) setHasError(true)
       Toast.show({ type: 'error', text1: 'Failed to load transactions' })
@@ -215,7 +221,7 @@ export default function TransactionsScreen() {
                     ? <Row label="Recipient" value={tx.recipient_name || tx.to_phone} sub={tx.recipient_name ? tx.to_phone : null} />
                     : <Row label="Sender" value={tx.from_phone} />}
                   {isSend && tx.received_amount != null && tx.recv_currency && tx.recv_currency !== ccy && (
-                    <Row label="They got" value={`${money(tx.received_amount)} ${tx.recv_currency}`} />
+                    <Row label={tx.status === 'completed' ? 'They got' : 'They get'} value={`${money(tx.received_amount)} ${tx.recv_currency}`} />
                   )}
                   <Row label="Fee" value={isSend && tx.fee != null ? `${Number(tx.fee).toFixed(2)} ${ccy}` : null} />
                   <Row label="Rate" value={tx.exchange_rate != null && tx.recv_currency !== ccy ? `1 ${ccy} = ${tx.exchange_rate} ${tx.recv_currency}` : null} />
