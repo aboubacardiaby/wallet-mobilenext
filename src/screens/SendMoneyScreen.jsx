@@ -240,6 +240,9 @@ export default function SendMoneyScreen() {
   // "Continue to send" — validate fields then open confirmation sheet
   const handleContinue = () => {
     // Check KYC status before allowing transfer
+    if (user?.kyc_status === 'under_review') {
+      return Alert.alert('We are checking your ID', 'You can send money as soon as it is approved.')
+    }
     if (user?.kyc_status !== 'verified') {
       Alert.alert(
         'KYC Required',

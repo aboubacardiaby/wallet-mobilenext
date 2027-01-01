@@ -100,7 +100,7 @@ export default function KYCScreen() {
 
   const kycKey = kycData?.kyc_status
   if (kycKey === 'verified') return <StatusScreen status="verified" navigation={navigation} />
-  if (kycKey === 'pending' && kycData.submission) return <StatusScreen status="pending" navigation={navigation} />
+  if (kycKey === 'under_review' || (kycKey === 'pending' && kycData.submission)) return <StatusScreen status="pending" navigation={navigation} />
   if (kycKey === 'rejected') return (
     <StatusScreen status="rejected" reason={kycData.submission?.rejection_reason} navigation={navigation}
       onRetry={() => setKycData({ kyc_status: null, submission: null })} />

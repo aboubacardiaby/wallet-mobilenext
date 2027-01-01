@@ -49,6 +49,12 @@ export function AuthProvider({ children }) {
     try {
       const { data } = await api.get('user/profile')
       const updated = data.user
+      // The account stays 'pending' from sign up until the review, also after the ID was sent.
+      // Only the submission tells the two apart.
+      if (updated.kyc_status === 'pending') {
+        const kyc = await api.get('kyc/status')
+        if (['pending', 'under_review'].includes(kyc.data.submission?.status)) updated.kyc_status = 'under_review'
+      }
       await AsyncStorage.setItem('user', JSON.stringify(updated))
       setUser(updated)
       return updated

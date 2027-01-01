@@ -19,7 +19,7 @@ import { expo } from '../../app.json'
 const KYC_CONFIG = {
   verified:     { Icon: ShieldCheck, label: 'Verified',      color: colors.good },
   not_started:  { Icon: ShieldAlert, label: 'Not started',   color: colors.warn, title: 'Verify your identity', sub: 'Verify your identity to send higher amounts.', cta: 'Start' },
-  pending:      { Icon: ShieldAlert, label: 'Pending',       color: colors.warn, title: 'Verify your identity', sub: 'Submit your ID to unlock higher limits.', cta: 'Start' },
+  pending:      { Icon: ShieldAlert, label: 'Not verified',  color: colors.warn, title: 'Verify your identity', sub: 'Send your ID, then you can send money.', cta: 'Start' },
   under_review: { Icon: Clock,       label: 'Under review',  color: colors.warn, title: 'We are checking your documents', sub: 'We will tell you when it is done.' },
   rejected:     { Icon: ShieldAlert, label: 'Action needed', color: colors.bad,  title: 'Verification failed', sub: 'Your submission was rejected. Please try again.', cta: 'Try again' },
 }
