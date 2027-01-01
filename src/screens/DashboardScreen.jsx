@@ -328,7 +328,7 @@ const s = StyleSheet.create({
   page:        { flex: 1, backgroundColor: colors.page },
   pageContent: { paddingBottom: 32 },
   // Keeps lines readable when the app is open in a wide browser window.
-  column:      { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
+  column:      { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
 
   // ── Header ───────────────────────────────────────────────────────────────────
   header:     { backgroundColor: colors.deep, paddingBottom: 84, overflow: 'hidden' },
@@ -363,7 +363,7 @@ const s = StyleSheet.create({
   promoBtnText: { fontSize: 14, fontWeight: '600', color: colors.onDark },
 
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,10,45,0.5)' },
-  sheet:   { width: '100%', maxWidth: 600, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
+  sheet:   { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.card },
 
   section:           { marginTop: 28 },
   sectionHeader:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },

@@ -60,6 +60,7 @@ function MainTabs({ navigation }) {
           paddingBottom: bottom + 6,
           height: bottom + 62,
         },
+        tabBarLabelPosition: 'below-icon',
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
@@ -93,7 +94,7 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.deep } }}>
         {!isAuthenticated ? (
           <>
             {/* Keep Onboarding first: the first screen here is where signed-out users land. */}

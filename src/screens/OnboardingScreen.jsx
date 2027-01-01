@@ -1,7 +1,8 @@
 import { useState, useRef } from 'react'
-import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
+import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
+import { useAppWidth } from '../components/AppFrame'
 import PurpleGlow from '../components/PurpleGlow'
 import { SecureArt, SendArt, TrackArt } from '../components/WelcomeArt'
 import { ui } from '../components/ui'
@@ -28,7 +29,7 @@ const SLIDES = [
 export default function OnboardingScreen() {
   const navigation = useNavigation()
   const insets = useSafeAreaInsets()
-  const { width } = useWindowDimensions()
+  const width = useAppWidth()
   const [active, setActive] = useState(0)
   const scrollRef = useRef(null)
 
@@ -94,7 +95,7 @@ const s = StyleSheet.create({
   brand:       { marginTop: 20, fontSize: 22, fontWeight: '700', color: colors.onDark },
   slide:       { flex: 1, overflow: 'hidden' },
   art:         { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  words:       { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20 },
+  words:       { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
   title:       { fontFamily: SERIF, fontStyle: 'italic', fontSize: 36, lineHeight: 42, color: colors.onDark, marginBottom: 12 },
   titleStrong: { fontFamily: SANS, fontWeight: '800' },
   body:        { maxWidth: 320, fontSize: 15, lineHeight: 22, color: colors.onDarkSoft },

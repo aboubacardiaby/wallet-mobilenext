@@ -47,7 +47,7 @@ export default function PickerModal({
         </TouchableOpacity>
       )}
 
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={pm.modal}>
           <View style={pm.column}>
             <SheetHeader title={placeholder} onClose={() => setOpen(false)} />
@@ -87,8 +87,8 @@ const pm = StyleSheet.create({
   trigger:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 50, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: 16, paddingHorizontal: 12 },
   triggerText: { fontSize: 16, fontWeight: '500', color: colors.text, flexShrink: 1 },
   placeholder: { flex: 1, fontSize: 16, color: colors.textSoft },
-  modal:       { flex: 1, backgroundColor: colors.card },
-  column:      { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
+  modal:       { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.card },
+  column:      { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
   search:      { marginHorizontal: 20, marginTop: 4, marginBottom: 8 },
   option:      { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, marginHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
   optionText:  { fontSize: 16, fontWeight: '500', color: colors.text },
