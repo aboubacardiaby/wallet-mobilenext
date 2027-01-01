@@ -110,7 +110,7 @@ export default function QRScreen() {
               <Text style={ui.hint}>{user?.phone_number}</Text>
               <View style={s.code}>
                 {qrPayload
-                  ? <QRCode value={JSON.stringify(qrPayload)} size={220} color={colors.deep} />
+                  ? <QRCode value={JSON.stringify(qrPayload)} size={CODE} color={colors.deep} />
                   : failed
                     ? <Button title="Try again" kind="secondary" onPress={() => generate(0)} />
                     : <Spinner color={colors.primary} />}
@@ -127,16 +127,18 @@ export default function QRScreen() {
         )}
 
       {/* ── Scan or My QR ── */}
-      <View style={[s.switch, { marginBottom: insets.bottom + 20 }]}>
-        {TABS.map(({ id, label, icon: Icon }) => {
-          const on = tab === id
-          return (
-            <TouchableOpacity key={id} style={[s.switchBtn, on && s.switchOn]} onPress={() => setTab(id)} activeOpacity={0.8} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-              <Icon size={20} color={on ? colors.primary : colors.onDark} />
-              <Text style={[s.switchText, on && s.switchTextOn]}>{label}</Text>
-            </TouchableOpacity>
-          )
-        })}
+      <View style={[ui.column, { paddingBottom: insets.bottom + 20 }]}>
+        <View style={s.switch}>
+          {TABS.map(({ id, label, icon: Icon }) => {
+            const on = tab === id
+            return (
+              <TouchableOpacity key={id} style={[s.switchBtn, on && s.switchOn]} onPress={() => setTab(id)} activeOpacity={0.8} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+                <Icon size={20} color={on ? colors.primary : colors.onDark} />
+                <Text style={[s.switchText, on && s.switchTextOn]}>{label}</Text>
+              </TouchableOpacity>
+            )
+          })}
+        </View>
       </View>
 
       <Modal visible={!!sheet} transparent animationType="slide" onRequestClose={closeSheet}>
@@ -189,21 +191,23 @@ export default function QRScreen() {
   )
 }
 
+const CODE = 236 // the QR code itself; it still fits on the smallest phones
+
 const s = StyleSheet.create({
   page:   { flex: 1, backgroundColor: colors.deep, overflow: 'hidden' },
   fill:   { flex: 1, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
 
   mine:          { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 20 },
-  card:          { width: '100%', maxWidth: 340, alignItems: 'center', padding: 24, borderRadius: 24, backgroundColor: colors.card },
+  card:          { width: '100%', alignItems: 'center', padding: 24, borderRadius: 24, backgroundColor: colors.card },
   name:          { fontSize: 18, fontWeight: '700', color: colors.text, marginBottom: 2 },
-  code:          { width: 220, height: 220, marginVertical: 20, alignItems: 'center', justifyContent: 'center' },
+  code:          { width: CODE, height: CODE, marginVertical: 20, alignItems: 'center', justifyContent: 'center' },
   amount:        { fontSize: 24, fontWeight: '700', color: colors.text, marginBottom: 6, fontVariant: ['tabular-nums'] },
   centerText:    { textAlign: 'center' },
   setAmount:     { minHeight: 44, marginTop: 16, paddingHorizontal: 24, borderRadius: 22, backgroundColor: colors.glass, justifyContent: 'center' },
   setAmountText: { fontSize: 15, fontWeight: '600', color: colors.onDark },
 
-  switch:       { flexDirection: 'row', alignSelf: 'center', marginTop: 12, padding: 4, borderRadius: 30, backgroundColor: colors.track },
-  switchBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, width: 130, minHeight: 48, borderRadius: 26 },
+  switch:       { flexDirection: 'row', marginTop: 12, padding: 4, borderRadius: 30, backgroundColor: colors.track },
+  switchBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, flex: 1, minHeight: 48, borderRadius: 26 },
   switchOn:     { backgroundColor: colors.card },
   switchText:   { fontSize: 15, fontWeight: '600', color: colors.onDark },
   switchTextOn: { color: colors.primary },

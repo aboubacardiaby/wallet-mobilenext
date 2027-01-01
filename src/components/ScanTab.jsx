@@ -9,8 +9,8 @@ import { colors } from '../theme/colors'
 export const BAR_TOP = 4 // space above the icons in the bar
 const SIZE = 54
 const MIDDLE = 3 // the middle of the button, this far under the line
-const DIP = SIZE / 2 + 6 // radius of the dip: the button and a small gap
-const TURN = 12 // radius of the soft turn from the line into the dip
+const DIP = SIZE / 2 + 7 // radius of the dip: the button and a small gap
+const TURN = 22 // radius of the soft turn from the line into the dip
 
 // The line from left to right. Both turns touch the line and the dip without a corner.
 function topLine(width) {

@@ -1,6 +1,6 @@
 // Fills its parent with the camera and calls onScan once with the first QR code it sees.
 import { useEffect, useRef } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, Linking, Platform } from 'react-native'
+import { AccessibilityInfo, Animated, Easing, View, Text, TouchableOpacity, StyleSheet, Linking, Platform } from 'react-native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { Camera } from 'lucide-react-native'
 import { colors } from '../theme/colors'
@@ -69,6 +69,7 @@ export default function QRScanner({ onScan, active = true }) {
           <View style={[s.shade, s.flex]} />
           <View style={s.frame}>
             <View style={[s.corner, s.tl]} /><View style={[s.corner, s.tr]} />
+            {active && <ScanLight />}
             <View style={[s.corner, s.bl]} /><View style={[s.corner, s.br]} />
           </View>
           <View style={[s.shade, s.flex]} />
@@ -81,6 +82,30 @@ export default function QRScanner({ onScan, active = true }) {
   )
 }
 
+// People who turned animations off on their phone see no moving line.
+let still = false
+AccessibilityInfo.isReduceMotionEnabled?.().then(on => { still = !!on }).catch(() => {})
+
+// A soft line that drops through the frame while the camera looks for a code.
+function ScanLight() {
+  const way = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    if (still) return
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(way, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
+      Animated.delay(300),
+    ]))
+    loop.start()
+    return () => loop.stop()
+  }, [way])
+  return (
+    <Animated.View style={[s.light, {
+      opacity: way.interpolate({ inputRange: [0, 0.15, 0.85, 1], outputRange: [0, 1, 1, 0] }),
+      transform: [{ translateY: way.interpolate({ inputRange: [0, 1], outputRange: [20, FRAME - 20] }) }],
+    }]} />
+  )
+}
+
 const FRAME = 250
 const s = StyleSheet.create({
   flex:    { flex: 1 },
@@ -89,6 +114,7 @@ const s = StyleSheet.create({
   middle:  { flexDirection: 'row', height: FRAME },
   below:   { flex: 1.5, alignItems: 'center', paddingTop: 24 },
   frame:   { width: FRAME, height: FRAME },
+  light:   { position: 'absolute', top: 0, left: 20, right: 20, height: 2, borderRadius: 1, backgroundColor: colors.lit },
   corner:  { position: 'absolute', width: 44, height: 44, borderColor: colors.onDark },
   tl:      { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 20 },
   tr:      { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 20 },
