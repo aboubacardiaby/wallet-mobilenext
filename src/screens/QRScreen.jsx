@@ -31,13 +31,12 @@ export default function QRScreen() {
   const { user } = useAuth()
   const currency = useHomeCurrency()
   const [tab, setTab] = useState(route.params?.tab || 'receive')
-  const [sheet, setSheet] = useState(null) // 'amount', 'text', 'found' or 'wrong'
+  const [sheet, setSheet] = useState(null) // 'amount', 'text' or 'wrong'
   const [amount, setAmount] = useState('')
   const [shownAmount, setShownAmount] = useState(0) // the amount inside the code on screen
   const [qrPayload, setQrPayload] = useState(null)
   const [failed, setFailed] = useState(false)
   const [scanData, setScanData] = useState('')
-  const [scanResult, setScanResult] = useState(null)
   const [scanError, setScanError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -62,26 +61,24 @@ export default function QRScreen() {
     if (tab === 'receive' && !qrPayload && !loading && !failed) generate(0)
   }, [tab, qrPayload, loading, failed, generate])
 
+  const refuse = (text) => { setScanError(text); setSheet('wrong') }
+
+  // A good code opens Send Money right away, with the person filled in. Review and PIN stay there.
+  // It takes the place of this page, so Back does not land on the camera and scan again.
   const scan = async (text) => {
     if (!text.trim()) return Toast.show({ type: 'error', text1: 'Paste QR data first' })
     setLoading(true)
     try {
       const { data } = await api.post('qr/scan', { qr_data: text })
-      setScanResult(data)
-      setSheet('found')
+      if (!navigation.isFocused()) return // the person went back in the meantime
+      const { error, params, note } = qrPayment(data, user, COUNTRIES)
+      if (error) return refuse(error)
+      if (note) Toast.show({ type: 'info', text1: note })
+      setSheet(null)
+      navigation.replace('SendMoney', params)
     } catch (err) {
-      setScanError(err.response ? 'This is not a Kalipeh QR code, or the person has no account.' : 'Could not check the code. Check your connection.')
-      setSheet('wrong')
+      refuse(err.response ? 'This is not a Kalipeh QR code, or the person has no account.' : 'Could not check the code. Check your connection.')
     } finally { setLoading(false) }
-  }
-
-  // Opens Send Money with the details filled in; the PIN and review step stay there.
-  const pay = () => {
-    const { error, params, note } = qrPayment(scanResult, user, COUNTRIES)
-    if (error) return Toast.show({ type: 'error', text1: error })
-    if (note) Toast.show({ type: 'info', text1: note })
-    setSheet(null)
-    navigation.navigate('SendMoney', params)
   }
 
   const scanning = tab === 'pay'
@@ -147,7 +144,7 @@ export default function QRScreen() {
           <Pressable style={StyleSheet.absoluteFill} onPress={closeSheet} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
             <SheetHeader
-              title={{ amount: 'Set amount', text: 'Type the code', found: 'Pay to', wrong: 'Code not found' }[sheet] || ''}
+              title={{ amount: 'Set amount', text: 'Type the code', wrong: 'Cannot pay this code' }[sheet] || ''}
               onClose={closeSheet}
             />
             <View style={s.sheetBody}>
@@ -176,17 +173,6 @@ export default function QRScreen() {
                     onChangeText={setScanData}
                   />
                   <Button title="Check code" onPress={() => scan(scanData)} loading={loading} />
-                </>
-              )}
-              {sheet === 'found' && (
-                <>
-                  <Text style={s.foundName}>{scanResult?.recipient?.full_name || 'Unknown'}</Text>
-                  <Text style={ui.hint}>{scanResult?.recipient?.phone_number}</Text>
-                  {scanResult?.amount > 0 && (
-                    <Text style={s.foundAmount}>{Number(scanResult.amount).toLocaleString()} {scanResult.currency}</Text>
-                  )}
-                  <Button title="Pay" onPress={pay} style={s.pay} />
-                  <Button title="Scan again" kind="text" onPress={closeSheet} />
                 </>
               )}
               {sheet === 'wrong' && (
@@ -225,8 +211,5 @@ const s = StyleSheet.create({
   overlay:     { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet:       { width: '100%', maxWidth: 480, alignSelf: 'center', paddingTop: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.page },
   sheetBody:   { paddingHorizontal: SIDE },
-  foundName:   { fontSize: 22, fontWeight: '700', color: colors.text },
-  foundAmount: { fontSize: 32, fontWeight: '700', color: colors.text, marginTop: 12, fontVariant: ['tabular-nums'] },
-  pay:         { marginTop: 20 },
   wrong:       { fontSize: 16, lineHeight: 23, color: colors.textSoft, marginBottom: 20 },
 })

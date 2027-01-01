@@ -4,11 +4,11 @@ import { qrPayment } from './qrPayment.js'
 
 const COUNTRIES = [{ name: 'United States', dial: '+1' }, { name: 'Jamaica', dial: '+1876' }, { name: 'Senegal', dial: '+221' }]
 const me = { phone_number: '+221770000001', home_currency: 'XOF' }
-const scan = (extra = {}) => ({ recipient: { phone_number: '+221770000002' }, amount: 500, currency: 'XOF', ...extra })
+const scan = (extra = {}) => ({ recipient: { phone_number: '+221770000002', full_name: 'Awa Ndiaye' }, amount: 500, currency: 'XOF', ...extra })
 
 test('same currency fills in the amount', () => {
   const { params, note } = qrPayment(scan(), me, COUNTRIES)
-  assert.deepEqual(params, { to_phone: '+221770000002', delivery: 'wallet', country_name: 'Senegal', amount: '500' })
+  assert.deepEqual(params, { to_phone: '+221770000002', to_name: 'Awa Ndiaye', delivery: 'wallet', country_name: 'Senegal', amount: '500' })
   assert.equal(note, undefined)
 })
 

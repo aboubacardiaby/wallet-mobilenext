@@ -581,10 +581,13 @@ export default function SendMoneyScreen() {
     : priceFailed ? 'Could not get the fee. Check your internet.' : 'Checking the fee…'
 
   const newPerson = !quoteLoading && phoneOk && quote && !quote.recipient_found
+  // The server already named the person when their QR code was scanned.
+  const scannedName = toPhone === route.params?.to_phone ? route.params?.to_name : ''
   const status = !phoneOk ? ''
-    : quoteLoading ? 'Checking…'
-      : quote?.recipient_found ? `✓ ${quote.recipient_name} · Verified`
-        : newPerson ? 'No Kalipeh account yet' : ''
+    : quote?.recipient_found && !quoteLoading ? `✓ ${quote.recipient_name} · Verified`
+      : newPerson ? 'No Kalipeh account yet'
+        : scannedName ? `✓ ${scannedName}`
+          : quoteLoading ? 'Checking…' : ''
 
   return (
     <View style={s.page}>

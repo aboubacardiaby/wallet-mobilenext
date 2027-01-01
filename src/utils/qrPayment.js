@@ -9,7 +9,7 @@ export function qrPayment(scan, user, countries) {
     .sort((a, b) => b.dial.length - a.dial.length)
     .find(c => phone.startsWith(c.dial))
   const amount = Number(scan.amount) > 0 ? Number(scan.amount) : null
-  const params = { to_phone: phone, delivery: 'wallet', country_name: country?.name }
+  const params = { to_phone: phone, to_name: scan.recipient.full_name || '', delivery: 'wallet', country_name: country?.name }
 
   // Send Money takes the amount in the payer's currency, so only fill it in when both match.
   if (amount && scan.currency && scan.currency === user?.home_currency) {
