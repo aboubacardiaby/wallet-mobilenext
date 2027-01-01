@@ -22,6 +22,7 @@ import PurpleGlow from '../components/PurpleGlow'
 import Avatar from '../components/Avatar'
 import ScanTab from '../components/ScanTab'
 import Keypad from '../components/Keypad'
+import { Lip } from '../components/ui'
 import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
 import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
@@ -37,7 +38,7 @@ const CARD_FIELD_STYLE = {
   backgroundColor: colors.card,
   borderWidth: 1.5,
   borderColor: colors.line,
-  borderRadius: 12,
+  borderRadius: 16,
   fontSize: 16,
   textColor: colors.text,
   placeholderColor: colors.textSoft,
@@ -680,6 +681,7 @@ export default function SendMoneyScreen() {
             {money(result.send_amount, result.send_currency)}
           </Text>
           <Text style={s.receiptTo}>to {recipientDisplayName || toPhone}</Text>
+          <View style={s.receiptLip}><Lip /></View>
         </View>
 
         <View style={[s.column, s.receiptBody]}>
@@ -921,6 +923,7 @@ export default function SendMoneyScreen() {
             <Text style={s.editAmountText} numberOfLines={1} adjustsFontSizeToFit>{money(sendAmt, senderCcy)}</Text>
             <Text style={s.editAmountHint}>Change amount</Text>
           </TouchableOpacity>
+          <Lip />
         </View>
 
         <View style={s.column}>
@@ -1479,7 +1482,7 @@ const s = StyleSheet.create({
   iconBtn:     { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
   // ── Header ───────────────────────────────────────────────────────────────────
-  header:        { backgroundColor: colors.deep, paddingBottom: 12, overflow: 'hidden' },
+  header:        { backgroundColor: colors.deep, overflow: 'hidden', marginBottom: -24 },
   headerRow:     { flexDirection: 'row', alignItems: 'center', gap: 4 },
   backBtn:       { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   headerGap:     { width: 44 },
@@ -1489,7 +1492,7 @@ const s = StyleSheet.create({
 
   // ── Cards and rows ───────────────────────────────────────────────────────────
   sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: 24, marginBottom: 10 },
-  card:         { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 6 },
+  card:         { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 6 },
   line:         { borderTopWidth: 1, borderTopColor: colors.line },
   row:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, paddingVertical: 12 },
   rowLabel:     { fontSize: 14, lineHeight: 20, color: colors.textSoft },
@@ -1499,7 +1502,7 @@ const s = StyleSheet.create({
   rowSub:       { fontSize: 12, color: colors.textSoft, marginTop: 2, textAlign: 'right' },
 
   // ── Fields ───────────────────────────────────────────────────────────────────
-  field:        { flexDirection: 'row', alignItems: 'center', minHeight: 50, marginTop: 4, marginBottom: 8, paddingLeft: 14, paddingRight: 4, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.page },
+  field:        { flexDirection: 'row', alignItems: 'center', minHeight: 50, marginTop: 4, marginBottom: 8, paddingLeft: 14, paddingRight: 4, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.page },
   fieldOnPage:  { backgroundColor: colors.card },
   fieldFocused: { borderColor: colors.primary, backgroundColor: colors.card },
   fieldError:   { borderColor: colors.bad },
@@ -1519,7 +1522,7 @@ const s = StyleSheet.create({
 
   chipScroll:     { marginHorizontal: -16, marginBottom: 6 },
   chips:          { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
-  chip:           { minHeight: 40, maxWidth: 200, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: colors.page },
+  chip:           { minHeight: 40, maxWidth: 200, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: colors.page },
   chipOnPage:     { backgroundColor: colors.card, borderColor: colors.line },
   chipActive:     { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText:       { fontSize: 14, fontWeight: '500', color: colors.text },
@@ -1527,7 +1530,7 @@ const s = StyleSheet.create({
 
   // ── Delivery ─────────────────────────────────────────────────────────────────
   tiles:          { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile:           { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  tile:           { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   tileActive:     { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   tileDisabled:   { backgroundColor: colors.page },
   tileText:       { fontSize: 14, fontWeight: '600', color: colors.text },
@@ -1550,17 +1553,17 @@ const s = StyleSheet.create({
   nextBtnOff:     { backgroundColor: 'rgba(255,255,255,0.3)' },
   nextText:       { fontSize: 16, fontWeight: '700', color: colors.text },
   nextTextOff:    { color: colors.onDark },
-  editAmount:     { alignItems: 'center', paddingTop: 12, paddingBottom: 12, paddingHorizontal: 20 },
+  editAmount:     { alignItems: 'center', paddingTop: 12, paddingHorizontal: 20 },
   editAmountText: { fontSize: 34, fontWeight: '700', color: colors.onDark, fontVariant: ['tabular-nums'] },
   editAmountHint: { marginTop: 2, fontSize: 14, color: colors.onDarkSoft },
   costCard:        { marginTop: 24 },
 
   // ── Buttons ──────────────────────────────────────────────────────────────────
-  primaryBtn:       { minHeight: 52, marginTop: 24, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  primaryBtn:       { minHeight: 52, marginTop: 24, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   primaryBtnText:   { fontSize: 16, fontWeight: '600', color: colors.onDark },
   btnOff:           { backgroundColor: '#DFE2EB' },
   btnOffText:       { color: colors.textSoft },
-  secondaryBtn:     { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  secondaryBtn:     { minHeight: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   secondaryBtnText: { fontSize: 16, fontWeight: '600', color: colors.text },
   textBtn:          { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   trustRow:         { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 12 },
@@ -1584,9 +1587,9 @@ const s = StyleSheet.create({
   smallPrint:       { fontSize: 12, lineHeight: 17, color: colors.textSoft, marginTop: 12, marginBottom: 12 },
   pinRow:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
   pinLabel:         { fontSize: 15, fontWeight: '600', color: colors.text },
-  pinInput:         { width: 140, height: 50, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, textAlign: 'center', fontSize: 20, letterSpacing: 8, color: colors.text, paddingVertical: 0 },
+  pinInput:         { width: 140, height: 50, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, textAlign: 'center', fontSize: 20, letterSpacing: 8, color: colors.text, paddingVertical: 0 },
 
-  option:       { flexDirection: 'row', alignItems: 'center', minHeight: 64, marginBottom: 8, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  option:       { flexDirection: 'row', alignItems: 'center', minHeight: 64, marginBottom: 8, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   optionOnPage: { marginBottom: 0 },
   optionActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   optionNeeded: { borderColor: colors.primary },
@@ -1606,11 +1609,12 @@ const s = StyleSheet.create({
   // ── Receipt ──────────────────────────────────────────────────────────────────
   receiptContent: { paddingBottom: 32, gap: 20 },
   receiptBody:    { gap: 12 },
-  receiptHeader:  { alignItems: 'center', overflow: 'hidden', backgroundColor: colors.deep, paddingHorizontal: 20, paddingBottom: 28 },
+  receiptHeader:  { alignItems: 'center', overflow: 'hidden', backgroundColor: colors.deep },
   receiptCheck:   { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.good, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   receiptTitle:   { fontSize: 15, color: colors.onDarkSoft },
-  receiptAmount:  { fontSize: 34, lineHeight: 46, fontWeight: '700', color: colors.onDark, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  receiptTo:      { fontSize: 15, color: colors.onDark, textAlign: 'center' },
+  receiptAmount:  { paddingHorizontal: 20, fontSize: 34, lineHeight: 46, fontWeight: '700', color: colors.onDark, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  receiptLip: { alignSelf: 'stretch' },
+  receiptTo:      { paddingHorizontal: 20, fontSize: 15, color: colors.onDark, textAlign: 'center' },
   pickup:         { alignItems: 'center', paddingVertical: 18, borderColor: colors.primary, borderWidth: 1.5 },
   pickupLabel:    { fontSize: 14, fontWeight: '600', color: colors.text },
   pickupCode:     { fontSize: 36, lineHeight: 48, fontWeight: '700', letterSpacing: 6, color: colors.primary, fontVariant: ['tabular-nums'] },
