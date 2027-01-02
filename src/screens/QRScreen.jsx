@@ -13,9 +13,11 @@ import PurpleGlow from '../components/PurpleGlow'
 import QRScanner from '../components/QRScanner'
 import Spinner from '../components/Spinner'
 import COUNTRIES from '../data/countries'
+import { readCashInQr } from '../utils/cashCode'
 import { qrPayment } from '../utils/qrPayment'
 import { Button, Field, SheetHeader, TopBar, ui, SIDE } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
+import useRemembered from '../hooks/useRemembered'
 import { colors } from '../theme/colors'
 
 const TABS = [
@@ -30,6 +32,7 @@ export default function QRScreen() {
   const focused = useIsFocused()
   const { user } = useAuth()
   const currency = useHomeCurrency()
+  const [agent] = useRemembered('agent', null) // Home asks for it
   const [tab, setTab] = useState(route.params?.tab || 'receive')
   const [sheet, setSheet] = useState(null) // 'amount', 'text' or 'wrong'
   const [amount, setAmount] = useState('')
@@ -67,6 +70,10 @@ export default function QRScreen() {
   // It takes the place of this page, so Back does not land on the camera and scan again.
   const scan = async (text) => {
     if (!text.trim()) return Toast.show({ type: 'error', text1: 'Paste QR data first' })
+    // A customer's Cash In code: an agent goes on with it.
+    const cashIn = readCashInQr(text)
+    if (cashIn && agent?.is_agent) { setSheet(null); return navigation.replace('AgentCash', { type: 'in', code: cashIn }) }
+    if (cashIn) return refuse('This code is for Cash In. Only a Kalipeh agent can scan it.')
     setLoading(true)
     try {
       const { data } = await api.post('qr/scan', { qr_data: text })
