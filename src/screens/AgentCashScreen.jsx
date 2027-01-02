@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, StyleSheet, Text, View } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
-import { ScanLine } from 'lucide-react-native'
+import { ScanLine, Wallet } from 'lucide-react-native'
 import api from '../api/client'
-import { Button, Card, Field, Page, Row, Segmented, ui } from '../components/ui'
+import { Button, Card, Field, MenuRow, Page, Row, Segmented, ui } from '../components/ui'
+import useLive from '../hooks/useLive'
 import useRemembered from '../hooks/useRemembered'
 import { CODE_LENGTH } from '../utils/cashCode'
 import { colors } from '../theme/colors'
@@ -28,7 +29,7 @@ export default function AgentCashScreen() {
   const loadAgent = useCallback(() => {
     api.get('cash/agent').then(({ data }) => setAgent(data)).catch(() => {})
   }, [setAgent])
-  useEffect(loadAgent, [loadAgent])
+  useLive(loadAgent, 8000)
 
   // The scanner comes back here with the next code.
   useEffect(() => {
@@ -51,6 +52,11 @@ export default function AgentCashScreen() {
     >
       <Segmented options={OPTIONS} value={type} onChange={setType} />
       <CashByCode key={type} type={type} scanned={scanned} onUsed={clearScanned} onScan={() => navigation.navigate('QR', { tab: 'pay' })} onDone={loadAgent} />
+      {agent?.currency ? (
+        <View style={s.own}>
+          <MenuRow first icon={Wallet} title="Move to my wallet" sub="Use your agent balance yourself, no fee" onPress={() => navigation.navigate('AgentToWallet')} />
+        </View>
+      ) : null}
     </Page>
   )
 }
@@ -178,6 +184,7 @@ function CashByCode({ type, scanned, onUsed, onScan, onDone }) {
 const s = StyleSheet.create({
   balance:      { alignItems: 'center', paddingTop: 12 },
   balanceLabel: { fontSize: 14, color: colors.onDarkSoft },
+  own:          { marginTop: 24 },
   intro:        { marginBottom: 20 },
   scanBtn:      { marginBottom: 24 },
   take:         { alignItems: 'center', marginTop: 4, marginBottom: 12 },

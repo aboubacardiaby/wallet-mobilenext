@@ -1,6 +1,6 @@
 const OUTGOING_TYPES = new Set(['send', 'remittance', 'cash_pickup', 'wave_pickup', 'cash_out'])
 // Not from or to another person, so "Sent" and "Received" would be wrong.
-const OWN_NAME = new Set(['cash_in', 'cash_out', 'bank_transfer'])
+const OWN_NAME = new Set(['cash_in', 'cash_out', 'bank_transfer', 'agent_balance'])
 
 // Both people in a transfer get the same record from the API, so whether it was
 // sent or received depends on who is looking at it.
