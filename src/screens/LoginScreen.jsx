@@ -1,195 +1,103 @@
-import { useState, useEffect } from 'react'
-import {
-  View, Text, TextInput, TouchableOpacity, Switch,
-  StyleSheet, ScrollView, KeyboardAvoidingView, Platform,
-} from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigation } from '@react-navigation/native'
-import Toast from 'react-native-toast-message'
-import { Wallet, Eye, EyeOff } from 'lucide-react-native'
-import { Haptics } from '../utils/haptics'
-import api from '../api/client'
-import { useAuth } from '../context/AuthContext'
-import Spinner from '../components/Spinner'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { Haptics } from '../utils/haptics'
+import { groupDigits, onlyDigits, phoneError, pressPhoneKey } from '../utils/phone'
+import api from '../api/client'
+import useCountries from '../hooks/useCountries'
+import PhoneBox from '../components/PhoneBox'
+import PadPage, { PadButton } from '../components/PadPage'
 
+// People in Africa mostly receive money, people abroad mostly send it.
+const AFRICA = [
+  'DZ', 'AO', 'BJ', 'BW', 'BF', 'BI', 'CV', 'CM', 'CF', 'TD', 'KM', 'CG', 'CD', 'CI', 'DJ', 'EG', 'GQ', 'ER',
+  'SZ', 'ET', 'GA', 'GM', 'GH', 'GN', 'GW', 'KE', 'LS', 'LR', 'LY', 'MG', 'MW', 'ML', 'MR', 'MU', 'MA', 'MZ',
+  'NA', 'NE', 'NG', 'RW', 'ST', 'SN', 'SC', 'SL', 'SO', 'ZA', 'SS', 'SD', 'TZ', 'TG', 'TN', 'UG', 'ZM', 'ZW',
+]
+const LAST_COUNTRY = 'last_country'
+const CODE_STAYS_VALID = 4 * 60 * 1000
+
+// One page for everybody: a number with an account goes to the PIN, a new one to registration.
 export default function LoginScreen() {
   const navigation = useNavigation()
-  const insets = useSafeAreaInsets()
-  const { saveSession } = useAuth()
-
-  const [dialCode, setDialCode] = useState('')
+  const { countries } = useCountries()
+  const [code, setCode] = useState('GM')
   const [phone, setPhone] = useState('')
-  const [pin, setPin] = useState('')
-  const [showPin, setShowPin] = useState(false)
-  const [errors, setErrors] = useState({ phone: '', pin: '' })
-  const [useBiometric, setUseBiometric] = useState(false)
+  const [after, setAfter] = useState(0) // digits behind the cursor, 0 is the end
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const sent = useRef(null) // the last new number that got a code, and when
 
   useEffect(() => {
-    AsyncStorage.getItem('biometric_enabled').then(v => setUseBiometric(v === '1'))
+    AsyncStorage.getItem(LAST_COUNTRY).then(saved => { if (saved) setCode(saved) })
   }, [])
 
+  const country = countries.find(c => c.code === code) || countries[0]
+
+  const fail = (text) => { setError(text); Haptics.error() }
+
   const submit = async () => {
-    const nextErrors = { phone: '', pin: '' }
-    if (!dialCode.trim()) nextErrors.phone = 'Enter a dial code'
-    else if (!dialCode.startsWith('+')) nextErrors.phone = 'Use a dial code like +221'
-    else if (!phone.trim()) nextErrors.phone = 'Enter your phone number'
+    const problem = phoneError(phone, country)
+    if (problem) return fail(problem)
 
-    if (!pin.trim()) nextErrors.pin = 'Enter your 4-digit PIN'
-    else if (pin.length !== 4) nextErrors.pin = 'PIN must be 4 digits'
-
-    setErrors(nextErrors)
-    if (nextErrors.phone || nextErrors.pin) {
-      Haptics.error()
-      return
-    }
+    const phone_number = country.dial + onlyDigits(phone)
+    const register = () => navigation.navigate('Register', {
+      phone_number,
+      country_code: country.dial,
+      user_type: AFRICA.includes(country.code) ? 'receiver' : 'sender',
+      home_currency: country.currency,
+      home_country: country.name,
+      sent_at: sent.current.at,
+    })
+    // Coming back with the same number must not send a second SMS.
+    if (sent.current?.phone === phone_number && Date.now() - sent.current.at < CODE_STAYS_VALID) return register()
 
     setLoading(true)
-    const fullPhone = (dialCode + phone).replace(/\s/g, '')
+    setError('')
+    AsyncStorage.setItem(LAST_COUNTRY, country.code)
     try {
-      const { data } = await api.post('auth/login', { phone_number: fullPhone, pin: String(pin) })
-      await saveSession(data.token, data.user)
-      Haptics.success()
-      Toast.show({ type: 'success', text1: 'Welcome back!' })
+      // The server sends a code to a new number and answers 409 when the number has an account.
+      await api.post('auth/register', { phone_number, country_code: country.dial, full_name: '' })
+      sent.current = { phone: phone_number, at: Date.now() }
+      register()
     } catch (err) {
-      Haptics.error()
-      Toast.show({ type: 'error', text1: err.response?.data?.detail || 'Login failed' })
+      if (err.response?.status === 409) return navigation.navigate('EnterPIN', { phone_number })
+      const detail = err.response?.data?.detail
+      fail(!err.response ? 'Could not connect. Check your internet and try again.'
+        : typeof detail === 'string' ? detail : 'Something went wrong. Try again.')
     } finally {
       setLoading(false)
     }
   }
 
-  const clearError = (field) => {
-    if (errors[field]) setErrors(prev => ({ ...prev, [field]: '' }))
+  const press = (key) => {
+    setError('')
+    setPhone(p => pressPhoneKey(p, key, after))
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#F9FAFB' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        contentContainerStyle={[s.container, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Logo */}
-        <View style={s.logoWrap}>
-          <View style={s.logoBox}>
-            <Wallet size={34} color="#fff" />
-          </View>
-          <Text style={s.title}>Kalipeh</Text>
-          <Text style={s.sub}>Sign in to your account</Text>
-        </View>
-
-        {/* Form card */}
-        <View style={s.card}>
-          <Text style={s.label}>Phone Number</Text>
-          <View style={s.phoneRow}>
-            <TextInput
-              style={[s.input, s.dialInput, errors.phone && s.inputError]}
-              value={dialCode}
-              onChangeText={v => {
-                setDialCode(v.startsWith('+') ? v : '+' + v.replace(/\D/g, ''))
-                clearError('phone')
-              }}
-              keyboardType="phone-pad"
-              maxLength={5}
-              placeholder="+221"
-              placeholderTextColor="#9CA3AF"
-            />
-            <TextInput
-              style={[s.input, s.phoneInput, errors.phone && s.inputError]}
-              placeholder="700 000 000"
-              placeholderTextColor="#9CA3AF"
-              keyboardType="phone-pad"
-              value={phone}
-              onChangeText={v => { setPhone(v); clearError('phone') }}
-              autoCorrect={false}
-            />
-          </View>
-          <Text style={s.helper}>Country code + local number, e.g. +221 700 000 000</Text>
-          {!!errors.phone && <Text style={s.errorText}>{errors.phone}</Text>}
-
-          <Text style={[s.label, { marginTop: 22 }]}>PIN</Text>
-          <View style={[s.input, s.pinWrap, errors.pin && s.inputError]}>
-            <TextInput
-              style={s.pinInput}
-              placeholder="••••"
-              placeholderTextColor="#9CA3AF"
-              secureTextEntry={!showPin}
-              keyboardType="number-pad"
-              maxLength={4}
-              value={pin}
-              onChangeText={v => { setPin(v); clearError('pin') }}
-            />
-            <TouchableOpacity style={s.eyeBtn} onPress={() => setShowPin(v => !v)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-              {showPin
-                ? <EyeOff size={20} color="#6B7280" />
-                : <Eye    size={20} color="#6B7280" />
-              }
-            </TouchableOpacity>
-          </View>
-          {!!errors.pin && <Text style={s.errorText}>{errors.pin}</Text>}
-
-          <TouchableOpacity
-            style={s.forgotLink}
-            onPress={() => Toast.show({ type: 'info', text1: 'Contact support to reset your PIN' })}
-            activeOpacity={0.7}
-          >
-            <Text style={s.forgotText}>Forgot PIN?</Text>
-          </TouchableOpacity>
-
-          <View style={s.biometricRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.biometricLabel}>Use Face ID / Fingerprint</Text>
-              <Text style={s.biometricSub}>Unlock with biometrics</Text>
-            </View>
-            <Switch
-              value={useBiometric}
-              onValueChange={async (v) => { setUseBiometric(v); await AsyncStorage.setItem('biometric_enabled', v ? '1' : '0') }}
-              trackColor={{ true: '#4F46E5' }}
-            />
-          </View>
-
-          <TouchableOpacity style={[s.btn, loading && s.btnDisabled]} onPress={submit} disabled={loading}>
-            {loading ? <Spinner size="sm" color="#fff" /> : <Text style={s.btnText}>Sign In</Text>}
-          </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity onPress={() => navigation.navigate('Register')} style={s.linkWrap}>
-          <Text style={s.linkText}>Don't have an account? <Text style={s.link}>Register</Text></Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <PadPage
+      title="Enter your number"
+      sub="We sign you in, or help you create an account"
+      error={error}
+      busy={loading}
+      onBack={() => navigation.navigate('Onboarding')}
+      onKey={press}
+      below={<PadButton title="Continue" onPress={submit} disabled={!phone || loading} />}
+    >
+      <PhoneBox
+        country={country}
+        countries={countries}
+        onCountry={c => { setCode(c.code); setError('') }}
+        value={phone}
+        after={after}
+        onMove={setAfter}
+        onKey={press}
+        onChangeText={v => { setPhone(groupDigits(v)); setAfter(0); setError('') }}
+        onSubmitEditing={submit}
+        editable={!loading}
+        autoFocus
+      />
+    </PadPage>
   )
 }
-
-const s = StyleSheet.create({
-  container:   { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24 },
-  logoWrap:    { alignItems: 'center', marginBottom: 32 },
-  logoBox:     { width: 72, height: 72, backgroundColor: '#4F46E5', borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: 16, shadowColor: '#4F46E5', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 16, elevation: 10 },
-  title:       { fontSize: 28, fontWeight: '800', color: '#111827', letterSpacing: -0.5 },
-  sub:         { fontSize: 15, color: '#6B7280', marginTop: 4 },
-  card:        { backgroundColor: '#fff', borderRadius: 24, padding: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 12, elevation: 3, marginBottom: 20 },
-  label:       { fontSize: 14, fontWeight: '600', color: '#374151', marginBottom: 8 },
-  input:       { backgroundColor: '#F9FAFB', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, color: '#111827' },
-  inputError:  { borderColor: '#EF4444', backgroundColor: '#FEF2F2' },
-  phoneRow:    { flexDirection: 'row', gap: 8 },
-  dialInput:   { width: 76, textAlign: 'center' },
-  phoneInput:  { flex: 1 },
-  helper:      { fontSize: 12, color: '#9CA3AF', marginTop: 8 },
-  errorText:   { fontSize: 12, color: '#EF4444', fontWeight: '500', marginTop: 6 },
-  pinWrap:     { flexDirection: 'row', alignItems: 'center', paddingRight: 44, paddingVertical: 0 },
-  pinInput:    { flex: 1, textAlign: 'center', fontSize: 24, letterSpacing: 10, color: '#111827', paddingVertical: 10 },
-  eyeBtn:      { position: 'absolute', right: 12, padding: 4 },
-  forgotLink:  { alignSelf: 'flex-end', marginTop: 10, marginBottom: 4 },
-  forgotText:  { fontSize: 13, fontWeight: '600', color: '#4F46E5' },
-  biometricRow:{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, marginTop: 14 },
-  biometricLabel:{ fontSize: 14, fontWeight: '600', color: '#111827' },
-  biometricSub:{ fontSize: 12, color: '#9CA3AF', marginTop: 2 },
-  btn:         { backgroundColor: '#4F46E5', borderRadius: 14, paddingVertical: 16, alignItems: 'center', marginTop: 18, shadowColor: '#4F46E5', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
-  btnDisabled: { opacity: 0.7 },
-  btnText:     { color: '#fff', fontSize: 16, fontWeight: '700' },
-  linkWrap:    { alignItems: 'center' },
-  linkText:    { fontSize: 14, color: '#6B7280' },
-  link:        { color: '#4F46E5', fontWeight: '700' },
-})

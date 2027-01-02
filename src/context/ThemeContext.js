@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { useColorScheme, Appearance } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { colors } from '../theme/colors'
 
 export const ThemeContext = createContext({
   theme: 'light',
@@ -17,7 +18,7 @@ export const themes = {
     sub: '#6B7280',
     muted: '#9CA3AF',
     border: '#E5E7EB',
-    primary: '#0E9E98',
+    primary: colors.primary,
   },
   dark: {
     background: '#0A1628',
@@ -26,7 +27,7 @@ export const themes = {
     sub: '#9CA3AF',
     muted: '#6B7280',
     border: '#1F2937',
-    primary: '#2DD4BF',
+    primary: '#818CF8',
   },
 }
 
@@ -45,7 +46,8 @@ export function ThemeProvider({ children }) {
 
   const apply = async (next) => {
     setTheme(next)
-    Appearance.setColorScheme(next)
+    // Not available in the browser version of React Native.
+    Appearance.setColorScheme?.(next)
     await AsyncStorage.setItem('app_theme', next)
   }
 

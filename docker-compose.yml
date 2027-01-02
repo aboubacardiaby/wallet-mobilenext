@@ -1,0 +1,36 @@
+# Runs the web app on its own (local development only).
+#   Start:  docker compose up --build --watch
+#   Stop:   Ctrl+C, then: docker compose down
+#   App:    http://localhost:3000 (needs the backend on port 8081 for login and data)
+# To run the backend and web app together, use docker-compose.yml in the parent folder.
+#
+# With --watch, saving a file rebuilds the image. If the build fails, the error is printed
+# and the running version is kept; it is only replaced after a successful build.
+# All three compose files share this name, so the parent reuses containers already running.
+# An "orphan containers" warning is expected here; do not use --remove-orphans.
+name: kalipeh
+
+services:
+  web:
+    image: kalipeh-wallet-web:local
+    build:
+      context: .
+      args:
+        # Fixed at build time; must match the backend's published port.
+        EXPO_PUBLIC_API_URL: http://localhost:8081/api/v1/
+    ports:
+      # The backend's CORS settings allow http://localhost:3000.
+      - "127.0.0.1:3000:8080"
+    restart: unless-stopped
+    develop:
+      watch:
+        - { action: rebuild, path: ./src }
+        - { action: rebuild, path: ./assets }
+        - { action: rebuild, path: ./App.js }
+        - { action: rebuild, path: ./index.js }
+        - { action: rebuild, path: ./app.json }
+        - { action: rebuild, path: ./babel.config.js }
+        - { action: rebuild, path: ./metro.config.js }
+        - { action: rebuild, path: ./package.json }
+        - { action: rebuild, path: ./package-lock.json }
+        - { action: rebuild, path: ./nginx.conf }

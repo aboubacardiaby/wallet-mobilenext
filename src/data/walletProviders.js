@@ -10,6 +10,10 @@ import COUNTRIES from './countries'
 //   countries        - array of ISO 3166-1 alpha-2 country codes
 //   transferEndpoint - backend path for sending to this wallet (POST)
 //   paymentEndpoint  - backend path for adding this wallet as a payment method (POST)
+//
+// The backend has no connection to these providers yet. Set this to true when it does.
+const MOBILE_MONEY_READY = false
+
 const MOBILE_WALLET_PROVIDERS = [
   {
     id: 'orange_money',
@@ -67,4 +71,4 @@ function getProviderById(id) {
   return MOBILE_WALLET_PROVIDERS.find(p => p.id === id) || null
 }
 
-export { MOBILE_WALLET_PROVIDERS, getWalletProvidersForCountry, getProviderById, getCountryCode }
+export { MOBILE_MONEY_READY, MOBILE_WALLET_PROVIDERS, getWalletProvidersForCountry, getProviderById, getCountryCode }
