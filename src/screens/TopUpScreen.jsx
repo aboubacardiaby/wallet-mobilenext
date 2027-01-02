@@ -32,6 +32,8 @@ import { colors } from '../theme/colors'
 // 2026-09-19, T034d); manually entered bank accounts are never offered here.
 
 const STRIPE_PK = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY
+// The web version has no card payments, and then an agent is the only way.
+const CARD_AVAILABLE = !!STRIPE_PK
 const AMOUNT_RE = /^\d{1,9}(\.\d{1,2})?$/
 const POLL_MS = 3000
 const POLL_MAX = 20
@@ -93,6 +95,9 @@ export default function TopUpScreen() {
   const currency = wallet?.currency || 'USD'
   const amountValid = AMOUNT_RE.test(amount) && Number(amount) > 0
   const showPanel = topUp && !hasSession
+  const bankAvailable = currency === 'USD' && BANK_FLOW_AVAILABLE
+  const onlyCash = !CARD_AVAILABLE && !bankAvailable
+  const payCash = () => navigation.navigate('CashIn', { amount })
   useStepBack(step === 'details' && !showPanel && !hasSession && !busy, backToAmount)
 
   useEffect(() => {
@@ -232,9 +237,9 @@ export default function TopUpScreen() {
         amount={amount}
         onChange={setAmount}
         currency={currency}
-        hint="The fee, if any, is shown before any money is added."
+        hint={onlyCash ? 'Next you get a code to show to an agent.' : 'The fee, if any, is shown before any money is added.'}
         canGoOn={amountValid}
-        onNext={() => setStep('details')}
+        onNext={onlyCash ? payCash : () => setStep('details')}
         onBack={() => navigation.goBack()}
       />
     )
@@ -277,53 +282,53 @@ export default function TopUpScreen() {
         </>
       ) : (
         <>
-          <Text style={ui.label}>Card</Text>
-          {STRIPE_PK ? (
-            <CardField
-              postalCodeEnabled
-              placeholders={{ number: '1234 5678 9012 3456' }}
-              style={s.cardField}
-              cardStyle={CARD_FIELD_STYLE}
-              onCardChange={(details) => setCardComplete(!!details?.complete)}
-            />
-          ) : (
-            <Text style={ui.body}>Card payments are not available in this build.</Text>
+          {CARD_AVAILABLE && (
+            <>
+              <Text style={ui.label}>Card</Text>
+              <CardField
+                postalCodeEnabled
+                placeholders={{ number: '1234 5678 9012 3456' }}
+                style={s.cardField}
+                cardStyle={CARD_FIELD_STYLE}
+                onCardChange={(details) => setCardComplete(!!details?.complete)}
+              />
+              <Text style={[ui.hint, s.cardHint]}>
+                Debit or credit. Your card details go straight to Stripe and are never stored by this app.
+              </Text>
+
+              {showRetryNotice({ hasSession, busy }) && (
+                <Text style={s.retry}>
+                  Your payment did not go through. Check your card or use another one, then try again.
+                </Text>
+              )}
+
+              <Button
+                title={hasSession ? 'Try again' : amountValid ? `Add ${money(amount, currency)}` : 'Add money'}
+                onPress={submit}
+                disabled={!canSubmit}
+                loading={busy}
+              />
+              {hasSession && !busy && <Button title="Cancel this top-up" kind="text" onPress={abandon} style={s.cancel} />}
+            </>
           )}
-          <Text style={[ui.hint, s.cardHint]}>
-            {STRIPE_PK ? 'Debit or credit. Your card details go straight to Stripe and are never stored by this app.' : ''}
-          </Text>
 
-          {showRetryNotice({ hasSession, busy }) && (
-            <Text style={s.retry}>
-              Your payment did not go through. Check your card or use another one, then try again.
-            </Text>
-          )}
-
-          <Button
-            title={hasSession ? 'Try again' : amountValid ? `Add ${money(amount, currency)}` : 'Add money'}
-            onPress={submit}
-            disabled={!canSubmit}
-            loading={busy}
-          />
-          {hasSession && !busy && <Button title="Cancel this top-up" kind="text" onPress={abandon} style={s.cancel} />}
-
-          <Text style={[ui.sectionTitle, s.other]}>Other ways</Text>
+          <Text style={[ui.sectionTitle, CARD_AVAILABLE && s.other]}>{CARD_AVAILABLE ? 'Other ways' : 'How do you want to pay?'}</Text>
           <Card>
             <MenuRow
               first
               icon={Banknote}
               title="Cash with an agent"
               sub="Give cash and a code to an agent"
-              onPress={!hasSession && !busy ? () => navigation.navigate('CashIn') : null}
+              onPress={!hasSession && !busy ? payCash : null}
             />
             {/* Bank (ACH) has its own screen: Stripe links and verifies the account, and the
                 customer accepts the debit authorization there (T034d). US accounts only. */}
-            {currency === 'USD' && (
+            {bankAvailable && (
               <MenuRow
                 icon={Landmark}
                 title="Bank account (ACH)"
-                sub={BANK_FLOW_AVAILABLE ? 'Up to 4 business days' : 'Coming soon'}
-                onPress={BANK_FLOW_AVAILABLE && !hasSession && !busy ? () => navigation.navigate('BankTopUp') : null}
+                sub="Up to 4 business days"
+                onPress={!hasSession && !busy ? () => navigation.navigate('BankTopUp', { amount }) : null}
               />
             )}
           </Card>

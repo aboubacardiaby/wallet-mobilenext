@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Linking, StyleSheet, Text, View } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { useStripe } from '@stripe/stripe-react-native'
 import { AlertCircle, CheckCircle2 } from 'lucide-react-native'
@@ -16,7 +16,7 @@ import {
   MANDATE_ACCEPT_LABEL, mandateText, classifyCollectResult, classifyConfirmResult,
   bankSummary, isStripeHostedUrl, formatArrivalDate,
 } from '../utils/bankFlow'
-import { Button, Card, Field, Page, Row, ui } from '../components/ui'
+import { AmountTop, Button, Card, Field, Page, Row, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 
 // Wallet top-up from a US bank account (spec 001-wallet-top-up, T034d).
@@ -57,11 +57,12 @@ const apiMessage = (err, fallback) =>
 
 export default function BankTopUpScreen() {
   const navigation = useNavigation()
+  const given = useRoute().params?.amount // already chosen on the page before
   const { user } = useAuth()
   const { collectBankAccountForPayment, confirmPayment } = useStripe()
   const { wallet, refresh: refreshWallet } = useWalletBalance()
 
-  const [amount, setAmount] = useState('')
+  const [amount, setAmount] = useState(given || '')
   const [holder, setHolder] = useState(user?.full_name || '')
   const [busy, setBusy] = useState(false)
   const [step, setStep] = useState('form')        // form | mandate | verify | result
@@ -282,7 +283,10 @@ export default function BankTopUpScreen() {
   ) : null
 
   return (
-    <Page title="Bank transfer">
+    <Page
+      title="Bank transfer"
+      hero={given && step === 'form' ? <AmountTop text={money(amount, currency)} onPress={hasSession || busy ? undefined : () => navigation.goBack()} /> : null}
+    >
       {!BANK_FLOW_AVAILABLE ? (
         <Text style={ui.body}>Bank transfers are not available yet.</Text>
       ) : step === 'result' ? (
@@ -313,7 +317,7 @@ export default function BankTopUpScreen() {
         </>
       ) : (
         <>
-          <Field
+          {!given && <Field
             label="Amount"
             placeholder="25.00"
             keyboardType="decimal-pad"
@@ -323,7 +327,7 @@ export default function BankTopUpScreen() {
             maxLength={12}
             boxStyle={hasSession && s.locked}
             right={<Text style={ui.unit}>{currency}</Text>}
-          />
+          />}
           <Field
             label="Account holder name"
             placeholder="Name on the bank account"
