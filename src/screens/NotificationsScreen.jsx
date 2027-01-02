@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { useFocusEffect, useRoute } from '@react-navigation/native'
 import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Toast from 'react-native-toast-message'
-import { ArrowDownLeft, ArrowLeftRight, Banknote, Bell, Gift, Info, ShieldAlert } from 'lucide-react-native'
+import { ArrowDownLeft, ArrowLeftRight, Banknote, Bell, Gift, Info, Landmark, ShieldAlert } from 'lucide-react-native'
 import api from '../api/client'
 import EmptyState from '../components/EmptyState'
 import MoneyRequests from '../components/MoneyRequests'
@@ -12,7 +12,7 @@ import { colors } from '../theme/colors'
 
 const TYPE_ICON = {
   transaction: ArrowLeftRight, transfer: ArrowLeftRight, money_request: ArrowDownLeft,
-  cash_in: Banknote, cash_out: Banknote, cash_pickup: Banknote,
+  cash_in: Banknote, cash_out: Banknote, cash_pickup: Banknote, bank_transfer: Landmark,
   security: ShieldAlert, promotion: Gift, system: Info,
 }
 

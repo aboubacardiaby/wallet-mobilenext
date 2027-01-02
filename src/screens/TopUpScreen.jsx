@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { CardField, useStripe } from '@stripe/stripe-react-native'
 import { Banknote, AlertCircle, CheckCircle2, Landmark } from 'lucide-react-native'
@@ -12,6 +12,8 @@ import {
   stripClientSecret, takeClientSecret, confirmErrorMessage, isInFlight, walletCreditRow, showRetryNotice,
 } from '../utils/topUpFlow'
 import AmountPage from '../components/AmountPage'
+import { PadLink } from '../components/PadPage'
+import useBankTransfers from '../hooks/useBankTransfers'
 import useStepBack from '../hooks/useStepBack'
 import { AmountTop, Button, Card, MenuRow, Page, Row, ui } from '../components/ui'
 import { colors } from '../theme/colors'
@@ -96,7 +98,12 @@ export default function TopUpScreen() {
   const amountValid = AMOUNT_RE.test(amount) && Number(amount) > 0
   const showPanel = topUp && !hasSession
   const bankAvailable = currency === 'USD' && BANK_FLOW_AVAILABLE
-  const onlyCash = !CARD_AVAILABLE && !bankAvailable
+  // A transfer to Kalipeh's own bank account, where there is one in this currency.
+  const { accounts, transfers, failed: accountsUnknown, refresh: refreshBank } = useBankTransfers()
+  useFocusEffect(useCallback(() => { refreshBank() }, [refreshBank]))
+  const ownBank = !!accounts?.length
+  const openTransfers = transfers?.filter(t => isInFlight(t.status)) || []
+  const onlyCash = !CARD_AVAILABLE && !bankAvailable && (accounts ? !ownBank : accountsUnknown)
   const payCash = () => navigation.navigate('CashIn', { amount })
   useStepBack(step === 'details' && !showPanel && !hasSession && !busy, backToAmount)
 
@@ -241,6 +248,7 @@ export default function TopUpScreen() {
         canGoOn={amountValid}
         onNext={onlyCash ? payCash : () => setStep('details')}
         onBack={() => navigation.goBack()}
+        extra={openTransfers.length ? <PadLink title="See your bank transfers" onPress={() => navigation.navigate('BankTransfer')} /> : null}
       />
     )
   }
@@ -321,6 +329,14 @@ export default function TopUpScreen() {
               sub="Give cash and a code to an agent"
               onPress={!hasSession && !busy ? payCash : null}
             />
+            {ownBank && (
+              <MenuRow
+                icon={Landmark}
+                title="Bank transfer"
+                sub="Send money from your own bank"
+                onPress={!hasSession && !busy ? () => navigation.navigate('BankTransfer', { amount }) : null}
+              />
+            )}
             {/* Bank (ACH) has its own screen: Stripe links and verifies the account, and the
                 customer accepts the debit authorization there (T034d). US accounts only. */}
             {bankAvailable && (

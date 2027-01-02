@@ -14,7 +14,7 @@ import { updateWave } from '../utils/waveStatus'
 import { Button, Card, ChipRow, Field, Header, Row, SheetHeader, ui, SIDE } from '../components/ui'
 import { colors } from '../theme/colors'
 
-const TYPE_LABEL = { send: 'Sent', receive: 'Received', cash_in: 'Cash In', cash_out: 'Cash Out' }
+const TYPE_LABEL = { send: 'Sent', receive: 'Received', cash_in: 'Cash In', cash_out: 'Cash Out', bank_transfer: 'Bank transfer' }
 
 const FILTERS = [
   { id: 'all', label: 'All' },

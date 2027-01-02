@@ -1,5 +1,5 @@
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
-import { ArrowUpRight, ArrowDownLeft, Banknote, ArrowDownToLine, ChevronRight } from 'lucide-react-native'
+import { ArrowUpRight, ArrowDownLeft, Banknote, ArrowDownToLine, ChevronRight, Landmark } from 'lucide-react-native'
 import { transactionView } from '../utils/transactionView'
 import { colors } from '../theme/colors'
 
@@ -8,6 +8,7 @@ const TYPE_CONFIG = {
   receive:  { icon: ArrowDownLeft,   label: 'Received' },
   cash_in:  { icon: ArrowDownToLine, label: 'Cash In' },
   cash_out: { icon: Banknote,        label: 'Cash Out' },
+  bank_transfer: { icon: Landmark,   label: 'Bank transfer' },
 }
 
 // Finished transactions show their date instead, so only the ones that need attention stand out.
