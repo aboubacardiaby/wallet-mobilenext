@@ -8,7 +8,7 @@ import { useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import {
   Send, ArrowDownToLine, ArrowLeftRight, Banknote, Plus, LayoutGrid, QrCode, ScanLine,
-  Bell, Eye, EyeOff, ArrowUpRight, ArrowDownLeft, HelpCircle, Users,
+  Bell, Eye, EyeOff, ArrowUpRight, ArrowDownLeft, HelpCircle, Store, Users,
 } from 'lucide-react-native'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
@@ -61,6 +61,7 @@ export default function DashboardScreen() {
 
   useRecipients() // asked here already, so Send and Request open complete
   const [wallet, setWallet]           = useRemembered('wallet', null)
+  const [agent, setAgent]             = useRemembered('agent', null)
   const [txs, setTxs]                 = useState([])
   const [loadingWallet, setLoadingWallet] = useState(true)
   const [loadingTxs, setLoadingTxs]   = useState(true)
@@ -75,6 +76,9 @@ export default function DashboardScreen() {
     } catch { Toast.show({ type: 'error', text1: 'Could not load balance' }) }
     finally { setLoadingWallet(false) }
   }
+
+  // Agents have a second balance: what they can still add for customers.
+  const fetchAgent = () => api.get('cash/agent').then(({ data }) => setAgent(data)).catch(() => {})
 
   const fetchTxs = async () => {
     try {
@@ -98,17 +102,17 @@ export default function DashboardScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true)
-    await Promise.all([fetchWallet(), fetchTxs(), refreshRates(), refreshRequests()])
+    await Promise.all([fetchWallet(), fetchTxs(), fetchAgent(), refreshRates(), refreshRequests()])
     setRefreshing(false)
   }
 
-  useEffect(() => { fetchWallet(); fetchTxs() }, [])
+  useEffect(() => { fetchWallet(); fetchTxs(); fetchAgent() }, [])
 
   // This tab stays mounted while other screens open on top of it, so it must refresh when it
   // regains focus; otherwise a completed top-up leaves the old balance on screen until the
   // customer pulls to refresh.
   useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => { fetchWallet(); fetchTxs() })
+    const unsubscribe = navigation.addListener('focus', () => { fetchWallet(); fetchTxs(); fetchAgent() })
     return unsubscribe
   }, [navigation])
 
@@ -222,6 +226,20 @@ export default function DashboardScreen() {
             </View>
             <View><TopUpArt /></View>
           </View>
+
+          {/* ── Only for agents ── */}
+          {agent?.is_agent && (
+            <Card style={s.requests}>
+              <MenuRow
+                first
+                icon={Store}
+                title="Agent balance"
+                sub="Cash In and Cash Out for customers"
+                right={<Text style={s.agentSum}>{hideBalance ? '••••' : agent.currency ? `${Number(agent.balance).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${agent.currency}` : 'Not set up'}</Text>}
+                onPress={() => navigation.navigate('AgentCash')}
+              />
+            </Card>
+          )}
 
           {/* ── Someone is waiting for money ── */}
           {toPay.length > 0 && (
@@ -430,6 +448,7 @@ const BAR = 64 // height of the small balance bar, without the phone's status ba
 const PROMO_OVER = 52 // how far the Top up card reaches over the purple
 
 const s = StyleSheet.create({
+  agentSum: { fontSize: 15, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   requests:    { marginTop: 12 },
   page:        { flex: 1, backgroundColor: colors.page },
   pageContent: { paddingBottom: 40 },
