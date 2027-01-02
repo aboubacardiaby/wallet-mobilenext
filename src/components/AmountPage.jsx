@@ -1,10 +1,10 @@
 // Every money page starts here: a big amount, and with `who` also the person, on one page.
 // The number pad types into the field that was tapped last, where its cursor stands.
 import { useCallback, useState } from 'react'
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Wallet } from 'lucide-react-native'
 import PadInput from './PadInput'
-import PadPage, { PadButton, pad } from './PadPage'
+import PadPage, { PadButton, PadText, pad } from './PadPage'
 import PhoneBox from './PhoneBox'
 import { SIDE } from './ui'
 import { pressKey } from '../utils/amountKeys'
@@ -126,12 +126,9 @@ export default function AmountPage({
       {children}
       {onNote && (
         <View style={[pad.box, s.note]}>
-          <TextInput
-            style={[pad.text, s.noteText]}
+          <PadText
+            style={s.noteText}
             placeholder="Add note"
-            placeholderTextColor={colors.onDarkSoft}
-            selectionColor={colors.onDark}
-            accessibilityLabel="Add note"
             value={note}
             onChangeText={onNote}
             onFocus={() => setNoting(true)}

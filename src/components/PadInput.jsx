@@ -15,7 +15,8 @@ AccessibilityInfo.isReduceMotionEnabled?.().then(on => { still = !!on }).catch((
 
 // `after` is how many characters stand behind the cursor, `onMove` gets the new number.
 // `onKey` gets single keys of a real keyboard, `onChangeText` a pasted text.
-// `style` places the field, `textStyle` is for the digits. `active` shows the cursor.
+// `style` places the field, `textStyle` is for the digits. `active` shows the cursor and hides the
+// placeholder, except a 0: that is the amount itself.
 export default function PadInput({ style, textStyle, active = true, value, placeholder, after, onMove, onKey, onChangeText, ...input }) {
   const text = String(value ?? '')
   const size = StyleSheet.flatten(textStyle).fontSize
@@ -62,7 +63,7 @@ export default function PadInput({ style, textStyle, active = true, value, place
   return (
     <View style={[s.field, style]} {...events}>
       <View style={s.drawn} aria-hidden onLayout={e => { start.current = e.nativeEvent.layout.x }}>
-        {text ? null : <Text style={[textStyle, s.empty]} numberOfLines={1}>{placeholder}</Text>}
+        {text || (active && placeholder !== '0') ? null : <Text style={[textStyle, s.empty]} numberOfLines={1}>{placeholder}</Text>}
         {[...text].map((char, i) => (
           <Fragment key={i}>
             {active && i === index ? cursor : null}

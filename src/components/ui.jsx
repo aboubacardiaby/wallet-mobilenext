@@ -175,6 +175,7 @@ export const Field = forwardRef(function Field(
           onFocus={e => { setFocused(true); onFocus?.(e) }}
           onBlur={e => { setFocused(false); onBlur?.(e) }}
           {...input}
+          placeholder={focused ? '' : input.placeholder}
         />
         {right}
       </View>

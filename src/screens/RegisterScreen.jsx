@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { TextInput, View } from 'react-native'
+import { View } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
-import PadPage, { PadButton, PadLink, pad } from '../components/PadPage'
-import { colors } from '../theme/colors'
+import PadPage, { PadButton, PadLink, PadText, pad } from '../components/PadPage'
 
 // Opened from the phone page for a number without an account. The code is already on its way.
 export default function RegisterScreen() {
@@ -32,12 +31,8 @@ export default function RegisterScreen() {
       )}
     >
       <View style={pad.box}>
-        <TextInput
-          style={pad.text}
+        <PadText
           placeholder="Full name"
-          placeholderTextColor={colors.onDarkSoft}
-          selectionColor={colors.onDark}
-          accessibilityLabel="Full name"
           value={fullName}
           onChangeText={v => { setFullName(v); setError('') }}
           autoCapitalize="words"

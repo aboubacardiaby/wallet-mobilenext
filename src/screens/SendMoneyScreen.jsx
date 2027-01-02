@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
+  View, Text, TouchableOpacity, StyleSheet,
   ScrollView, KeyboardAvoidingView, Platform, Modal, Alert,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -21,7 +21,7 @@ import PurpleGlow from '../components/PurpleGlow'
 import Avatar from '../components/Avatar'
 import ScanTab from '../components/ScanTab'
 import AmountPage, { Chips } from '../components/AmountPage'
-import { pad } from '../components/PadPage'
+import { PadText, pad } from '../components/PadPage'
 import COUNTRIES from '../data/countries'
 import { SUPPORT_EMAIL } from '../utils/help'
 import { countryOfPhone, localPart, ownNumber, phoneError } from '../utils/phone'
@@ -669,12 +669,9 @@ export default function SendMoneyScreen() {
       >
         {newPerson && (
           <View style={[pad.box, s.nameBox]}>
-            <TextInput
-              style={[pad.text, s.nameText]}
+            <PadText
+              style={s.nameText}
               placeholder="Recipient full name"
-              placeholderTextColor={colors.onDarkSoft}
-              selectionColor={colors.onDark}
-              accessibilityLabel="Recipient full name"
               value={recipientName}
               onChangeText={setRecipientName}
               autoCorrect={false}

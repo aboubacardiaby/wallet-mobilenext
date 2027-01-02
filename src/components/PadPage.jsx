@@ -1,7 +1,7 @@
 // The purple page used from the phone number to the PIN, so all those steps look the same:
 // title and input in the middle, and `below` with the number pad always in view at the bottom.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Enter from './Enter'
 import Keypad from './Keypad'
@@ -60,6 +60,23 @@ export default function PadPage({ bar, right, title, sub, error, busy, onBack, o
         {onKey && !typing && <Keypad onKey={press} decimal={decimal} disabled={busy} />}
       </View>
     </KeyboardAvoidingView>
+  )
+}
+
+// A field for words on the purple pages. The placeholder goes away as soon as it is tapped.
+export function PadText({ style, placeholder, onFocus, onBlur, ...input }) {
+  const [focused, setFocused] = useState(false)
+  return (
+    <TextInput
+      style={[pad.text, style]}
+      placeholder={focused ? '' : placeholder}
+      placeholderTextColor={colors.onDarkSoft}
+      selectionColor={colors.onDark}
+      accessibilityLabel={placeholder}
+      onFocus={e => { setFocused(true); onFocus?.(e) }}
+      onBlur={e => { setFocused(false); onBlur?.(e) }}
+      {...input}
+    />
   )
 }
 
