@@ -7,10 +7,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import {
-  Building2, Check, Clock, Mail, Smartphone, UserPlus, Wallet, X,
+  Building2, Check, Clock, Mail, Share2, Smartphone, UserPlus, Wallet, X,
 } from 'lucide-react-native'
 import { Haptics } from '../utils/haptics'
 import { inviteFriend } from '../utils/invite'
+import { shareReceipt } from '../utils/shareReceipt'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
@@ -24,7 +25,7 @@ import { pad } from '../components/PadPage'
 import COUNTRIES from '../data/countries'
 import { SUPPORT_EMAIL } from '../utils/help'
 import { countryOfPhone, localPart, phoneError } from '../utils/phone'
-import { Lip, breakLong, SIDE } from '../components/ui'
+import { Lip, breakLong, SIDE, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
 import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
@@ -116,6 +117,8 @@ export default function SendMoneyScreen() {
   const [showConfirm, setShowConfirm]       = useState(false)
   const [askPin, setAskPin]                 = useState(false)
   const [pinError, setPinError]             = useState('')
+  const receiptView = useRef(null)
+  const [sharing, setSharing] = useState(false)
   const [result, setResult]                 = useState(null)
   const attempt = useRef({ transfer: null, key: null })
 
@@ -452,6 +455,17 @@ export default function SendMoneyScreen() {
     return () => clearInterval(timer)
   }, [waitingRef])
 
+  const share = async () => {
+    setSharing(true)
+    try {
+      await shareReceipt(receiptView.current)
+    } catch {
+      Toast.show({ type: 'error', text1: 'Could not share the receipt. Please try again.' })
+    } finally {
+      setSharing(false)
+    }
+  }
+
   // ── Receipt ───────────────────────────────────────────────────────────────────
   if (result) {
     const sentDate = result.sent_at
@@ -469,53 +483,69 @@ export default function SendMoneyScreen() {
 
     return (
       <ScrollView style={s.page} contentContainerStyle={s.receiptContent} showsVerticalScrollIndicator={false}>
-        <View style={[s.receiptHeader, { paddingTop: insets.top + 32 }]}>
-          <PurpleGlow />
-          <View style={[s.receiptCheck, waiting && { backgroundColor: colors.warn }, failed && { backgroundColor: colors.bad }]}>
-            <StatusIcon size={30} color={colors.onDark} strokeWidth={3} />
-          </View>
-          <Text style={s.receiptTitle}>{waiting ? 'On its way' : failed ? 'Transfer failed' : 'Transfer successful'}</Text>
-          <Text style={s.receiptAmount} numberOfLines={1} adjustsFontSizeToFit>
-            {money(result.send_amount, result.send_currency)}
-          </Text>
-          <Text style={s.receiptTo}>to {recipientDisplayName || toPhone}</Text>
-          {(waiting || failed) && (
-            <Text style={s.receiptNote}>
-              {waiting
-                ? 'Wave has not confirmed it yet. Do not send it again. You can leave this page and follow it in History.'
-                : 'Wave could not pay it. The money is back in your wallet.'}
+        {/* Everything in here is the picture that is shared. */}
+        <View ref={receiptView} collapsable={false} style={s.receipt}>
+          <View style={[s.receiptHeader, { paddingTop: insets.top + 32 }]}>
+            <PurpleGlow />
+            <View style={[s.receiptCheck, waiting && { backgroundColor: colors.warn }, failed && { backgroundColor: colors.bad }]}>
+              <StatusIcon size={30} color={colors.onDark} strokeWidth={3} />
+            </View>
+            <Text style={s.receiptTitle}>{waiting ? 'On its way' : failed ? 'Transfer failed' : 'Transfer successful'}</Text>
+            <Text style={s.receiptAmount} numberOfLines={1} adjustsFontSizeToFit>
+              {money(result.send_amount, result.send_currency)}
             </Text>
-          )}
-          <View style={s.receiptLip}><Lip /></View>
+            <Text style={s.receiptTo}>to {recipientDisplayName || toPhone}</Text>
+            {(waiting || failed) && (
+              <Text style={s.receiptNote}>
+                {waiting
+                  ? 'Wave has not confirmed it yet. Do not send it again. You can leave this page and follow it in History.'
+                  : 'Wave could not pay it. The money is back in your wallet.'}
+              </Text>
+            )}
+            <View style={s.receiptLip}><Lip /></View>
+          </View>
+
+          <View style={[s.column, s.receiptBody]}>
+            {result.pickup_code && (
+              <View style={[s.card, s.pickup]}>
+                <Text style={s.pickupLabel}>Pickup code</Text>
+                <Text style={s.pickupCode} selectable>{result.pickup_code}</Text>
+                <Text style={s.hint}>Show this code to the pickup agent.</Text>
+              </View>
+            )}
+
+            <View style={s.card}>
+              <Row label="Recipient gets" value={money(result.received_amount, result.recv_currency)} strong first />
+              <Row label="Transfer fee" value={money(result.fee, result.send_currency)} />
+              {converted && (
+                <Row label="Exchange rate" value={`1 ${result.send_currency} = ${result.exchange_rate?.toFixed(4)} ${result.recv_currency}`} />
+              )}
+              <Row label="Total charged" value={money(result.send_amount, result.send_currency)} />
+            </View>
+
+            <View style={s.card}>
+              <Row label="From" value={user?.full_name || 'You'} first />
+              <Row label="To" value={recipientDisplayName || toPhone} sub={recipientDisplayName && toPhone} />
+              <Row label="Country" value={destCountry.name} />
+              <Row label="Delivery" value={deliveryName(delivery)} />
+              <Row label="Date" value={sentDate} />
+              <Row label="Reference" value={refNumber.slice(0, 20)} />
+            </View>
+          </View>
         </View>
 
+        <TouchableOpacity
+          style={[ui.backBtn, s.receiptShare, { top: insets.top + 12 }]}
+          onPress={share}
+          disabled={sharing}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Share receipt"
+        >
+          {sharing ? <Spinner size="sm" color={colors.onDark} /> : <Share2 size={20} color={colors.onDark} />}
+        </TouchableOpacity>
+
         <View style={[s.column, s.receiptBody]}>
-          {result.pickup_code && (
-            <View style={[s.card, s.pickup]}>
-              <Text style={s.pickupLabel}>Pickup code</Text>
-              <Text style={s.pickupCode} selectable>{result.pickup_code}</Text>
-              <Text style={s.hint}>Show this code to the pickup agent.</Text>
-            </View>
-          )}
-
-          <View style={s.card}>
-            <Row label="Recipient gets" value={money(result.received_amount, result.recv_currency)} strong first />
-            <Row label="Transfer fee" value={money(result.fee, result.send_currency)} />
-            {converted && (
-              <Row label="Exchange rate" value={`1 ${result.send_currency} = ${result.exchange_rate?.toFixed(4)} ${result.recv_currency}`} />
-            )}
-            <Row label="Total charged" value={money(result.send_amount, result.send_currency)} />
-          </View>
-
-          <View style={s.card}>
-            <Row label="From" value={user?.full_name || 'You'} first />
-            <Row label="To" value={recipientDisplayName || toPhone} sub={recipientDisplayName && toPhone} />
-            <Row label="Country" value={destCountry.name} />
-            <Row label="Delivery" value={deliveryName(delivery)} />
-            <Row label="Date" value={sentDate} />
-            <Row label="Reference" value={refNumber.slice(0, 20)} />
-          </View>
-
           {user?.email && (
             <View style={s.emailRow}>
               <Mail size={16} color={result.receiptEmailSent ? colors.textSoft : colors.bad} />
@@ -831,7 +861,9 @@ const s = StyleSheet.create({
   badge:        { width: 44, height: 32, borderRadius: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
 
   // ── Receipt ──────────────────────────────────────────────────────────────────
-  receiptContent: { paddingBottom: 32, gap: 20 },
+  receiptContent: { paddingBottom: 32, gap: 12 },
+  receipt:        { gap: 20, paddingBottom: 8, backgroundColor: colors.page },
+  receiptShare:   { position: 'absolute', right: SIDE },
   receiptBody:    { gap: 12 },
   receiptHeader:  { alignItems: 'center', overflow: 'hidden', backgroundColor: colors.deep },
   receiptCheck:   { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.good, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
