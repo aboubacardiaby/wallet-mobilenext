@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { CardField, useStripe } from '@stripe/stripe-react-native'
-import { Banknote, AlertCircle, CheckCircle2, Landmark } from 'lucide-react-native'
+import { Banknote, AlertCircle, CheckCircle2, Landmark, Zap } from 'lucide-react-native'
 import api from '../api/client'
 import Spinner from '../components/Spinner'
 import useWalletBalance from '../hooks/useWalletBalance'
@@ -13,6 +13,7 @@ import {
 } from '../utils/topUpFlow'
 import AmountPage from '../components/AmountPage'
 import { PadLink } from '../components/PadPage'
+import useBankPayments from '../hooks/useBankPayments'
 import useBankTransfers from '../hooks/useBankTransfers'
 import useStepBack from '../hooks/useStepBack'
 import { AmountTop, Button, Card, MenuRow, Page, Row, ui } from '../components/ui'
@@ -100,10 +101,12 @@ export default function TopUpScreen() {
   const bankAvailable = currency === 'USD' && BANK_FLOW_AVAILABLE
   // A transfer to Kalipeh's own bank account, where there is one in this currency.
   const { accounts, transfers, failed: accountsUnknown, refresh: refreshBank } = useBankTransfers()
-  useFocusEffect(useCallback(() => { refreshBank() }, [refreshBank]))
+  // Paid at once from the customer's own bank, where a bank or payment company offers that.
+  const { banks, notice: testBank, failed: banksUnknown, refresh: refreshBanks } = useBankPayments()
+  useFocusEffect(useCallback(() => { refreshBank(); refreshBanks() }, [refreshBank, refreshBanks]))
   const ownBank = !!accounts?.length
   const openTransfers = transfers?.filter(t => isInFlight(t.status)) || []
-  const onlyCash = !CARD_AVAILABLE && !bankAvailable && (accounts ? !ownBank : accountsUnknown)
+  const onlyCash = !CARD_AVAILABLE && !bankAvailable && (accounts ? !ownBank : accountsUnknown) && (banks ? !banks.length : banksUnknown)
   const payCash = () => navigation.navigate('CashIn', { amount })
   useStepBack(step === 'details' && !showPanel && !hasSession && !busy, backToAmount)
 
@@ -329,6 +332,14 @@ export default function TopUpScreen() {
               sub="Give cash and a code to an agent"
               onPress={!hasSession && !busy ? payCash : null}
             />
+            {!!banks?.length && (
+              <MenuRow
+                icon={Zap}
+                title="Pay from your bank"
+                sub={testBank ? 'Test only, no real money' : 'In your wallet right away'}
+                onPress={!hasSession && !busy ? () => navigation.navigate('BankPay', { amount, currency }) : null}
+              />
+            )}
             {ownBank && (
               <MenuRow
                 icon={Landmark}
