@@ -62,9 +62,12 @@ export function fullPhone(text, country) {
   return digits ? country.dial + digits.slice(0, MAX_DIGITS) : ''
 }
 
+// Countries that share their code with a smaller one.
+const MAIN = ['US', 'RU']
+
 // The country a full number belongs to. The longest code wins: +1 and +1868 both fit +1868….
 export function countryOfPhone(full, countries) {
   return countries
     .filter(c => full.startsWith(c.dial))
-    .sort((a, b) => b.dial.length - a.dial.length)[0]
+    .sort((a, b) => b.dial.length - a.dial.length || MAIN.includes(b.code) - MAIN.includes(a.code))[0]
 }

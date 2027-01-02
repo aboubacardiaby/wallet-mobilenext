@@ -45,6 +45,7 @@ test('the country follows the number', () => {
   assert.equal(countryOfPhone('+18681234567', list).dial, '+1868')
   assert.equal(countryOfPhone('+2207000002', list).dial, '+220')
   assert.equal(countryOfPhone('7000002', list), undefined)
+  assert.equal(countryOfPhone('+12025550123', [{ code: 'CA', dial: '+1' }, { code: 'US', dial: '+1' }]).code, 'US')
 })
 
 test('the number pad corrects a digit in the middle', () => {

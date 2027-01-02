@@ -22,38 +22,19 @@ import Avatar from '../components/Avatar'
 import ScanTab from '../components/ScanTab'
 import AmountPage, { Chips } from '../components/AmountPage'
 import { PadText, pad } from '../components/PadPage'
-import COUNTRIES from '../data/countries'
 import { SUPPORT_EMAIL } from '../utils/help'
 import { countryOfPhone, localPart, ownNumber, phoneError } from '../utils/phone'
 import { Lip, breakLong, SIDE, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
 import { MOBILE_MONEY_READY, getWalletProvidersForCountry, getProviderById } from '../data/walletProviders'
+import useCountries from '../hooks/useCountries'
 import useDeviceCurrency from '../hooks/useDeviceCurrency'
 import useRecipients from '../hooks/useRecipients'
 import useWalletBalance from '../hooks/useWalletBalance'
 import useTransferQuote from '../hooks/useTransferQuote'
+import useTransferWays from '../hooks/useTransferWays'
 import { waveStatus } from '../utils/waveStatus'
-
-const DEST_COUNTRIES = [
-  { name: 'Senegal',       flag: '🇸🇳', currency: 'XOF', dial: '+221' },
-  { name: "Côte d'Ivoire", flag: '🇨🇮', currency: 'XOF', dial: '+225' },
-  { name: 'Mali',          flag: '🇲🇱', currency: 'XOF', dial: '+223' },
-  { name: 'Burkina Faso',  flag: '🇧🇫', currency: 'XOF', dial: '+226' },
-  { name: 'Niger',         flag: '🇳🇪', currency: 'XOF', dial: '+227' },
-  { name: 'Togo',          flag: '🇹🇬', currency: 'XOF', dial: '+228' },
-  { name: 'Benin',         flag: '🇧🇯', currency: 'XOF', dial: '+229' },
-  { name: 'Guinea',        flag: '🇬🇳', currency: 'GNF', dial: '+224' },
-  { name: 'Cameroon',      flag: '🇨🇲', currency: 'XAF', dial: '+237' },
-  { name: 'Nigeria',       flag: '🇳🇬', currency: 'NGN', dial: '+234' },
-  { name: 'Ghana',         flag: '🇬🇭', currency: 'GHS', dial: '+233' },
-  { name: 'Kenya',         flag: '🇰🇪', currency: 'KES', dial: '+254' },
-  { name: 'Morocco',       flag: '🇲🇦', currency: 'MAD', dial: '+212' },
-  { name: 'South Africa',  flag: '🇿🇦', currency: 'ZAR', dial: '+27'  },
-  { name: 'Egypt',         flag: '🇪🇬', currency: 'EGP', dial: '+20'  },
-  { name: 'Ethiopia',      flag: '🇪🇹', currency: 'ETB', dial: '+251' },
-  { name: 'Gambia',        flag: '🇬🇲', currency: 'GMD', dial: '+220' },
-]
 
 // 'wallet' only works when the recipient has a registered Kalipeh account —
 // gated at selection time using the /transfer/quote `recipient_found` flag.
@@ -111,7 +92,8 @@ export default function SendMoneyScreen() {
   const [description, setDescription]       = useState('')
   const [amount, setAmount]                 = useState('')
   const [recipientName, setRecipientName]   = useState('')
-  const [destCountry, setDestCountry]       = useState(DEST_COUNTRIES[16])
+  const { countries } = useCountries()
+  const [destCountry, setDestCountry]       = useState(() => countries.find(c => c.code === 'GM') || countries[0])
   const [loading, setLoading]               = useState(false)
   const [confirming, setConfirming]         = useState(false)
   const [showConfirm, setShowConfirm]       = useState(false)
@@ -130,10 +112,9 @@ export default function SendMoneyScreen() {
   const senderCcy    = wallet?.currency || countryCcy || user?.home_currency || deviceCcy || 'USD'
   const destCcy      = destCountry.currency
   // Empty when the number is complete. The recipient is only looked up then.
-  const destCode     = COUNTRIES.find(c => c.dial === destCountry.dial)?.code
   const toMyself     = ownNumber(toPhone, user?.phone_number)
   const phoneProblem = toMyself || (!toPhone.trim() ? 'Enter a phone number'
-    : toPhone.startsWith(destCountry.dial) ? phoneError(localPart(toPhone, destCountry), { ...destCountry, code: destCode })
+    : toPhone.startsWith(destCountry.dial) ? phoneError(localPart(toPhone, destCountry), destCountry)
       : toPhone.trim().length > 5 ? '' : 'This number is not complete')
   const phoneOk      = !phoneProblem
   const { quote, price, loading: quoteLoading, failed: priceFailed, refresh: fetchQuote } = useTransferQuote(
@@ -144,6 +125,14 @@ export default function SendMoneyScreen() {
   const receivedAmt   = price?.received_amount ?? null
   const receivedCcy   = price?.recv_currency || destCcy // their own wallet may be in another currency
 
+  const ways = useTransferWays()
+  // Why this way of paying out does not work for the chosen country, or ''.
+  const notPossible = (id) => {
+    if (id === 'cash' && ways && !ways.cash_countries.includes(destCountry.name)) return `No cash pickup in ${destCountry.name} yet`
+    if (id === 'wave' && ways && ways.wave_currency !== destCcy) return `Wave is not available for ${destCountry.name} yet`
+    return ''
+  }
+
   const autoConfirmTriggered = useRef(false)
 
   // Sync params whenever the screen is (re-)focused with new recipient data
@@ -152,7 +141,7 @@ export default function SendMoneyScreen() {
     if (route.params?.delivery) setDelivery(route.params.delivery)
     if (route.params?.amount != null) setAmount(route.params.amount)
     if (route.params?.country_name) {
-      const match = DEST_COUNTRIES.find(c => c.name === route.params.country_name)
+      const match = countries.find(c => c.name === route.params.country_name)
       if (match) setDestCountry(match)
     }
     // Reset trigger when a new autoConfirm signal arrives
@@ -162,9 +151,9 @@ export default function SendMoneyScreen() {
   // A saved or pasted number brings its own country, so the right currency is used.
   useEffect(() => {
     if (!toPhone.startsWith('+') || toPhone.startsWith(destCountry.dial)) return
-    const match = countryOfPhone(toPhone, DEST_COUNTRIES)
+    const match = countryOfPhone(toPhone, countries)
     if (match) setDestCountry(match)
-  }, [toPhone, destCountry])
+  }, [toPhone, destCountry, countries])
 
   // Auto-open confirm sheet when navigated here from "Repeat Transfer"
   useEffect(() => {
@@ -209,6 +198,7 @@ export default function SendMoneyScreen() {
     if (delivery !== 'wallet' || quote.recipient_found) return
     if (autoSwitchedForPhone.current === toPhone) return
     autoSwitchedForPhone.current = toPhone
+    if (notPossible('cash')) return // the page already says that there is no account
     Alert.alert(
       'Switch delivery method?',
       `${toPhone} doesn't have a Kalipeh wallet yet. Cash pickup is available now, or keep Wallet if you want to invite them later.`,
@@ -220,6 +210,10 @@ export default function SendMoneyScreen() {
   }, [quote, quoteLoading, delivery, toPhone])
 
   const selectDelivery = (id) => {
+    if (notPossible(id)) {
+      Toast.show({ type: 'info', text1: notPossible(id) })
+      return
+    }
     if (id === 'wallet' && quote && !quote.recipient_found) {
       Toast.show({ type: 'error', text1: 'Recipient needs a Kalipeh wallet for this option' })
       return
@@ -279,6 +273,10 @@ export default function SendMoneyScreen() {
     if (delivery === 'wallet' && quote && !quote.recipient_found) {
       Haptics.error()
       return Toast.show({ type: 'error', text1: 'Recipient needs a Kalipeh wallet for this option' })
+    }
+    if (notPossible(delivery)) {
+      Haptics.error()
+      return Toast.show({ type: 'info', text1: notPossible(delivery), text2: 'Please choose another delivery method.' })
     }
     if (delivery === 'mobile_wallet' && !MOBILE_MONEY_READY) {
       Haptics.error()
@@ -646,7 +644,7 @@ export default function SendMoneyScreen() {
           onPhone: setToPhone,
           country: destCountry,
           onCountry: setDestCountry,
-          countries: DEST_COUNTRIES,
+          countries,
           people: savedRecipients,
           check: () => phoneProblem,
           right: (
@@ -687,11 +685,11 @@ export default function SendMoneyScreen() {
               return (
                 <TouchableOpacity
                   key={id}
-                  style={[s.way, on && s.wayOn, (soon || (needsAccount && newPerson)) && s.wayDim]}
+                  style={[s.way, on && s.wayOn, (soon || notPossible(id) || (needsAccount && newPerson)) && s.wayDim]}
                   onPress={() => selectDelivery(id)}
                   activeOpacity={0.7}
                   accessibilityRole="button"
-                  accessibilityLabel={soon ? `${label}, coming soon` : label}
+                  accessibilityLabel={soon ? `${label}, coming soon` : notPossible(id) ? `${label}, not available` : label}
                   accessibilityState={{ selected: on }}
                 >
                   <Icon size={18} color={on ? colors.primary : colors.onDark} />

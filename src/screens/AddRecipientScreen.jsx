@@ -8,27 +8,8 @@ import { inviteFriend } from '../utils/invite'
 import api from '../api/client'
 import PickerModal from '../components/PickerModal'
 import { Button, Card, Field, Page, Row, Segmented, ui } from '../components/ui'
+import useCountries from '../hooks/useCountries'
 import { colors } from '../theme/colors'
-
-const DEST_COUNTRIES = [
-  { name: 'Senegal',       flag: '🇸🇳', currency: 'XOF', dial: '+221' },
-  { name: "Côte d'Ivoire", flag: '🇨🇮', currency: 'XOF', dial: '+225' },
-  { name: 'Mali',          flag: '🇲🇱', currency: 'XOF', dial: '+223' },
-  { name: 'Burkina Faso',  flag: '🇧🇫', currency: 'XOF', dial: '+226' },
-  { name: 'Niger',         flag: '🇳🇪', currency: 'XOF', dial: '+227' },
-  { name: 'Togo',          flag: '🇹🇬', currency: 'XOF', dial: '+228' },
-  { name: 'Benin',         flag: '🇧🇯', currency: 'XOF', dial: '+229' },
-  { name: 'Guinea',        flag: '🇬🇳', currency: 'GNF', dial: '+224' },
-  { name: 'Cameroon',      flag: '🇨🇲', currency: 'XAF', dial: '+237' },
-  { name: 'Nigeria',       flag: '🇳🇬', currency: 'NGN', dial: '+234' },
-  { name: 'Ghana',         flag: '🇬🇭', currency: 'GHS', dial: '+233' },
-  { name: 'Kenya',         flag: '🇰🇪', currency: 'KES', dial: '+254' },
-  { name: 'Morocco',       flag: '🇲🇦', currency: 'MAD', dial: '+212' },
-  { name: 'South Africa',  flag: '🇿🇦', currency: 'ZAR', dial: '+27'  },
-  { name: 'Egypt',         flag: '🇪🇬', currency: 'EGP', dial: '+20'  },
-  { name: 'Ethiopia',      flag: '🇪🇹', currency: 'ETB', dial: '+251' },
-  { name: 'Gambia',        flag: '🇬🇲', currency: 'GMD', dial: '+220' },
-]
 
 const PAYOUT_METHODS = [
   { id: 'wallet', label: 'Kalipeh Wallet', sub: 'USDC digital dollars' },
@@ -46,9 +27,10 @@ export default function AddRecipientScreen() {
   const navigation = useNavigation()
   const route = useRoute()
 
+  const { countries } = useCountries()
   const initialCountry =
-    DEST_COUNTRIES.find(c => c.name === route.params?.country_name) ||
-    DEST_COUNTRIES[16]
+    countries.find(c => c.name === route.params?.country_name) ||
+    countries.find(c => c.code === 'GM') || countries[0]
 
   const initialMethod =
     PAYOUT_METHODS.find(m => m.id === route.params?.delivery) || PAYOUT_METHODS[0]
@@ -113,7 +95,7 @@ export default function AddRecipientScreen() {
       <PickerModal
         value={country.name}
         onChange={setCountry}
-        options={DEST_COUNTRIES}
+        options={countries}
         placeholder="Select country"
         keyField="name"
         labelField="name"
