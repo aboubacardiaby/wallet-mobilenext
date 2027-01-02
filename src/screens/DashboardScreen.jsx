@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useRef } from 'react'
 import {
   View, Text, TouchableOpacity, StyleSheet,
   Animated, Platform, RefreshControl, Modal, Pressable,
@@ -13,6 +13,7 @@ import {
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import TransactionItem from '../components/TransactionItem'
+import useLive from '../hooks/useLive'
 import Skeleton from '../components/Skeleton'
 import EmptyState from '../components/EmptyState'
 import PurpleGlow from '../components/PurpleGlow'
@@ -69,21 +70,22 @@ export default function DashboardScreen() {
   const [moreOpen, setMoreOpen]       = useState(false)
   const [refreshing, setRefreshing]   = useState(false)
 
-  const fetchWallet = async () => {
+  const fetchWallet = async (quiet) => {
     try {
       const { data } = await api.get('wallet/balance')
       setWallet(data)
-    } catch { Toast.show({ type: 'error', text1: 'Could not load balance' }) }
+    } catch { if (!quiet) Toast.show({ type: 'error', text1: 'Could not load balance' }) }
     finally { setLoadingWallet(false) }
   }
 
   // Agents have a second balance: what they can still add for customers.
   const fetchAgent = () => api.get('cash/agent').then(({ data }) => setAgent(data)).catch(() => {})
 
-  const fetchTxs = async () => {
+  const fetchTxs = async (quiet) => {
     try {
       const { data } = await api.get('wallet/transactions?limit=5')
       setTxs(data.transactions)
+      if (quiet) return
       const updated = await updateWave(data.transactions, user?.id)
       if (updated !== data.transactions) {
         setTxs(updated)
@@ -106,15 +108,14 @@ export default function DashboardScreen() {
     setRefreshing(false)
   }
 
-  useEffect(() => { fetchWallet(); fetchTxs(); fetchAgent() }, [])
-
-  // This tab stays mounted while other screens open on top of it, so it must refresh when it
-  // regains focus; otherwise a completed top-up leaves the old balance on screen until the
-  // customer pulls to refresh.
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => { fetchWallet(); fetchTxs(); fetchAgent() })
-    return unsubscribe
-  }, [navigation])
+  // This tab stays mounted while other screens open on top of it, so it asks again each time it is
+  // shown, and while someone looks at it.
+  useLive((quiet) => {
+    fetchWallet(quiet)
+    fetchTxs(quiet)
+    fetchAgent()
+    if (quiet) refreshRequests()
+  }, 8000)
 
   // The small bar with the balance comes in while the big balance goes under it.
   const scrollY = useRef(new Animated.Value(0)).current
@@ -261,7 +262,7 @@ export default function DashboardScreen() {
           {!loadingTxs && pendingTxs.length > 0 && (
             <View style={s.section}>
               <Text style={[s.sectionTitle, s.sectionTitleAlone]}>In progress</Text>
-              <TxList txs={pendingTxs} userId={user?.id} />
+              <TxList txs={pendingTxs} userId={user?.id} onOpen={tx => navigation.navigate('Transactions', { open: tx.id })} />
             </View>
           )}
 
@@ -418,12 +419,12 @@ function SeeAll({ onPress }) {
   )
 }
 
-function TxList({ txs, userId }) {
+function TxList({ txs, userId, onOpen }) {
   return (
     <View>
       {txs.map((tx, i) => (
         <View key={tx.id} style={i > 0 && s.rowLine}>
-          <TransactionItem tx={tx} userId={userId} />
+          <TransactionItem tx={tx} userId={userId} onPress={onOpen && (() => onOpen(tx))} />
         </View>
       ))}
     </View>

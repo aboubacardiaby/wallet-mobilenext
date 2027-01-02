@@ -64,7 +64,7 @@ export default function CashScreen() {
           const { data } = await api.get(`wallet/transaction/${waiting.transaction_id}`)
           done = data.transaction.status === 'completed'
           if (done) setFinished({ amount: data.transaction.amount, agent: data.transaction.extra_data?.agent_name })
-          ended = data.transaction.status === 'failed'
+          ended = ['failed', 'cancelled'].includes(data.transaction.status)
         }
         if (done) setWaiting(null)
         else if (ended) {

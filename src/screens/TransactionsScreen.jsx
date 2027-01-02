@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { ActivityIndicator, Modal, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { ArrowLeftRight, Search } from 'lucide-react-native'
 import EmptyState from '../components/EmptyState'
@@ -9,6 +9,8 @@ import ErrorState from '../components/ErrorState'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import TransactionItem from '../components/TransactionItem'
+import useLive from '../hooks/useLive'
+import { mergeNewest } from '../utils/mergeNewest'
 import { transactionView } from '../utils/transactionView'
 import { updateWave } from '../utils/waveStatus'
 import { Button, Card, ChipRow, Field, Header, Row, SheetHeader, ui, SIDE } from '../components/ui'
@@ -29,13 +31,15 @@ const STATUS_COLOR = { completed: colors.good, failed: colors.bad, rejected: col
 export default function TransactionsScreen() {
   const insets = useSafeAreaInsets()
   const navigation = useNavigation()
+  const wanted = useRoute().params?.open
   const { user } = useAuth()
   const [txs, setTxs] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
-  const [selectedTx, setSelectedTx] = useState(null)
+  const [openId, setOpenId] = useState(null)
+  const [cancelling, setCancelling] = useState(false)
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [refreshing, setRefreshing] = useState(false)
@@ -67,7 +71,32 @@ export default function TransactionsScreen() {
 
   const onRefresh = () => load(1, true, true)
 
-  useEffect(() => { load(1) }, [])
+  // New transactions and new states come in by themselves, without moving the list.
+  const asked = useRef(0)
+  const update = async (quiet) => {
+    const turn = ++asked.current
+    try {
+      const { data } = await api.get('/wallet/transactions?page=1&limit=20')
+      const fresh = quiet ? data.transactions : await updateWave(data.transactions, user?.id)
+      if (turn !== asked.current) return // a later answer is already shown
+      setTxs(prev => mergeNewest(prev, fresh))
+      setHasError(false)
+    } catch { /* keep what is shown */ }
+  }
+
+  const started = useRef(false)
+  useLive((quiet) => {
+    if (started.current) return update(quiet)
+    started.current = true
+    return load(1)
+  }, 5000)
+
+  // Home opens one of its transactions here.
+  useEffect(() => {
+    if (!wanted) return
+    setOpenId(wanted)
+    navigation.setParams({ open: undefined })
+  }, [wanted, navigation])
 
   const loadMore = () => {
     if (!hasMore || loadingMore) return
@@ -106,8 +135,24 @@ export default function TransactionsScreen() {
     return Object.entries(groups).map(([title, data]) => ({ title, data }))
   }, [filteredTxs])
 
+  // People lose the page with the code, so a waiting cash out can be stopped here too.
+  const cancelCashOut = async (tx) => {
+    setCancelling(true)
+    try {
+      await api.post('cash/out/cancel', { transaction_ref: tx.transaction_ref })
+      setOpenId(null)
+      Toast.show({ type: 'success', text1: 'Cash Out cancelled' })
+    } catch (err) {
+      const detail = err.response?.data?.detail
+      Toast.show({ type: 'error', text1: typeof detail === 'string' ? detail : 'Could not cancel. Check your internet and try again.' })
+    } finally {
+      setCancelling(false)
+      update(true)
+    }
+  }
+
   const goToSend = (tx, autoConfirm = false) => {
-    setSelectedTx(null)
+    setOpenId(null)
     const amount = String(tx.send_amount ?? tx.amount ?? '')
     navigation.navigate('SendMoney', {
       to_phone: tx.to_phone,
@@ -117,7 +162,8 @@ export default function TransactionsScreen() {
   }
 
   // ── Detail sheet ─────────────────────────────────────────────────────────────
-  const tx = selectedTx
+  const opened = openId && txs.find(t => t.id === openId)
+  const tx = opened ? transactionView(opened, user?.id) : null // always its newest state
   const isSend = tx?.isDebit
   const date = tx
     ? new Date(tx.created_at).toLocaleDateString('en', {
@@ -130,7 +176,7 @@ export default function TransactionsScreen() {
 
   const renderItem = ({ item, index, section }) => (
     <View style={[s.item, index === section.data.length - 1 && s.itemLast]}>
-      <TransactionItem tx={item} userId={user?.id} onPress={() => setSelectedTx(item)} />
+      <TransactionItem tx={item} userId={user?.id} onPress={() => setOpenId(item.id)} />
     </View>
   )
 
@@ -183,16 +229,16 @@ export default function TransactionsScreen() {
 
       {/* ── Transaction details ── */}
       <Modal
-        visible={!!selectedTx}
+        visible={!!tx}
         animationType="slide"
         transparent
-        onRequestClose={() => setSelectedTx(null)}
+        onRequestClose={() => setOpenId(null)}
       >
         <View style={ui.overlay}>
-          <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={() => setSelectedTx(null)} accessibilityLabel="Close details" />
+          <TouchableOpacity style={ui.flex} activeOpacity={1} onPress={() => setOpenId(null)} accessibilityLabel="Close details" />
           {tx && (
             <View style={[ui.sheet, { paddingBottom: insets.bottom + 20 }]}>
-              <SheetHeader title={TYPE_LABEL[tx.kind]} onClose={() => setSelectedTx(null)} />
+              <SheetHeader title={TYPE_LABEL[tx.kind]} onClose={() => setOpenId(null)} />
               <ScrollView style={ui.sheetScroll} showsVerticalScrollIndicator={false}>
                 <Text style={[s.amount, !isSend && { color: colors.good }]}>
                   {isSend ? '-' : '+'}{money(tx.shownAmount)} <Text style={s.amountCcy}>{tx.shownCurrency}</Text>
@@ -220,6 +266,12 @@ export default function TransactionsScreen() {
                 </Card>
               </ScrollView>
 
+              {tx.kind === 'cash_out' && tx.status === 'pending' && (
+                <View style={s.actions}>
+                  <Text style={ui.hint}>No money has left your wallet. If you lost the code, cancel and get a new one.</Text>
+                  <Button title="Cancel Cash Out" kind="danger" onPress={() => cancelCashOut(tx)} loading={cancelling} />
+                </View>
+              )}
               {tx.kind === 'send' && (
                 <View style={s.actions}>
                   <Button title="Send same amount" onPress={() => goToSend(tx, true)} />
