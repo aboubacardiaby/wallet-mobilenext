@@ -9,7 +9,8 @@ import { colors } from '../theme/colors'
 
 const LENGTH = 4
 
-// onConfirm(pin) does the work. `error` is shown under the PIN, which is then typed again.
+// onConfirm(pin) does the work, by itself after the last digit. The button is there to try again.
+// `error` is shown under the PIN, which is then typed again.
 export default function PinDialog({ visible, ...props }) {
   return visible ? <Window {...props} /> : null
 }
@@ -20,6 +21,13 @@ function Window({ sub, action = 'Confirm', error, busy, onConfirm, onClose }) {
   const ready = pin.length === LENGTH && !busy
 
   useEffect(() => { if (error) setPin('') }, [error])
+
+  const type = (text) => {
+    const next = text.replace(/\D/g, '').slice(0, LENGTH)
+    if (busy || next === pin) return // one more key after the last digit must not send again
+    setPin(next)
+    if (next.length === LENGTH) onConfirm(next)
+  }
 
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -48,7 +56,7 @@ function Window({ sub, action = 'Confirm', error, busy, onConfirm, onClose }) {
             ref={input}
             style={pad.hidden}
             value={pin}
-            onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, LENGTH))}
+            onChangeText={type}
             onSubmitEditing={() => ready && onConfirm(pin)}
             showSoftInputOnFocus
             inputMode="numeric"
