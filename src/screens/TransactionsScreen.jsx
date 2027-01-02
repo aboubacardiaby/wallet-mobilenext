@@ -260,6 +260,9 @@ export default function TransactionsScreen() {
                     <Row label={tx.status === 'completed' ? 'They got' : 'They get'} value={`${money(tx.received_amount)} ${tx.recv_currency}`} />
                   )}
                   <Row label="Fee" value={isSend && tx.fee != null ? `${Number(tx.fee).toFixed(2)} ${ccy}` : null} />
+                  {isSend && tx.wave_fee != null && tx.status !== 'failed' && (
+                    <Row label="Wave fee" value={`${Number(tx.wave_fee).toFixed(2)} ${tx.recv_currency}`} sub="Paid by Kalipeh" />
+                  )}
                   <Row label="Rate" value={tx.exchange_rate != null && tx.recv_currency !== ccy ? `1 ${ccy} = ${tx.exchange_rate} ${tx.recv_currency}` : null} />
                   <Row label="Description" value={tx.description} />
                   <Row label="Reference" value={tx.transaction_ref ? tx.transaction_ref.slice(0, 20) + '…' : null} />

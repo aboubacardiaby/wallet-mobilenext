@@ -453,7 +453,7 @@ export default function SendMoneyScreen() {
       const answer = await waveStatus(waitingRef)
       if (!answer || answer.status === 'pending') return
       clearInterval(timer)
-      setResult(r => (r?.transaction_ref === waitingRef ? { ...r, status: answer.status } : r))
+      setResult(r => (r?.transaction_ref === waitingRef ? { ...r, status: answer.status, wave_fee: answer.wave_fee } : r))
     }, 5000)
     return () => clearInterval(timer)
   }, [waitingRef])
@@ -520,6 +520,7 @@ export default function SendMoneyScreen() {
             <View style={s.card}>
               <Row label="Recipient gets" value={money(result.received_amount, result.recv_currency)} strong first />
               <Row label="Transfer fee" value={money(result.fee, result.send_currency)} />
+              {result.wave_fee != null && <Row label="Wave fee" value={money(Number(result.wave_fee), result.recv_currency)} sub="Paid by Kalipeh" />}
               {converted && (
                 <Row label="Exchange rate" value={`1 ${result.send_currency} = ${result.exchange_rate?.toFixed(4)} ${result.recv_currency}`} />
               )}
@@ -726,6 +727,7 @@ export default function SendMoneyScreen() {
                 <Row label="To" value={quote?.recipient_name || recipientName.trim() || toPhone} sub={`${toPhone} · ${destCountry.name}`} first />
                 <Row label="Delivery" value={deliveryName(delivery)} sub={delivery === 'wallet' ? 'Under a minute' : null} />
                 <Row label="Transfer fee" value={money(price?.fee, senderCcy)} />
+                {delivery === 'wave' && <Row label="Wave fee" value="Paid by Kalipeh" />}
                 {senderCcy !== receivedCcy && <Row label="Exchange rate" value={rateText} />}
                 <Row label="They get" value={money(receivedAmt, receivedCcy)} strong />
                 <Row label="Total charged" value={money(sendAmt, senderCcy)} strong />
