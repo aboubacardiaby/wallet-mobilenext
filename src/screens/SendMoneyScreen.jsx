@@ -129,7 +129,7 @@ export default function SendMoneyScreen() {
   // Why this way of paying out does not work for the chosen country, or ''.
   const notPossible = (id) => {
     if (id === 'cash' && ways && !ways.cash_countries.includes(destCountry.name)) return `No cash pickup in ${destCountry.name} yet`
-    if (id === 'wave' && ways && ways.wave_currency !== destCcy) return `Wave is not available for ${destCountry.name} yet`
+    if (id === 'wave' && ways && ways.wave_country !== destCountry.name) return `Wave is not available for ${destCountry.name} yet`
     return ''
   }
 
@@ -698,6 +698,7 @@ export default function SendMoneyScreen() {
               )
             })}
           </View>
+          {delivery === 'wave' && ways?.wave_notice ? <Text style={s.howNone}>{ways.wave_notice}</Text> : null}
           {delivery === 'mobile_wallet' && (providers.length
             ? <Chips items={providers.map(p => ({ id: p.id, label: p.name }))} value={mobileWalletProvider} onPick={setMobileWalletProvider} />
             : <Text style={s.howNone}>No mobile money providers available in {destCountry.name}</Text>)}
