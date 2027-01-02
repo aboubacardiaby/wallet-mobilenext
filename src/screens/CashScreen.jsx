@@ -9,12 +9,11 @@ import PinDialog from '../components/PinDialog'
 import Spinner from '../components/Spinner'
 import AmountPage from '../components/AmountPage'
 import { PadLink } from '../components/PadPage'
-import useStepBack from '../hooks/useStepBack'
-import { AmountTop, Button, Card, Field, Page, Row, ui } from '../components/ui'
+import { AmountTop, Button, Card, Page, Row, ui } from '../components/ui'
 import useHomeCurrency from '../hooks/useHomeCurrency'
 import useRemembered from '../hooks/useRemembered'
 import useWalletBalance from '../hooks/useWalletBalance'
-import { cashInQr } from '../utils/cashCode'
+import { cashQr, showCode } from '../utils/cashCode'
 import { isInFlight } from '../utils/topUpFlow'
 import { colors } from '../theme/colors'
 
@@ -35,10 +34,6 @@ export default function CashScreen() {
   // Top up already asked for the amount, so Cash In goes straight to the code.
   const given = isCashIn ? route.params?.amount : null
 
-  // First the amount, then the rest.
-  const [step, setStep] = useState(given ? 'code' : 'amount')
-  const backToAmount = useCallback(() => setStep('amount'), [])
-  const [agentId, setAgentId] = useState('')
   const [amount, setAmount] = useState(given || '')
   const [askPin, setAskPin] = useState(false)
   const [pinError, setPinError] = useState('')
@@ -47,9 +42,8 @@ export default function CashScreen() {
   const [waiting, setWaiting] = useState(null) // cash in or out, waiting for the agent
   // The same try keeps its key, so a lost answer never starts a second cash in.
   const attempt = useRef({ amount: null, key: null })
-  const [added, setAdded] = useState(null) // the finished cash in
+  const [finished, setFinished] = useState(null) // what the last page shows
   const [agent, setAgent] = useRemembered('agent', null)
-  useStepBack(step === 'details' && !waiting, backToAmount)
 
   useEffect(() => {
     api.get('cash/agent').then(({ data }) => setAgent(data)).catch(() => {})
@@ -64,24 +58,23 @@ export default function CashScreen() {
         if (isCashIn) {
           const { data } = await api.get(`wallets/${waiting.wallet_id}/top-ups/${waiting.id}`)
           done = data.top_up.status === 'Completed'
-          if (done) { setWaiting(null); return setAdded(data.top_up) }
+          if (done) setFinished({ amount: data.top_up.net_amount, gave: data.top_up.gross_amount, fee: data.top_up.fee_amount })
           ended = !done && (!isInFlight(data.top_up.status) || new Date(waiting.expires_at) <= new Date())
         } else {
           const { data } = await api.get(`wallet/transaction/${waiting.transaction_id}`)
           done = data.transaction.status === 'completed'
+          if (done) setFinished({ amount: data.transaction.amount, agent: data.transaction.extra_data?.agent_name })
           ended = data.transaction.status === 'failed'
         }
-        if (done) {
-          Toast.show({ type: 'success', text1: 'Cash withdrawn!' })
-          navigation.navigate('Main')
-        } else if (ended) {
+        if (done) setWaiting(null)
+        else if (ended) {
           setWaiting(null)
           Toast.show({ type: 'error', text1: 'This code no longer works', text2: 'Please start again.' })
         }
       } catch { /* try again on the next tick */ }
     }, 3000)
     return () => clearInterval(timer)
-  }, [waiting, navigation, isCashIn])
+  }, [waiting, isCashIn])
 
   const cancel = async () => {
     setLoading(true)
@@ -116,7 +109,7 @@ export default function CashScreen() {
       setWaiting({
         id: topUp.id, wallet_id: topUp.wallet_id, code: topUp.next_action.confirmation_code,
         expires_at: topUp.next_action.expires_at, amount: topUp.gross_amount, fee: topUp.fee_amount,
-        added: topUp.net_amount, currency: topUp.currency, agent_name: 'the agent',
+        added: topUp.net_amount, currency: topUp.currency,
       })
     } catch (err) {
       Toast.show({ type: 'error', text1: errorText(err, 'Could not get a code. Check your internet and try again.') })
@@ -132,7 +125,6 @@ export default function CashScreen() {
   })
 
   const askForPin = () => {
-    if (!agentId.trim()) return Toast.show({ type: 'error', text1: 'Enter Agent ID' })
     setPinError('')
     setAskPin(true)
   }
@@ -141,7 +133,7 @@ export default function CashScreen() {
     setPinError('')
     setLoading(true)
     try {
-      const { data } = await api.post('/cash/out', { agent_id: agentId.trim(), amount: parseFloat(amount), pin })
+      const { data } = await api.post('/cash/out', { amount: parseFloat(amount), pin })
       setAskPin(false)
       setWaiting(data)
     } catch (err) {
@@ -150,7 +142,7 @@ export default function CashScreen() {
   }
 
   const title = isCashIn ? 'Cash In' : 'Cash Out'
-  if (added) return <Added topUp={added} onDone={() => navigation.navigate('Main')} />
+  if (finished) return <Finished title={title} currency={currency} isCashIn={isCashIn} {...finished} onDone={() => navigation.navigate('Main')} />
   if (given && !waiting) {
     return (
       <Page title={title} hero={<AmountTop text={`${Number(amount).toLocaleString()} ${currency}`} onPress={loading ? undefined : () => navigation.goBack()} />}>
@@ -160,99 +152,80 @@ export default function CashScreen() {
       </Page>
     )
   }
-  if (step === 'amount' && !waiting) {
+  if (!waiting) {
     return (
-      <AmountPage
-        title={title}
-        amount={amount}
-        onChange={setAmount}
-        currency={currency}
-        hint={isCashIn ? 'Give this amount to an agent' : 'Collect this amount from an agent'}
-        button={isCashIn ? 'Get a code' : 'Continue'}
-        busy={loading}
-        onNext={isCashIn ? startCashIn : () => setStep('details')}
-        onBack={() => navigation.goBack()}
-        extra={agent?.is_agent ? <PadLink title="I am the agent" onPress={() => navigation.navigate('AgentCash', { type: isCashIn ? 'in' : 'out' })} /> : null}
-      />
+      <View style={ui.flex}>
+        <AmountPage
+          title={title}
+          amount={amount}
+          onChange={setAmount}
+          currency={currency}
+          hint={isCashIn ? 'Give this amount to an agent' : 'Collect this amount from an agent'}
+          button="Get a code"
+          busy={loading && !askPin}
+          onNext={isCashIn ? startCashIn : askForPin}
+          onBack={() => navigation.goBack()}
+          extra={agent?.is_agent ? <PadLink title="I am the agent" onPress={() => navigation.navigate('AgentCash', { type: isCashIn ? 'in' : 'out' })} /> : null}
+        />
+        <PinDialog
+          visible={askPin}
+          sub={`To cash out ${Number(amount).toLocaleString()} ${currency}`}
+          error={pinError}
+          busy={loading}
+          onConfirm={submit}
+          onClose={closePin}
+        />
+      </View>
     )
   }
 
   return (
-    <View style={ui.flex}>
-      <Page
-        title={title}
-        onBack={waiting ? undefined : backToAmount}
-        hero={waiting ? null : <AmountTop text={`${Number(amount).toLocaleString()} ${currency}`} onPress={backToAmount} />}
-      >
-        {waiting ? (
-          <>
-            <Card style={s.codeCard}>
-              <Text style={ui.body}>Show this code to {waiting.agent_name}</Text>
-              {isCashIn && <View style={s.qr}><QRCode value={cashInQr(waiting.code)} size={176} color={colors.deep} backgroundColor={colors.card} /></View>}
-              <Text style={s.code} selectable>{waiting.code}</Text>
-              <Text style={s.codeAmount}>{Number(waiting.amount).toLocaleString()} {waiting.currency}</Text>
-              <Text style={ui.hint}>
-                Works until {new Date(waiting.expires_at).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}
-              </Text>
-            </Card>
-            {isCashIn && Number(waiting.fee) > 0 && (
-              <Card style={s.fees}>
-                <Row first label="You give" value={`${Number(waiting.amount).toLocaleString()} ${waiting.currency}`} />
-                <Row label="Fee" value={`${Number(waiting.fee).toLocaleString()} ${waiting.currency}`} />
-                <Row label="Added to your wallet" value={`${Number(waiting.added).toLocaleString()} ${waiting.currency}`} strong />
-              </Card>
-            )}
-            <View style={s.note}>
-              <ShieldCheck size={18} color={colors.textSoft} />
-              <Text style={[ui.hint, ui.flex]}>
-                {isCashIn
-                  ? 'Give the agent the cash. They scan this code or type the 6 digits, and the money is in your wallet.'
-                  : 'The money leaves your wallet when the agent enters the code. Give the code only when you are with the agent.'}
-              </Text>
-            </View>
-            <Button title="Cancel" kind="secondary" onPress={cancel} loading={loading} />
-          </>
-        ) : (
-          <>
-            <Field
-              label="Agent ID"
-              placeholder="Ask the agent for their ID"
-              value={agentId}
-              onChangeText={setAgentId}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="off"
-            />
-            <Button title="Get a code" onPress={askForPin} />
-          </>
-        )}
-      </Page>
-      <PinDialog
-        visible={askPin}
-        sub={`To cash out ${Number(amount).toLocaleString()} ${currency}`}
-        error={pinError}
-        busy={loading}
-        onConfirm={submit}
-        onClose={closePin}
-      />
-    </View>
+    <Page title={title}>
+      <Card style={s.codeCard}>
+        <Text style={ui.body}>Show this code to the agent</Text>
+        <View style={s.qr}><QRCode value={cashQr(isCashIn ? 'in' : 'out', waiting.code)} size={176} color={colors.deep} backgroundColor={colors.card} /></View>
+        <Text style={[s.code, !isCashIn && s.codeLong]} selectable numberOfLines={1}>{showCode(waiting.code)}</Text>
+        <Text style={s.codeAmount}>{Number(waiting.amount).toLocaleString()} {waiting.currency}</Text>
+        <Text style={ui.hint}>
+          Works until {new Date(waiting.expires_at).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}
+        </Text>
+      </Card>
+      {isCashIn && Number(waiting.fee) > 0 && (
+        <Card style={s.fees}>
+          <Row first label="You give" value={`${Number(waiting.amount).toLocaleString()} ${waiting.currency}`} />
+          <Row label="Fee" value={`${Number(waiting.fee).toLocaleString()} ${waiting.currency}`} />
+          <Row label="Added to your wallet" value={`${Number(waiting.added).toLocaleString()} ${waiting.currency}`} strong />
+        </Card>
+      )}
+      <View style={s.note}>
+        <ShieldCheck size={18} color={colors.textSoft} />
+        <Text style={[ui.hint, ui.flex]}>
+          {isCashIn
+            ? 'Give the agent the cash. They scan this code or type the 6 digits, and the money is in your wallet.'
+            : 'Show the code only when you are with the agent. The money leaves your wallet when they confirm, and then they give you the cash.'}
+        </Text>
+      </View>
+      <Button title="Cancel" kind="secondary" onPress={cancel} loading={loading} />
+    </Page>
   )
 }
 
-// The last page of Cash In: the agent took the cash and the money is there.
-function Added({ topUp, onDone }) {
-  const sum = value => `${Number(value).toLocaleString()} ${topUp.currency}`
+// The last page: the agent confirmed.
+function Finished({ title, isCashIn, currency, amount, gave, fee, agent, onDone }) {
+  const sum = value => `${Number(value).toLocaleString()} ${currency}`
   return (
-    <Page title="Cash In" onBack={onDone}>
+    <Page title={title} onBack={onDone}>
       <View style={s.added} accessibilityLiveRegion="polite">
         <CheckCircle2 size={56} color={colors.good} strokeWidth={1.75} />
-        <Text style={s.addedSum} numberOfLines={1} adjustsFontSizeToFit>{sum(topUp.net_amount)}</Text>
-        <Text style={ui.body}>is now in your wallet</Text>
+        <Text style={s.addedSum} numberOfLines={1} adjustsFontSizeToFit>{sum(amount)}</Text>
+        <Text style={ui.body}>{isCashIn ? 'is now in your wallet' : 'left your wallet. Count your cash.'}</Text>
       </View>
-      <Card>
-        <Row first label="You gave" value={sum(topUp.gross_amount)} />
-        <Row label="Fee" value={sum(topUp.fee_amount)} />
-      </Card>
+      {isCashIn ? (
+        <Card>
+          <Row first label="You gave" value={sum(gave)} />
+          <Row label="Fee" value={sum(fee)} />
+        </Card>
+      ) : agent ? <Card><Row first label="Agent" value={agent} /></Card> : null}
       <Button title="Done" onPress={onDone} style={s.done} />
     </Page>
   )
@@ -266,6 +239,7 @@ const s = StyleSheet.create({
   done:       { marginTop: 24 },
   codeCard:   { alignItems: 'center', paddingVertical: 8 },
   code:       { fontSize: 44, lineHeight: 60, fontWeight: '700', letterSpacing: 8, color: colors.primary, fontVariant: ['tabular-nums'], marginVertical: 4 },
+  codeLong:   { fontSize: 38, letterSpacing: 5 },
   codeAmount: { fontSize: 18, fontWeight: '700', color: colors.text, marginBottom: 4 },
   fees:       { marginTop: 12 },
   note:       { flexDirection: 'row', gap: 10, marginTop: 16, marginBottom: 24 },
