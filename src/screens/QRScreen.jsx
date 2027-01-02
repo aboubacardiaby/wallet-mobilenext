@@ -70,9 +70,14 @@ export default function QRScreen() {
   // It takes the place of this page, so Back does not land on the camera and scan again.
   const scan = async (text) => {
     if (!text.trim()) return Toast.show({ type: 'error', text1: 'Paste QR data first' })
-    // A customer's Cash In or Cash Out code: an agent goes on with it.
+    // One scanner for everything: a customer's Cash In or Cash Out code opens the agent page,
+    // any other code is a payment. The agent page may already be open below this one.
     const cash = readCashQr(text)
-    if (cash && agent?.is_agent) { setSheet(null); return navigation.replace('AgentCash', cash) }
+    if (cash && agent?.is_agent) {
+      setSheet(null)
+      const open = navigation.getState().routes.some(r => r.name === 'AgentCash')
+      return open ? navigation.navigate('AgentCash', cash) : navigation.replace('AgentCash', cash)
+    }
     if (cash) return refuse('This code is for cash. Only a Kalipeh agent can scan it.')
     setLoading(true)
     try {
@@ -98,7 +103,7 @@ export default function QRScreen() {
 
       <View style={[ui.column, { paddingTop: insets.top + 12 }]}>
         <TopBar
-          title={scanning ? 'Scan to pay' : 'My QR'}
+          title={!scanning ? 'My QR' : agent?.is_agent ? 'Scan' : 'Scan to pay'}
           onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'))}
           right={scanning ? (
             <TouchableOpacity style={ui.backBtn} onPress={() => setSheet('text')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Type the code instead">

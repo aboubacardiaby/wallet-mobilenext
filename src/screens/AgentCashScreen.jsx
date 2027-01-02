@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, StyleSheet, Text, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useIsFocused, useRoute } from '@react-navigation/native'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import { ScanLine } from 'lucide-react-native'
 import api from '../api/client'
-import PurpleGlow from '../components/PurpleGlow'
-import QRScanner from '../components/QRScanner'
-import { Button, Card, Field, Page, Row, Segmented, TopBar, ui } from '../components/ui'
+import { Button, Card, Field, Page, Row, Segmented, ui } from '../components/ui'
 import useRemembered from '../hooks/useRemembered'
-import useStepBack from '../hooks/useStepBack'
-import { CODE_LENGTH, readCashQr } from '../utils/cashCode'
+import { CODE_LENGTH } from '../utils/cashCode'
 import { colors } from '../theme/colors'
 
 const OPTIONS = [{ id: 'in', label: 'Cash In' }, { id: 'out', label: 'Cash Out' }]
@@ -21,11 +17,11 @@ const detailOf = (err, fallback) => {
 
 // For agents: take or give cash with the customer's code.
 export default function AgentCashScreen() {
-  const route = useRoute()
-  const [type, setType] = useState(route.params?.type === 'out' ? 'out' : 'in')
-  const [scanning, setScanning] = useState(false)
+  const { params } = useRoute()
+  const navigation = useNavigation()
+  const [type, setType] = useState(params?.type === 'out' ? 'out' : 'in')
   // A code from the camera, looked up at once.
-  const [scanned, setScanned] = useState(route.params?.code || null)
+  const [scanned, setScanned] = useState(params?.code || null)
   const clearScanned = useCallback(() => setScanned(null), [])
   const [agent, setAgent] = useRemembered('agent', null)
 
@@ -34,18 +30,12 @@ export default function AgentCashScreen() {
   }, [setAgent])
   useEffect(loadAgent, [loadAgent])
 
-  const closeScan = useCallback(() => setScanning(false), [])
-  useStepBack(scanning, closeScan)
-
-  const onScan = (text) => {
-    setScanning(false)
-    const cash = readCashQr(text)
-    if (!cash) return Alert.alert('Not a cash code', 'Ask the customer to open Cash In or Cash Out and show that QR code.')
-    setType(cash.type) // the code itself says if it is Cash In or Cash Out
-    setScanned(cash.code)
-  }
-
-  if (scanning) return <ScanPage onScan={onScan} onBack={closeScan} />
+  // The scanner comes back here with the next code.
+  useEffect(() => {
+    if (!params?.code) return
+    setType(params.type)
+    setScanned(params.code)
+  }, [params])
 
   return (
     <Page
@@ -60,20 +50,8 @@ export default function AgentCashScreen() {
       ) : null}
     >
       <Segmented options={OPTIONS} value={type} onChange={setType} />
-      <CashByCode key={type} type={type} scanned={scanned} onUsed={clearScanned} onScan={() => setScanning(true)} onDone={loadAgent} />
+      <CashByCode key={type} type={type} scanned={scanned} onUsed={clearScanned} onScan={() => navigation.navigate('QR', { tab: 'pay' })} onDone={loadAgent} />
     </Page>
-  )
-}
-
-function ScanPage({ onScan, onBack }) {
-  const { top } = useSafeAreaInsets()
-  const focused = useIsFocused()
-  return (
-    <View style={s.scan}>
-      <PurpleGlow />
-      <QRScanner active={focused} onScan={onScan} />
-      <View style={[ui.column, { paddingTop: top + 12 }]}><TopBar title="Scan the code" onBack={onBack} /></View>
-    </View>
   )
 }
 
@@ -200,7 +178,6 @@ function CashByCode({ type, scanned, onUsed, onScan, onDone }) {
 const s = StyleSheet.create({
   balance:      { alignItems: 'center', paddingTop: 12 },
   balanceLabel: { fontSize: 14, color: colors.onDarkSoft },
-  scan:         { flex: 1, backgroundColor: colors.deep, overflow: 'hidden' },
   intro:        { marginBottom: 20 },
   scanBtn:      { marginBottom: 24 },
   take:         { alignItems: 'center', marginTop: 4, marginBottom: 12 },
