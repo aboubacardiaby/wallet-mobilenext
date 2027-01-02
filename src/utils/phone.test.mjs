@@ -1,7 +1,7 @@
 // Run with: node --test src/utils/phone.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { countryOfPhone, fullPhone, groupDigits, localPart, onlyDigits, phoneError, pressPhoneKey } from './phone.js'
+import { countryOfPhone, fullPhone, groupDigits, localPart, onlyDigits, ownNumber, phoneError, pressPhoneKey } from './phone.js'
 
 const gambia = { code: 'GM', name: 'Gambia' }
 
@@ -31,6 +31,13 @@ test('a typed or pasted number gets the country code once', () => {
   assert.equal(fullPhone('', gm), '')
   assert.equal(localPart('+2207000002', gm), groupDigits('7000002'))
   assert.equal(localPart('+221770000000', gm), '+221770000000')
+})
+
+test('your own number is noticed, but only when it is complete', () => {
+  assert.equal(ownNumber('+2207000002', '+220 700 0002'), 'This is your own number')
+  assert.equal(ownNumber('+220700000', '+2207000002'), '')
+  assert.equal(ownNumber('+2217000002', '+2207000002'), '')
+  assert.equal(ownNumber('', undefined), '')
 })
 
 test('the country follows the number', () => {

@@ -8,7 +8,7 @@ import useHomeCurrency from '../hooks/useHomeCurrency'
 import useWalletBalance from '../hooks/useWalletBalance'
 import useCountries from '../hooks/useCountries'
 import useRecipients from '../hooks/useRecipients'
-import { countryOfPhone, localPart, phoneError } from '../utils/phone'
+import { countryOfPhone, localPart, ownNumber, phoneError } from '../utils/phone'
 
 export default function RequestMoneyScreen() {
   const navigation = useNavigation()
@@ -54,6 +54,7 @@ export default function RequestMoneyScreen() {
       currency={currency}
       who={{
         label: 'Request from',
+        problem: ownNumber(fromPhone, user?.phone_number),
         phone: fromPhone,
         onPhone,
         country,

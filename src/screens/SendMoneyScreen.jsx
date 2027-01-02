@@ -24,7 +24,7 @@ import AmountPage, { Chips } from '../components/AmountPage'
 import { pad } from '../components/PadPage'
 import COUNTRIES from '../data/countries'
 import { SUPPORT_EMAIL } from '../utils/help'
-import { countryOfPhone, localPart, phoneError } from '../utils/phone'
+import { countryOfPhone, localPart, ownNumber, phoneError } from '../utils/phone'
 import { Lip, breakLong, SIDE, ui } from '../components/ui'
 import { colors } from '../theme/colors'
 import { getCurrencyByCountryName } from '../data/currencies'
@@ -131,9 +131,10 @@ export default function SendMoneyScreen() {
   const destCcy      = destCountry.currency
   // Empty when the number is complete. The recipient is only looked up then.
   const destCode     = COUNTRIES.find(c => c.dial === destCountry.dial)?.code
-  const phoneProblem = !toPhone.trim() ? 'Enter a phone number'
+  const toMyself     = ownNumber(toPhone, user?.phone_number)
+  const phoneProblem = toMyself || (!toPhone.trim() ? 'Enter a phone number'
     : toPhone.startsWith(destCountry.dial) ? phoneError(localPart(toPhone, destCountry), { ...destCountry, code: destCode })
-      : toPhone.trim().length > 5 ? '' : 'This number is not complete'
+      : toPhone.trim().length > 5 ? '' : 'This number is not complete')
   const phoneOk      = !phoneProblem
   const { quote, price, loading: quoteLoading, failed: priceFailed, refresh: fetchQuote } = useTransferQuote(
     phoneOk ? toPhone : '', amount, senderCcy, destCcy, delivery === 'wallet',
@@ -266,6 +267,10 @@ export default function SendMoneyScreen() {
     if (!toPhone.trim()) {
       Haptics.error()
       return Toast.show({ type: 'error', text1: 'Enter recipient phone' })
+    }
+    if (toMyself) {
+      Haptics.error()
+      return Toast.show({ type: 'error', text1: toMyself })
     }
     if (!amount || sendAmt <= 0) {
       Haptics.error()
@@ -636,6 +641,7 @@ export default function SendMoneyScreen() {
         who={{
           label: 'Send to',
           status,
+          problem: toMyself,
           phone: toPhone,
           onPhone: setToPhone,
           country: destCountry,

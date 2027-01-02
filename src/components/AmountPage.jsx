@@ -12,8 +12,9 @@ import { typeAt } from '../utils/cursor'
 import { fullPhone, localPart, onlyDigits, pressPhoneKey } from '../utils/phone'
 import { colors } from '../theme/colors'
 
-// who: { label, status, phone, onPhone, country, onCountry, countries, people, right, check }
+// who: { label, status, problem, phone, onPhone, country, onCountry, countries, people, right, check }
 // `phone` is the full number with the country code. `check()` returns what is wrong with it, or ''.
+// It is asked on Continue; `problem` is shown at once and keeps Continue off.
 export default function AmountPage({
   title, right, amount, onChange, currency, hint, balance, who, children, note, onNote,
   button = 'Continue', busy, canGoOn = Number(amount) > 0, onNext, onBack, extra,
@@ -22,6 +23,8 @@ export default function AmountPage({
   const [after, setAfter] = useState(0) // characters behind the cursor, 0 is the end
   const [noting, setNoting] = useState(false)
   const [error, setError] = useState('')
+
+  const wrong = who?.problem || error
 
   const setPhone = (text, country = who.country) => { setError(''); who.onPhone(fullPhone(text, country)) }
   const choose = (field, place = 0) => { setNoting(false); setActive(field); setAfter(place) }
@@ -56,7 +59,7 @@ export default function AmountPage({
       onKey={press}
       below={(
         <>
-          <PadButton title={button} onPress={next} disabled={!canGoOn || busy} />
+          <PadButton title={button} onPress={next} disabled={!canGoOn || busy || !!who?.problem} />
           {extra}
         </>
       )}
@@ -89,8 +92,8 @@ export default function AmountPage({
         <View style={s.group}>
           <View style={s.labelRow}>
             <Text style={s.label}>{who.label}</Text>
-            {error
-              ? <Text style={[s.status, s.error]} numberOfLines={1} accessibilityLiveRegion="polite">{error}</Text>
+            {wrong
+              ? <Text style={[s.status, s.error]} numberOfLines={1} accessibilityLiveRegion="polite">{wrong}</Text>
               : <Text style={s.status} numberOfLines={1} accessibilityLiveRegion="polite">{who.status}</Text>}
           </View>
           <PhoneBox

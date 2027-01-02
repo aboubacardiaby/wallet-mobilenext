@@ -43,6 +43,12 @@ export function pressPhoneKey(text, key, after = 0) {
   return groupDigits(typeAt(digits, key, after))
 }
 
+// What to say as soon as people type their own number where someone else's belongs, or ''.
+export function ownNumber(phone, mine) {
+  const digits = onlyDigits(phone || '')
+  return digits && digits === onlyDigits(mine || '') ? 'This is your own number' : ''
+}
+
 // The part after the country code, as it is shown in the field. A number that belongs to
 // another country, or was saved without a code, is shown as it is.
 export function localPart(full, country) {
